@@ -80,7 +80,7 @@ export function Welcome() {
           <>
             <h2>Qu’est-ce qui t’intéresse ?</h2>
             <p className="lead">Sois précis : ton accueil et tes Shorts seront composés avec. Modifiable dans les paramètres.</p>
-            <InterestPicker value={interests} onChange={setInterests} />
+            <InterestPicker value={interests} onChange={setInterests} instant />
           </>
         )}
 

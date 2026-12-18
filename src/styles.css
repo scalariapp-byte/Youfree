@@ -1091,3 +1091,22 @@ h1, h2, h3, .page-title { letter-spacing: -.022em; }
 .short-actions button.on { color: #ff375f; }
 .short-actions button.on svg { color: #ff375f; animation: likePop .45s cubic-bezier(.2,1.6,.4,1); }
 @keyframes likePop { 40% { transform: scale(1.35); } }
+
+/* ============ Choix des centres d'intérêt : défilement fluide, sélection rapide ============ */
+/* Le flou d'arrière-plan sous une longue liste qui défile coûte cher sur téléphone : fond plein ici. */
+.sheet:has(.picker) { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg-elev); overscroll-behavior: contain; }
+.picker-top { top: -8px; margin: 0 -16px; padding: 6px 16px 8px; background: var(--bg-elev); border-bottom: .5px solid var(--border); }
+.welcome .picker-top { margin: 0; padding: 6px 0 8px; border: 0; }
+.picker-jump { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 2px -16px 6px; padding: 0 16px; }
+.picker-jump::-webkit-scrollbar { display: none; }
+.picker-jump .chip { flex: none; height: 28px; font-size: .8rem; }
+.picker-group { scroll-margin-top: 130px; padding-top: 10px; content-visibility: auto; contain-intrinsic-size: auto 420px; }
+.picker .interest-grid { gap: 7px; }
+.picker .interest {
+  padding: 8px 13px; font-size: .86rem; font-weight: 500; border-radius: 9px; border: .5px solid var(--border); background: var(--surface-2);
+  animation: none; transform: none !important; transition: background-color .12s, color .12s; touch-action: manipulation; box-shadow: none;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.picker .interest:active { background: var(--surface-3); }
+.picker .interest.on { background: var(--accent); border-color: transparent; color: #fff; }
+.picker .interest.on svg { color: #fff; animation: none; }
