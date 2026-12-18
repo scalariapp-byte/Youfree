@@ -13,6 +13,8 @@ import { Sheet } from '../components/Sheet'
 import { Icon } from '../components/Icon'
 import { InterestPicker } from '../components/InterestPicker'
 import { TopicsSection } from '../components/TopicBlock'
+import { GooglePane } from '../components/GoogleAccount'
+import { useAccount } from '../lib/google'
 import { DragList } from '../components/DragList'
 import { NotifPanel } from '../components/NotifPanel'
 
@@ -168,7 +170,7 @@ const TAB_LIST: [string, string][] = [
 
 const SECTION_LABELS: Record<string, string> = { continue: 'Reprendre', shorts: 'Shorts', subs: 'Nouveautés des abonnements', popular: 'Pour toi / Populaire' }
 
-type Pane = 'shorts' | 'notifs' | 'interests' | 'content' | 'home' | 'look' | 'play' | 'music' | 'data' | 'help' | null
+type Pane = 'shorts' | 'notifs' | 'interests' | 'content' | 'home' | 'look' | 'play' | 'music' | 'data' | 'help' | 'google' | null
 
 export function Settings() {
   const s = useSettings()
@@ -197,6 +199,7 @@ export function Settings() {
     e.target.value = ''
   }
   const order = s.homeOrder.filter((k) => SECTION_LABELS[k])
+  const acc = useAccount()
 
   const GROUPS: [string, [Pane, string, string, string][]][] = [
     [
@@ -221,6 +224,10 @@ export function Settings() {
         ['play', 'play', 'Vidéos', 'Qualité, vitesse, sous-titres, traduction'],
         ['music', 'music', 'Musique', 'Qualité audio'],
       ],
+    ],
+    [
+      'Compte',
+      [['google', 'user', 'Compte Google', acc ? `${acc.name} · J’aime et commentaires` : 'Non connecté · facultatif']],
     ],
     [
       'Sauvegarde',
@@ -300,6 +307,7 @@ export function Settings() {
           )}
 
           {pane === 'notifs' && <NotifPanel />}
+          {pane === 'google' && <GooglePane />}
 
           {pane === 'interests' && <InterestPicker value={s.interests} onChange={(v) => saveSettings({ interests: v })} />}
 

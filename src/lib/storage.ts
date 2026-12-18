@@ -211,7 +211,10 @@ export const getLiked = () => read<StoredVideo[]>('liked', [])
 export const useLiked = () => useSyncExternalStore(subscribe, getLiked)
 export function toggleLike(v: StoredVideo) {
   const l = getLiked()
-  write('liked', l.some((x) => x.id === v.id) ? l.filter((x) => x.id !== v.id) : [v, ...l])
+  const was = l.some((x) => x.id === v.id)
+  write('liked', was ? l.filter((x) => x.id !== v.id) : [v, ...l])
+  // Compte Google connecté : le « J'aime » est aussi envoyé à YouTube.
+  import('./google').then((g) => g.isConnected() && g.rate(v.id, !was).catch((e) => window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `J’aime non envoyé à YouTube : ${e.message}` }))))
 }
 
 // ---- Playlists musique

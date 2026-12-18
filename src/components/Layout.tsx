@@ -230,6 +230,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </div>
       <MusicBar />
       <ShareSheet />
+      <Toast />
       {immersive && (
         <div
           className={`dock-edge ${dock ? 'open' : ''}`}
@@ -251,6 +252,22 @@ export function Layout({ children }: { children: ReactNode }) {
       </nav>
     </div>
   )
+}
+
+/** Petits messages temporaires (événement « youfree:toast »). */
+function Toast() {
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    let t: number | undefined
+    const on = (e: Event) => {
+      setMsg((e as CustomEvent<string>).detail)
+      clearTimeout(t)
+      t = window.setTimeout(() => setMsg(''), 4000)
+    }
+    window.addEventListener('youfree:toast', on)
+    return () => window.removeEventListener('youfree:toast', on)
+  }, [])
+  return msg ? <div className="toast" onClick={() => setMsg('')}>{msg}</div> : null
 }
 
 /** Avatar de chaîne : image si connue, sinon initiale sur une couleur stable. */

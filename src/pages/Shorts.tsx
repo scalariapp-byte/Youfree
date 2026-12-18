@@ -6,6 +6,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { Icon } from '../components/Icon'
 import { decode, compact, ago } from '../lib/format'
 import { Comments } from '../components/Comments'
+import { CommentBox } from '../components/GoogleAccount'
 import { toggleLike, useLiked, useBlocked, useSettings } from '../lib/storage'
 import { applyFilters, getComments, getShorts, getVideos, search, type Video } from '../lib/youtube'
 import { useAsync } from '../lib/useAsync'
@@ -89,6 +90,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
               </p>
             )}
             <h4>Commentaires</h4>
+            <CommentBox videoId={v.id} />
             <Comments list={info.data[1]} />
           </div>
         )}

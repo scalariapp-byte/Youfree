@@ -12,6 +12,7 @@ import { getHistory, recordWatch, saveSettings, toggleLike, toggleLocalSub, togg
 import { useAllSubs } from '../lib/useSubs'
 import { Icon } from '../components/Icon'
 import { DownloadSheet } from '../components/VideoActions'
+import { CommentBox } from '../components/GoogleAccount'
 import { Comments } from '../components/Comments'
 import { Avatar } from '../components/Layout'
 
@@ -152,6 +153,7 @@ export function Watch() {
             </div>
             <section className="comments">
               <h3>Commentaires</h3>
+              <CommentBox videoId={id} />
               {comments.data && <Comments list={comments.data} />}
             </section>
           </>

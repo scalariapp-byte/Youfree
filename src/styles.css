@@ -1125,3 +1125,18 @@ h1, h2, h3, .page-title { letter-spacing: -.022em; }
 .dl-pct { min-width: 38px; text-align: center; font-size: .75rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
 .track .icon-btn.small.on { color: var(--accent); }
 @media (max-width: 860px) { .tabbar.dock a.active svg, .tabbar.dock a svg { color: #fff; } }
+
+/* ============ Compte Google, commentaires, messages ============ */
+.guide { padding-left: 20px; line-height: 1.55; font-size: .9rem; }
+.guide li { margin-bottom: 10px; }
+.guide code { padding: 1px 5px; border-radius: 5px; background: var(--surface-2); font-size: .82rem; user-select: all; }
+.guide .sha { word-break: break-all; }
+.comment-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 14px; }
+.comment-box input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 10px; border: .5px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; outline: none; }
+.comment-box input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent); }
+.comment-box small { flex-basis: 100%; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(var(--tab) + 34px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 300;
+  max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px; font-size: .88rem; color: var(--text);
+  background: var(--glass); border: .5px solid var(--glass-border); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); box-shadow: var(--shadow); animation: fade .2s;
+}
