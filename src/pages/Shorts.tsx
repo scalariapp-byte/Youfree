@@ -126,12 +126,13 @@ export function Shorts() {
   const [grid, setGrid] = useState(false)
   const blocked = useBlocked()
   const { interests, lang } = useSettings()
-  // Sans recherche : Shorts tirés de tes centres d'intérêt (3 thèmes au hasard, puis un nouveau à chaque page).
-  const pick = () => interests[Math.floor(Math.random() * interests.length)]
+  // Sans recherche : Shorts tirés de tes centres d'intérêt (4 thèmes au hasard, puis 2 nouveaux à chaque page).
   const load = async (token?: string) => {
     if (q) return search(q, token, 'shorts')
     if (!interests.length) return getShorts(cat, token)
-    const keys = token ? [pick()] : [pick(), pick(), pick()]
+    // Plusieurs thèmes différents à chaque chargement (pas deux fois le même).
+    const pool = [...interests].sort(() => Math.random() - 0.5)
+    const keys = pool.slice(0, token ? 2 : 4)
     const lists = await Promise.all(keys.map((k) => getShorts(k).then((r) => r.videos, () => [] as Video[])))
     const out: Video[] = []
     for (let i = 0; i < 20; i++) for (const l of lists) if (l[i]) out.push(l[i])
@@ -178,7 +179,7 @@ export function Shorts() {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cat, q])
+  }, [cat, q, interests.join('.')])
 
   const loadMore = useCallback(async () => {
     if (!next || loading.current) return

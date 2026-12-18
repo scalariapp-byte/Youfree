@@ -206,7 +206,17 @@ export async function trending(categoryId?: string, pageToken?: string) {
     return { videos: toVideos(r.videos), next: remember(r) }
   }
   const q = themeQuery(getSettings().lang, categoryId)
-  const r = await (await yt()).search(q, { upload_date: 'week', type: 'video', prioritize: 'popularity' })
+  const c = await yt()
+  // Thème précis : peu de vidéos de la semaine. On élargit au mois, puis à toutes les dates.
+  let r: any = await c.search(q, { upload_date: 'week', type: 'video', prioritize: 'popularity' })
+  if (toVideos(r.videos).length < 8) {
+    const m: any = await c.search(q, { upload_date: 'month', type: 'video', prioritize: 'popularity' }).catch(() => null)
+    if (m && toVideos(m.videos).length > toVideos(r.videos).length) r = m
+  }
+  if (toVideos(r.videos).length < 8) {
+    const any: any = await c.search(q, { type: 'video' }).catch(() => null)
+    if (any && toVideos(any.videos).length > toVideos(r.videos).length) r = any
+  }
   return { videos: toVideos(r.videos), next: remember(r) }
 }
 
@@ -225,11 +235,22 @@ export async function search(q: string, pageToken?: string, filter = '') {
 }
 
 export async function shorts(q: string, pageToken?: string) {
-  const r = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await (await yt()).search(q, { type: 'shorts' })
+  let r: any = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await (await yt()).search(q, { type: 'shorts' })
   // On ne garde que de vrais formats courts (la recherche peut mêler des vidéos classiques).
-  const videos = toVideos(r.videos)
-    .filter((v) => v.isShort || (v.durationSec > 0 && v.durationSec <= 180))
-    .map((v) => ({ ...v, isShort: true }))
+  const keep = (list: any) =>
+    toVideos(list)
+      .filter((v) => v.isShort || (v.durationSec > 0 && v.durationSec <= 180))
+      .map((v) => ({ ...v, isShort: true }))
+  let videos = keep(r.videos)
+  // Thème précis sans assez de Shorts : on cherche aussi les vidéos de moins de 3 minutes.
+  if (!pageToken && videos.length < 6) {
+    const more: any = await (await yt()).search(q.replace(/\s*shorts$/i, '') + ' #shorts', { type: 'video', duration: 'under_three_mins' } as any).catch(() => null)
+    if (more) {
+      const seen = new Set(videos.map((v) => v.id))
+      videos = [...videos, ...keep(more.videos).filter((v) => !seen.has(v.id))]
+      if (!r?.has_continuation) r = more
+    }
+  }
   return { videos, next: remember(r) }
 }
 

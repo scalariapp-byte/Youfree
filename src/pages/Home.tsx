@@ -49,7 +49,7 @@ function pickToday(interests: string[], n: number) {
 }
 const shuffle = <T,>(l: T[]) => l.map((v, i) => [v, rnd(i + 100)] as const).sort((a, b) => a[1] - b[1]).map(([v]) => v)
 async function forYou(interests: string[]) {
-  const lists = await Promise.all(pickToday(interests, 5).map((c) => getTrending(c).then((r) => r.videos, () => [])))
+  const lists = await Promise.all(pickToday(interests, 6).map((c) => getTrending(c).then((r) => r.videos, () => [])))
   const out = []
   for (let i = 0; i < 30; i++) for (const l of lists) if (l[i]) out.push(l[i])
   return { videos: out, next: undefined }
@@ -81,8 +81,8 @@ export function Home() {
 
   const feed = useAsync(() => (all.length ? getSubscriptionFeed(all) : Promise.resolve([])), [key, blocked.length], `feed:${key}`)
   const mix = !cat && settings.interests.length > 0
-  const popular = useAsync(() => (mix ? forYou(settings.interests) : getTrending(cat)), [cat, settings.region, blocked.length], `pop:${settings.lang}:${settings.region}:${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
-  const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(settings.interests, 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
+  const popular = useAsync(() => (mix ? forYou(settings.interests) : getTrending(cat)), [cat, settings.region, blocked.length, settings.interests.join('.')], `pop:${settings.lang}:${settings.region}:${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
+  const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(settings.interests, 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
 
 
   const subs = splitShorts(feed.data ?? [])

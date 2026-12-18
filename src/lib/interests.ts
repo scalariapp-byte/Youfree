@@ -1,4 +1,4 @@
-// 100 centres d'intérêt, groupés. Mots-clés fr | en (les autres langues utilisent l'anglais + la région).
+// Centres d'intérêt, groupés. Mots-clés fr | en (les autres langues utilisent l'anglais + la région).
 const RAW = `
 Musique|music_pop|Pop|pop clip officiel|pop music video
 Musique|music_rap|Rap français|rap français clip|rap music video
@@ -369,6 +369,16 @@ Musique|m2_bass|Basse|basse tuto|bass guitar
 Musique|m2_sax|Saxophone|saxophone|saxophone
 Musique|m2_harp|Instruments rares|instrument rare|rare instruments
 Musique|m2_orchestra|Orchestre|orchestre|orchestra
+Musique|x_mu_celtic|Musique celtique|musique celtique|celtic music
+Musique|x_mu_kizomba|Kizomba|kizomba|kizomba music
+Musique|x_mu_ndombolo|Rumba congolaise|rumba congolaise ndombolo|congolese rumba
+Musique|x_mu_gnawa|Gnawa & chaâbi|gnawa chaabi|gnawa music
+Musique|x_mu_synthwave|Synthwave|synthwave|synthwave
+Musique|x_mu_phonk|Phonk|phonk|phonk
+Musique|x_mu_hardstyle|Hardstyle|hardstyle|hardstyle
+Musique|x_mu_acapella|A cappella|a cappella|a cappella
+Musique|x_mu_vinyl|Vinyles & platines|vinyle platine|vinyl records
+Musique|x_mu_busking|Musiciens de rue|musicien de rue|street musicians busking
 Sport|s2_nba_draft|NBA|nba|nba
 Sport|s2_euro|Équipe de France|équipe de france foot|france national team
 Sport|s2_worldcup|Coupe du monde|coupe du monde|world cup
@@ -394,6 +404,20 @@ Sport|s2_referee|Arbitrage|arbitrage|refereeing
 Sport|s2_stretch|Étirements|étirements|stretching
 Sport|s2_homegym|Sport à la maison|sport à la maison|home workout
 Sport|s2_weightloss|Perte de poids|perte de poids|weight loss
+Sport|x_sp_snooker|Billard & snooker|billard snooker|snooker
+Sport|x_sp_darts|Fléchettes|fléchettes|darts
+Sport|x_sp_fencing|Escrime|escrime|fencing
+Sport|x_sp_cricket|Cricket|cricket|cricket highlights
+Sport|x_sp_badminton|Badminton|badminton|badminton highlights
+Sport|x_sp_tabletennis|Tennis de table|tennis de table ping pong|table tennis
+Sport|x_sp_wrestling|Lutte|lutte olympique|wrestling
+Sport|x_sp_sumo|Sumo|sumo|sumo
+Sport|x_sp_skydiving|Parachutisme & base jump|parachutisme|skydiving
+Sport|x_sp_diving|Plongée sous-marine|plongée sous-marine|scuba diving
+Sport|x_sp_rollers|Roller|roller|inline skating
+Sport|x_sp_icehockey|Patinage artistique|patinage artistique|figure skating
+Sport|x_sp_biathlon|Biathlon|biathlon|biathlon
+Sport|x_sp_paralympic|Handisport|handisport|paralympic sports
 Jeux|g2_zelda|Zelda|zelda|zelda
 Jeux|g2_mario|Mario|mario|mario
 Jeux|g2_apex|Apex Legends|apex legends|apex legends
@@ -414,6 +438,16 @@ Jeux|g2_lore|Histoire des jeux|histoire jeu vidéo|video game lore
 Jeux|g2_news|Actu jeux vidéo|actualité jeux vidéo|gaming news
 Jeux|g2_tests|Tests de jeux|test jeu vidéo|game review
 Jeux|g2_letsplay|Let's play|let's play|lets play
+Jeux|x_ga_tetris|Tetris & puzzles|tetris|tetris
+Jeux|x_ga_fifa_ut|Ultimate Team|ultimate team pack opening|ultimate team
+Jeux|x_ga_arcade|Bornes d'arcade|borne arcade|arcade games
+Jeux|x_ga_cards|Jeux de cartes à collectionner|cartes pokémon ouverture|trading card opening
+Jeux|x_ga_soulslike|Souls-like|souls like|soulslike
+Jeux|x_ga_hollow|Metroidvania|metroidvania|metroidvania
+Jeux|x_ga_fightgame|Jeux de combat|jeu de combat street fighter|fighting games
+Jeux|x_ga_racing|Jeux de course|jeu de course|racing games
+Jeux|x_ga_mods|Mods de jeux|mod jeu vidéo|game mods
+Jeux|x_ga_gamedev|Création de jeux|créer un jeu vidéo|game development devlog
 Divertissement|f2_animals_funny|Animaux drôles|animaux drôles|funny animals
 Divertissement|f2_babies|Bébés|bébés drôles|funny babies
 Divertissement|f2_dance_trends|Danses tendance|danse tendance|dance trends
@@ -434,6 +468,14 @@ Divertissement|f2_drama|Drama YouTube|drama youtube|youtube drama
 Divertissement|f2_gossip|People|people célébrités|celebrity news
 Divertissement|f2_karting|Karting|karting|karting
 Divertissement|f2_escape|Escape game|escape game|escape room
+Divertissement|x_fu_ventriloque|Ventriloquie|ventriloque|ventriloquist
+Divertissement|x_fu_circus|Cirque & acrobaties|cirque acrobate|circus acrobatics
+Divertissement|x_fu_dominos|Dominos|dominos|domino toppling
+Divertissement|x_fu_rubegoldberg|Machines en chaîne|machine rube goldberg|rube goldberg machine
+Divertissement|x_fu_crime|Affaires criminelles|affaire criminelle|true crime
+Divertissement|x_fu_lostplaces|Lieux abandonnés|urbex lieu abandonné|abandoned places urbex
+Divertissement|x_fu_conspi|Énigmes non résolues|énigme non résolue|unsolved mysteries
+Divertissement|x_fu_gameshow|Jeux télévisés|jeu télévisé|game show
 Cinéma & séries|c2_recap|Résumés de films|résumé film|movie recap
 Cinéma & séries|c2_ending|Fins expliquées|fin expliquée|ending explained
 Cinéma & séries|c2_easter|Easter eggs|easter eggs film|movie easter eggs
@@ -454,6 +496,14 @@ Cinéma & séries|c2_nollywood|Films africains|film africain|african movies
 Cinéma & séries|c2_casting|Castings & acteurs|acteur interview|actor interview
 Cinéma & séries|c2_shortanim|Animations courtes|court métrage animation|animated short
 Cinéma & séries|c2_trailers|Bandes-annonces|bande annonce|trailer
+Cinéma & séries|x_ci_western|Westerns|western film|western movies
+Cinéma & séries|x_ci_noir|Polars|polar film|crime films
+Cinéma & séries|x_ci_war|Films de guerre|film de guerre|war movies
+Cinéma & séries|x_ci_musical|Comédies musicales|comédie musicale|musicals
+Cinéma & séries|x_ci_telenovela|Télénovelas|télénovela|telenovela
+Cinéma & séries|x_ci_turkish|Séries turques|série turque|turkish series
+Cinéma & séries|x_ci_chinese|Dramas chinois|drama chinois|chinese drama
+Cinéma & séries|x_ci_soundtrack|Analyses de scènes|analyse de scène film|film scene analysis
 Savoir|k2_ocean|Océanographie|océanographie|oceanography
 Savoir|k2_climate|Climat|réchauffement climatique|climate change
 Savoir|k2_energy|Énergie|énergie nucléaire solaire|energy
@@ -474,6 +524,18 @@ Savoir|k2_maps|Cartes|cartographie|maps
 Savoir|k2_inventions|Inventions|inventions|inventions
 Savoir|k2_disasters|Catastrophes|catastrophe naturelle|natural disasters
 Savoir|k2_aliens|Vie extraterrestre|extraterrestre|alien life
+Savoir|x_sa_astro|Astrophysique|astrophysique|astrophysics
+Savoir|x_sa_genetics|Génétique|génétique|genetics
+Savoir|x_sa_evolution|Évolution|évolution espèces|evolution
+Savoir|x_sa_microbes|Microbes & virus|virus bactérie|microbes viruses
+Savoir|x_sa_sociology|Sociologie|sociologie|sociology
+Savoir|x_sa_anthro|Peuples & cultures|peuples du monde|world cultures
+Savoir|x_sa_aztec|Civilisations précolombiennes|aztèques mayas incas|aztec maya inca
+Savoir|x_sa_samurai|Histoire du Japon|histoire du japon samouraï|japanese history samurai
+Savoir|x_sa_colonial|Histoire de l'Afrique|histoire de l'afrique|african history
+Savoir|x_sa_military|Histoire militaire|histoire militaire|military history
+Savoir|x_sa_stats|Statistiques & data|statistiques data|statistics data science
+Savoir|x_sa_crafts|Métiers anciens|métier ancien artisan|traditional crafts
 Tech|t2_iphone|iPhone|iphone|iphone
 Tech|t2_samsung|Samsung|samsung|samsung
 Tech|t2_xiaomi|Xiaomi|xiaomi|xiaomi
@@ -494,6 +556,14 @@ Tech|t2_retro|Rétro tech|vieille technologie|retro tech
 Tech|t2_teardown|Démontages|démontage|teardown
 Tech|t2_software|Logiciels|logiciel tutoriel|software tutorial
 Tech|t2_excel|Excel & bureautique|excel tutoriel|excel tutorial
+Tech|x_te_homelab|Serveurs & homelab|serveur maison homelab|homelab
+Tech|x_te_arduino|Arduino & Raspberry Pi|arduino raspberry pi|arduino raspberry pi
+Tech|x_te_keyboards|Claviers mécaniques|clavier mécanique|mechanical keyboard
+Tech|x_te_ebike|Vélos électriques|vélo électrique|electric bike
+Tech|x_te_solar|Énergie solaire maison|panneau solaire maison|home solar power
+Tech|x_te_nocode|No-code|no code|no code tools
+Tech|x_te_gamedesign|UX & design d'interface|design ui ux|ui ux design
+Tech|x_te_retroconsole|Restauration de consoles|restauration console|console restoration
 Vie pratique|l2_meal|Repas de la semaine|batch cooking|meal prep
 Vie pratique|l2_healthyfood|Manger sain|manger sain|healthy eating
 Vie pratique|l2_desserts|Desserts|dessert recette|dessert recipe
@@ -514,6 +584,24 @@ Vie pratique|l2_mental|Santé mentale|santé mentale|mental health
 Vie pratique|l2_moving|Déménagement & rangement|rangement maison|home organization
 Vie pratique|l2_renovation|Rénovation|rénovation maison|home renovation
 Vie pratique|l2_plumbing|Plomberie & électricité|plomberie électricité|plumbing electrical
+Vie pratique|x_vp_sourdough|Levain & boulangerie|pain au levain|sourdough bread
+Vie pratique|x_vp_tea|Thé|thé dégustation|tea
+Vie pratique|x_vp_chocolate|Chocolat|chocolat|chocolate making
+Vie pratique|x_vp_cheese|Fromages|fromage|cheese
+Vie pratique|x_vp_beer|Bière artisanale|bière artisanale|craft beer
+Vie pratique|x_vp_smoothie|Jus & smoothies|smoothie|smoothie recipes
+Vie pratique|x_vp_airfryer|Air fryer|recette air fryer|air fryer recipes
+Vie pratique|x_vp_bonsai|Bonsaï|bonsaï|bonsai
+Vie pratique|x_vp_plants|Plantes d'intérieur|plantes d'intérieur|houseplants
+Vie pratique|x_vp_beekeeping|Apiculture|apiculture|beekeeping
+Vie pratique|x_vp_chickens|Poules & basse-cour|poules|backyard chickens
+Vie pratique|x_vp_tiny|Tiny houses|tiny house|tiny house
+Vie pratique|x_vp_offgrid|Vie autonome|vie autonome|off grid living
+Vie pratique|x_vp_perfume|Parfums|parfum|fragrance review
+Vie pratique|x_vp_nails|Ongles & manucure|nail art|nail art
+Vie pratique|x_vp_watches|Montres de luxe|montre de luxe|luxury watches
+Vie pratique|x_vp_firstaid|Premiers secours|premiers secours|first aid
+Vie pratique|x_vp_antilles|Cuisine antillaise|cuisine antillaise recette|caribbean food recipe
 Voyage & nature|v2_spain|Espagne|voyage espagne|spain travel
 Voyage & nature|v2_italy|Italie|voyage italie|italy travel
 Voyage & nature|v2_morocco|Maroc|voyage maroc|morocco travel
@@ -534,6 +622,12 @@ Voyage & nature|v2_polar|Pôles & glaciers|pôle glacier|polar glaciers
 Voyage & nature|v2_storms|Orages & tempêtes|orage tempête|storms
 Voyage & nature|v2_space_views|Terre vue de l'espace|terre vue de l'espace|earth from space
 Voyage & nature|v2_relax_nature|Sons de la nature|sons de la nature|nature sounds
+Voyage & nature|x_vn_caves|Grottes|grotte|caves exploration
+Voyage & nature|x_vn_mushrooms|Champignons|champignons cueillette|mushroom foraging
+Voyage & nature|x_vn_aurora|Aurores boréales|aurore boréale|northern lights
+Voyage & nature|x_vn_lighthouse|Îles & phares|phare île|lighthouses islands
+Voyage & nature|x_vn_cruise|Croisières|croisière|cruise
+Voyage & nature|x_vn_bushcraft|Bushcraft|bushcraft|bushcraft
 Art & création|a2_sketch|Croquis|croquis|sketching
 Art & création|a2_watercolor|Aquarelle|aquarelle|watercolor
 Art & création|a2_manga_draw|Dessin manga|dessiner manga|manga drawing
@@ -549,6 +643,12 @@ Art & création|a2_museums|Musées|musée visite|museum tour
 Art & création|a2_artists|Grands peintres|peintre célèbre|famous painters
 Art & création|a2_interior|Design d'intérieur|design intérieur|interior design
 Art & création|a2_florist|Art floral|art floral|floral design
+Art & création|x_ac_leather|Maroquinerie|cuir maroquinerie|leather craft
+Art & création|x_ac_glass|Verre soufflé|verre soufflé|glass blowing
+Art & création|x_ac_forge|Forge & coutellerie|forge couteau|blacksmith knife making
+Art & création|x_ac_embroidery|Broderie|broderie|embroidery
+Art & création|x_ac_pixel|Pixel art|pixel art|pixel art
+Art & création|x_ac_modelkit|Maquettes|maquette|scale model kit
 Info|i2_tech_news|Actu IA|actualité intelligence artificielle|ai news
 Info|i2_space_news|Actu espace|actualité espace|space news
 Info|i2_crypto_news|Actu crypto|actualité crypto|crypto news
