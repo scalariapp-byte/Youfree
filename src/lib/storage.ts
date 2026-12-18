@@ -246,7 +246,9 @@ export const getBlocked = () => read<LocalChannel[]>('blocked', [])
 export const useBlocked = () => useSyncExternalStore(subscribe, getBlocked)
 export function toggleBlock(c: LocalChannel) {
   const l = getBlocked()
-  write('blocked', l.some((x) => x.id === c.id || (!!c.title && x.title === c.title)) ? l.filter((x) => x.id !== c.id && x.title !== c.title) : [...l, c])
+  // Sujets (id « topic:… ») : comparés par identifiant seulement ; chaînes : par identifiant ou nom.
+  const same = (x: LocalChannel) => x.id === c.id || (!c.id.startsWith('topic:') && !x.id.startsWith('topic:') && !!c.title && x.title === c.title)
+  write('blocked', l.some(same) ? l.filter((x) => !same(x)) : [...l, c])
 }
 
 // ---- Export / import complet

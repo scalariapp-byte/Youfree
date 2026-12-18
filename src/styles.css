@@ -1110,3 +1110,12 @@ h1, h2, h3, .page-title { letter-spacing: -.022em; }
 .picker .interest:active { background: var(--surface-3); }
 .picker .interest.on { background: var(--accent); border-color: transparent; color: #fff; }
 .picker .interest.on svg { color: #fff; animation: none; }
+
+/* ============ Sujets exclus ============ */
+.small-text { font-size: .86rem; margin: 0 0 12px; }
+.sheet-label { display: block; margin: 14px 0 8px; font-weight: 600; font-size: .9rem; }
+.topic-chips { gap: 7px; margin-bottom: 12px; }
+.topic-chips .interest { padding: 8px 12px; font-size: .86rem; border-radius: 9px; animation: none; transform: none !important; display: inline-flex; align-items: center; gap: 5px; border: .5px solid var(--border); background: var(--surface-2); }
+.topic-chips .interest.on { background: var(--accent); color: #fff; border-color: transparent; }
+.topic-chips .interest.on svg { color: #fff; }
+.topic-chan { margin-top: 14px; }

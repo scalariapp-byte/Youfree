@@ -5,6 +5,7 @@ import { getLiked, getWatchLater, toggleBlock, toggleLike, toggleWatchLater, typ
 import { download, listQualities } from '../lib/download'
 import { isNative } from '../lib/nativeFetch'
 import { shareVideo } from '../lib/share'
+import { TopicSheet } from './TopicBlock'
 
 /** Choix de la qualité puis téléchargement avec progression. */
 export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; open: boolean; onClose: () => void }) {
@@ -58,6 +59,7 @@ export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; op
 /** Menu ⋮ d'une vidéo : j'aime, plus tard, télécharger, masquer la chaîne, lien. */
 export function VideoMenu({ video, open, onClose }: { video: StoredVideo; open: boolean; onClose: () => void }) {
   const [dl, setDl] = useState(false)
+  const [topic, setTopic] = useState(false)
   const liked = getLiked().some((x) => x.id === video.id)
   const later = getWatchLater().some((x) => x.id === video.id)
   const act = (f: () => void) => () => (f(), onClose())
@@ -80,6 +82,9 @@ export function VideoMenu({ video, open, onClose }: { video: StoredVideo; open: 
           <button onClick={act(() => navigator.clipboard?.writeText(`https://youtu.be/${video.id}`))}>
             <Icon name="link" /> Copier le lien
           </button>
+          <button className="danger" onClick={() => (onClose(), setTopic(true))}>
+            <Icon name="block" /> Ne plus voir ce type de vidéos…
+          </button>
           {video.channelTitle && (
             <button className="danger" onClick={act(() => toggleBlock({ id: video.channelId, title: video.channelTitle, thumbnail: '' }))}>
               <Icon name="block" /> Ne plus voir « {video.channelTitle} »
@@ -88,6 +93,7 @@ export function VideoMenu({ video, open, onClose }: { video: StoredVideo; open: 
         </div>
       </Sheet>
       <DownloadSheet video={video} open={dl} onClose={() => setDl(false)} />
+      <TopicSheet video={video} open={topic} onClose={() => setTopic(false)} />
     </>
   )
 }

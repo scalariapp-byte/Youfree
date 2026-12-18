@@ -1,6 +1,7 @@
 // Point d'entrée des données : tout passe par le téléphone (InnerTube via youtubei.js),
 // sans clé ni quota. Le module lourd est chargé une seule fois, dès le démarrage.
 import { getBlocked, getSettings, type LocalChannel } from './storage'
+import { channelOfTopic, isTopic, norm, noteHit, topicRegex } from './topics'
 import { canUseLocal } from './nativeFetch'
 import { prioritize, themeQuery } from './i18n'
 
@@ -48,13 +49,24 @@ export const warmUp = () => canUseLocal() && local().then((m) => m.warm()).catch
 export const isAvailable = canUseLocal
 export const uploadsOf = (channelId: string) => 'UU' + channelId.slice(2)
 
-/** Retire les chaînes masquées par l'utilisateur. */
+/** Retire les chaînes masquées, les sujets exclus et les chaînes de ces sujets. */
 export function applyFilters(videos: Video[]): Video[] {
   const blocked = getBlocked()
   if (!blocked.length) return videos.filter((v) => v.id)
-  const ids = new Set(blocked.map((c) => c.id))
-  const names = new Set(blocked.map((c) => c.title))
-  return videos.filter((v) => v.id && !ids.has(v.channelId) && !names.has(v.channelTitle))
+  const chans = blocked.filter((c) => !isTopic(c))
+  const ids = new Set(chans.map((c) => c.id))
+  const names = new Set(chans.map((c) => c.title))
+  const re = topicRegex()
+  return videos.filter((v) => {
+    if (!v.id || ids.has(v.channelId) || names.has(v.channelTitle)) return false
+    if (!re) return true
+    if (channelOfTopic(v.channelId)) return false
+    if (re.test(` ${norm(`${v.title} ${v.channelTitle}`)} `)) {
+      noteHit(v.channelId, v.id)
+      return false
+    }
+    return true
+  })
 }
 
 export const isShortVideo = (v: Video) =>

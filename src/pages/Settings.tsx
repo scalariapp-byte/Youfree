@@ -12,6 +12,7 @@ import { ago } from '../lib/format'
 import { Sheet } from '../components/Sheet'
 import { Icon } from '../components/Icon'
 import { InterestPicker } from '../components/InterestPicker'
+import { TopicsSection } from '../components/TopicBlock'
 import { DragList } from '../components/DragList'
 import { NotifPanel } from '../components/NotifPanel'
 
@@ -70,7 +71,7 @@ function parseTakeout(csv: string) {
 const ACCENTS = ['#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#8e8e93', '#19c3ae']
 
 function BlockedSection() {
-  const list = useBlocked()
+  const list = useBlocked().filter((c) => !c.id.startsWith('topic:'))
   if (!list.length) return null
   return (
     <section className="plain">
@@ -202,7 +203,7 @@ export function Settings() {
       'Mes contenus',
       [
         ['interests', 'music', 'Ce que j’aime regarder', `${s.interests.length} thèmes choisis`],
-        ['content', 'search', 'Langue, pays et chaînes cachées', `${LANGS.find((l) => l.code === s.lang)?.label ?? ''} · ${blocked.length} masquée(s)`],
+        ['content', 'search', 'Langue, sujets exclus et chaînes cachées', `${LANGS.find((l) => l.code === s.lang)?.label ?? ''} · ${blocked.length} masquée(s)`],
         ['shorts', 'shorts', 'Shorts', s.showShorts ? 'Activés · boutons et côté' : 'Désactivés'],
         ['notifs', 'bell', 'Notifications', s.notificationsOn ? `${s.notifyChannels.length} chaîne(s)` : 'Désactivées'],
       ],
@@ -320,6 +321,7 @@ export function Settings() {
                   <option key={r}>{r}</option>
                 ))}
               </select>
+              <TopicsSection />
               <BlockedSection />
             </>
           )}
