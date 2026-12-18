@@ -1140,3 +1140,129 @@ h1, h2, h3, .page-title { letter-spacing: -.022em; }
   max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px; font-size: .88rem; color: var(--text);
   background: var(--glass); border: .5px solid var(--glass-border); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); box-shadow: var(--shadow); animation: fade .2s;
 }
+
+/* ============ Fenêtres du bas opaques : texte lisible au-dessus des vidéos ============ */
+.sheet-back { background: rgb(0 0 0 / .6); }
+.sheet { background: var(--bg-elev); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.immersive .sheet, .shorts-page ~ .sheet-back .sheet { background: var(--bg-elev); }
+
+/* ============ Shorts : Dock vertical sur le côté, ouvert par un onglet ============ */
+.dock-edge { display: none !important; }
+.dock-tab { display: none; }
+@media (max-width: 860px) {
+  .immersive .dock-tab {
+    display: grid; place-items: center; position: fixed; left: 0; top: 50%; z-index: 45; width: 26px; height: 64px; margin-top: -32px; padding: 0;
+    border: .5px solid rgb(255 255 255 / .2); border-left: 0; border-radius: 0 14px 14px 0; color: #fff;
+    background: rgb(30 30 32 / .55); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  }
+  .immersive .dock-tab.open { left: 86px; }
+  .immersive .tabbar.dock {
+    left: 8px; right: auto; top: 50%; bottom: auto; transform: translateY(-50%); flex-direction: column; width: 74px; max-width: none;
+    padding: 8px 4px; gap: 4px; border-radius: 22px;
+  }
+  .immersive .tabbar.dock.dock-hidden { transform: translate(calc(-100% - 20px), -50%); opacity: 0; }
+  .immersive .dock a { min-width: 0; width: 100%; padding: 4px 2px 6px; }
+  .immersive .dock a.active::before { bottom: auto; top: 50%; left: auto; right: -2px; margin: -2px 0 0; }
+  .immersive .short-overlay { padding-bottom: 14px; }
+}
+
+/* ============ Filtres de recherche ============ */
+.filter-btn { display: inline-flex; align-items: center; gap: 6px; }
+.filter-btn.dark { flex: none; height: 36px; border-radius: 10px; color: #fff; background: rgb(40 40 42 / .55); border: .5px solid rgb(255 255 255 / .2); backdrop-filter: blur(20px); }
+.filter-btn.dark.on { background: var(--accent); }
+.filters .filter-row { margin-bottom: 14px; }
+.filters .filter-row > label { display: block; font-weight: 600; font-size: .85rem; color: var(--muted); margin-bottom: 7px; text-transform: none; }
+.filter-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-opts .chip { height: 32px; }
+.filter-actions { position: sticky; bottom: -20px; display: flex; gap: 10px; padding: 12px 0 4px; background: var(--bg-elev); }
+.filter-actions .btn { flex: 1; height: 42px; }
+.search-shorts { margin-bottom: 22px; }
+.end-note { text-align: center; margin: 24px 0; }
+.grid-infinite { grid-column: 1 / -1; }
+.shorts-top { gap: 8px; }
+
+/* ============ Thème noir pur (OLED : pixels éteints) ============ */
+:root[data-theme='oled'] {
+  --bg: #000000;
+  --bg-elev: #0d0d0d;
+  --surface: #0a0a0a;
+  --surface-2: rgb(255 255 255 / .07);
+  --surface-3: rgb(255 255 255 / .12);
+  --text: #f5f5f7;
+  --muted: rgb(235 235 245 / .55);
+  --border: rgb(255 255 255 / .09);
+  --glass: rgb(0 0 0 / .82);
+  --glass-border: rgb(255 255 255 / .1);
+  --shadow: 0 0 0 .5px rgb(255 255 255 / .08);
+}
+:root[data-theme='oled'] body, :root[data-theme='oled'] .page { background: #000; }
+:root[data-theme='oled'] body::before { display: none; }
+:root[data-theme='oled'] .card, :root[data-theme='oled'] .pref, :root[data-theme='oled'] .ms-list { background: #000; }
+:root[data-theme='oled'] .ms-list { border-color: rgb(255 255 255 / .12); }
+:root[data-theme='oled'] .sheet { background: #0d0d0d; border-top: .5px solid rgb(255 255 255 / .14); }
+:root[data-theme='oled'] .tabbar.dock { background: rgb(0 0 0 / .9); }
+.small-hint { font-size: .8rem; margin: -2px 0 8px; }
+
+/* ============ Réglages façon « Réglages Système » macOS ============ */
+.mac-settings { max-width: 1100px; }
+.mac-settings .page-title { margin-bottom: 10px; }
+.ms-search {
+  display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; margin-bottom: 14px;
+  border-radius: 10px; background: var(--surface-2); color: var(--muted);
+}
+.ms-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
+.ms-search button { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--surface-3); color: var(--text); border: 0; }
+.ms-account {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin-bottom: 18px; text-align: left;
+  border-radius: 14px; border: .5px solid var(--border); background: var(--surface); color: var(--text);
+}
+.ms-account img, .ms-avatar { width: 48px; height: 48px; border-radius: 50%; flex: none; object-fit: cover; }
+.ms-avatar { display: grid; place-items: center; background: linear-gradient(180deg, #a1a1a6, #6e6e73); color: #fff; }
+.ms-list { border-radius: 12px; overflow: hidden; border: .5px solid var(--border); background: var(--surface); }
+.ms-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 12px; text-align: left;
+  border: 0; background: none; color: var(--text); font: inherit; position: relative;
+}
+.ms-row + .ms-row::before { content: ''; position: absolute; top: 0; left: 52px; right: 0; border-top: .5px solid var(--border); }
+button.ms-row:active, button.ms-row.on { background: var(--surface-2); }
+.ms-row .sm-text strong { font-weight: 500; font-size: .95rem; }
+.ms-row .sm-text small { font-size: .78rem; }
+.ms-row > svg:last-child { color: var(--muted); opacity: .7; }
+.ms-ico {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; flex: none; color: #fff;
+  box-shadow: inset 0 .5px 0 rgb(255 255 255 / .35), 0 .5px 1px rgb(0 0 0 / .3);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / .18), transparent) !important;
+}
+.ms-ico[style*='#000000'], .ms-ico[style*='#1c1c1e'] { outline: .5px solid rgb(255 255 255 / .25); }
+.mac-settings .settings-group h4 { text-transform: none; letter-spacing: 0; font-size: .8rem; font-weight: 600; margin: 0 12px 6px; }
+.mac-settings .export-btn { margin-top: 4px; }
+
+/* Fenêtre de détail : page qui glisse depuis la droite (mobile) */
+.ms-detail {
+  position: fixed; inset: 0; z-index: 40; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--bg); padding: 0 16px calc(var(--tab) + 40px + env(safe-area-inset-bottom));
+  animation: msIn .28s cubic-bezier(.2, .9, .2, 1);
+}
+@keyframes msIn { from { transform: translateX(30%); opacity: 0; } }
+.ms-bar {
+  position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  height: calc(52px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); margin: 0 -16px 12px; padding-inline: 8px;
+  background: var(--glass); backdrop-filter: saturate(1.8) blur(30px); -webkit-backdrop-filter: saturate(1.8) blur(30px);
+  border-bottom: .5px solid var(--glass-border);
+}
+.ms-bar h2 { margin: 0; font-size: 1rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
+.ms-back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; color: var(--accent); font: inherit; font-size: .95rem; padding: 6px; }
+.ms-detail .pane { max-width: 720px; margin: 0 auto; }
+
+/* Grand écran : barre latérale + contenu, comme sur Mac */
+@media (min-width: 900px) {
+  .mac-settings { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; }
+  .ms-side { position: sticky; top: calc(var(--top) + 12px); max-height: calc(100vh - var(--top) - 24px); overflow-y: auto; padding-right: 4px; }
+  .ms-detail { position: static; inset: auto; z-index: auto; padding: 0 0 40px; animation: none; background: none; overflow: visible; }
+  .ms-bar { grid-template-columns: auto 1fr; margin: 0 0 12px; background: none; backdrop-filter: none; border: 0; padding: 0; height: auto; }
+  .ms-back { display: none; }
+  .ms-bar h2 { font-size: 1.4rem; max-width: none; }
+}
+.settings.mac-settings label.ms-search.ms-search:not(.toggle):not(.btn) { align-items: center; gap: 8px;  display: flex; flex-direction: row; text-transform: none; letter-spacing: 0; margin: 0 0 14px; font-size: .95rem; font-weight: 400; }
+.settings.mac-settings .ms-search input:not([type=checkbox]):not([type=radio]) { background: none !important; border: 0 !important; box-shadow: none !important; height: auto; padding: 0; margin: 0; width: auto; }
+.ms-detail .pane > label { text-transform: none; letter-spacing: 0; font-size: .82rem; font-weight: 600; color: var(--muted); }

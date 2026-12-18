@@ -11,7 +11,7 @@ export interface Settings {
   lang: string
   interests: string[]
   onboarded: boolean
-  theme: 'dark' | 'light' | 'system'
+  theme: 'dark' | 'light' | 'system' | 'oled'
   accent: string
   density: 'comfort' | 'compact'
   sections: { continue: boolean; shorts: boolean; subs: boolean; popular: boolean }
@@ -244,6 +244,25 @@ export function toggleInPlaylist(pid: string, t: PlaylistTrack) {
     getPlaylists().map((p) => (p.id !== pid ? p : { ...p, tracks: p.tracks.some((x) => x.id === t.id) ? p.tracks.filter((x) => x.id !== t.id) : [...p.tracks, t] })),
   )
 }
+
+// ---- Historique des Shorts
+export interface ShortSeen {
+  id: string
+  title: string
+  channelId: string
+  channelTitle: string
+  thumbnail: string
+  views: number
+  at: number
+}
+export const getShortsHistory = () => read<ShortSeen[]>('shortsHistory', [])
+export const useShortsHistory = () => useSyncExternalStore(subscribe, getShortsHistory)
+export function recordShort(v: Omit<ShortSeen, 'at'>) {
+  if (!v.id || !v.title) return
+  write('shortsHistory', [{ ...v, at: Date.now() }, ...getShortsHistory().filter((x) => x.id !== v.id)].slice(0, 500))
+}
+export const clearShortsHistory = () => write('shortsHistory', [])
+export const removeShortFromHistory = (id: string) => write('shortsHistory', getShortsHistory().filter((x) => x.id !== id))
 
 // ---- Chaînes masquées
 export const getBlocked = () => read<LocalChannel[]>('blocked', [])

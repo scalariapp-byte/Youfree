@@ -243,6 +243,13 @@ export async function search(q: string, pageToken?: string, filter = '') {
   return { videos: toVideos(r.videos), next: remember(r) }
 }
 
+/** Recherche avec filtres YouTube libres (date, durée, tri, qualité, type). */
+export async function searchRaw(q: string, filters: any, pageToken?: string) {
+  const r: any = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await (await yt()).search(q, filters)
+  const videos = toVideos(r.videos).map((v) => (filters.type === 'shorts' ? { ...v, isShort: true } : v))
+  return { videos, next: remember(r) }
+}
+
 export async function shorts(q: string, pageToken?: string) {
   let r: any = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await (await yt()).search(q, { type: 'shorts' })
   // On ne garde que de vrais formats courts (la recherche peut mêler des vidéos classiques).

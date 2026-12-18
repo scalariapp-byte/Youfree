@@ -7,8 +7,11 @@ import { Icon } from '../components/Icon'
 import { decode, compact, ago } from '../lib/format'
 import { Comments } from '../components/Comments'
 import { CommentBox } from '../components/GoogleAccount'
-import { toggleLike, useLiked, useBlocked, useSettings } from '../lib/storage'
-import { applyFilters, getComments, getShorts, getVideos, search, type Video } from '../lib/youtube'
+import { recordShort, toggleLike, useLiked, useBlocked, useSettings } from '../lib/storage'
+import { applyFilters, getComments, getShorts, getVideos, searchPlus, type SearchCursor, type Video } from '../lib/youtube'
+import { SHORTS_OPTS, type SearchOpts } from '../lib/searchPlus'
+import { FilterButton, FiltersSheet } from '../components/SearchFilters'
+import { Infinite } from '../components/Infinite'
 import { useAsync } from '../lib/useAsync'
 import { onlyLang } from '../lib/i18n'
 import { isSlow } from '../lib/net'
@@ -126,11 +129,25 @@ export function Shorts() {
   const cat: string | undefined = undefined
   const [q, setQ] = useState('')
   const [grid, setGrid] = useState(false)
+  const [sopts, setSopts] = useState<SearchOpts>(() => {
+    try {
+      return { ...SHORTS_OPTS, ...JSON.parse(localStorage.getItem('youfree:shortsOpts') || '{}'), kind: 'shorts' }
+    } catch {
+      return SHORTS_OPTS
+    }
+  })
+  const [fsheet, setFsheet] = useState(false)
+  const scursor = useRef<SearchCursor | undefined>(undefined)
   const blocked = useBlocked()
   const { interests, lang } = useSettings()
   // Sans recherche : Shorts tirés de tes centres d'intérêt (4 thèmes au hasard, puis 2 nouveaux à chaque page).
   const load = async (token?: string) => {
-    if (q) return search(q, token, 'shorts')
+    if (q) {
+      // Recherche : uniquement des Shorts, filtres appliqués, résultats sans fin.
+      const r = await searchPlus(q, sopts, token ? scursor.current : undefined)
+      scursor.current = r.cursor
+      return { videos: r.videos, next: r.cursor ? 'more' : undefined }
+    }
     if (!interests.length) return getShorts(cat, token)
     // Plusieurs thèmes différents à chaque chargement (pas deux fois le même).
     const pool = [...interests].sort(() => Math.random() - 0.5)
@@ -181,7 +198,7 @@ export function Shorts() {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cat, q, interests.join('.')])
+  }, [cat, q, interests.join('.'), sopts])
 
   const loadMore = useCallback(async () => {
     if (!next || loading.current) return
@@ -196,7 +213,7 @@ export function Shorts() {
     } finally {
       loading.current = false
     }
-  }, [next, cat, q])
+  }, [next, cat, q, sopts])
 
   // Le Short visible à plus de 60 % devient actif.
   useEffect(() => {
@@ -212,10 +229,14 @@ export function Shorts() {
 
   useEffect(() => {
     if (active) markSeen(active)
+    // Historique des Shorts (Bibliothèque) : enregistré après 2 s de visionnage.
+    const cur = items.find((x) => x.id === active)
+    const rec = cur && window.setTimeout(() => recordShort({ id: cur.id, title: cur.title, channelId: cur.channelId, channelTitle: cur.channelTitle, thumbnail: cur.thumbnail, views: cur.views }), 2000)
     const i = items.findIndex((x) => x.id === active)
     if (i >= items.length - 4) loadMore()
     // Précharge les flux des deux Shorts suivants : le défilement est instantané.
     if (canUseLocal() && !isSlow()) items.slice(i + 1, i + 3).forEach((x) => getStreams(x.id).catch(() => {}))
+    return () => clearTimeout(rec || undefined)
   }, [active, items, loadMore])
 
   return (
@@ -239,7 +260,20 @@ export function Shorts() {
             </button>
           )}
         </form>
+        {q && <FilterButton dark value={sopts} base={SHORTS_OPTS} onClick={() => setFsheet(true)} />}
       </div>
+      <FiltersSheet
+        open={fsheet}
+        onClose={() => setFsheet(false)}
+        value={sopts}
+        base={SHORTS_OPTS}
+        onChange={(o) => {
+          const v = { ...o, kind: 'shorts' as const }
+          setSopts(v)
+          setGrid(true)
+          localStorage.setItem('youfree:shortsOpts', JSON.stringify(v))
+        }}
+      />
       {error ? (
         <div className="page">
           <ErrorBox error={error} />
@@ -247,7 +281,7 @@ export function Shorts() {
       ) : (
         grid ? (
           <div className="shorts-results">
-            {items.length === 0 && <span className="spinner" />}
+            {items.length === 0 && (next ? <span className="spinner" /> : <p className="muted">Recherche…</p>)}
             {applyFilters(items).map((v, i, list) => (
               <button
                 key={v.id}
@@ -268,6 +302,9 @@ export function Shorts() {
                 </span>
               </button>
             ))}
+            <div className="grid-infinite">
+              <Infinite hasMore={!!next} onMore={loadMore} />
+            </div>
           </div>
         ) : (
         <div className="shorts-feed" ref={feed}>

@@ -3,7 +3,7 @@
 import { getBlocked, getSettings, type LocalChannel } from './storage'
 import { channelOfTopic, isTopic, norm, noteHit, topicRegex } from './topics'
 import { canUseLocal } from './nativeFetch'
-import { prioritize, themeQuery } from './i18n'
+import { langScore, prioritize, themeQuery } from './i18n'
 
 export interface Video {
   id: string
@@ -97,6 +97,68 @@ export const getVideos = async (ids: string[]) => {
 export const getTrending = async (cat?: string, token?: string) => filtered((await local()).trending(cat, token))
 export const search = async (q: string, token?: string, filter: SearchFilter = '') =>
   filtered(filter === 'shorts' ? (await local()).shorts(q, token) : (await local()).search(q, token, filter))
+/**
+ * Recherche avancée sans fin. `cursor` garde l'état : page YouTube, variante (tri inverse),
+ * puis recherches associées. Renvoie toujours une suite tant qu'il reste des idées.
+ */
+export interface SearchCursor {
+  token?: string
+  variant: number
+  queries: string[]
+  qi: number
+  seen: string[]
+}
+export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts, cursor?: SearchCursor): Promise<{ videos: Video[]; cursor?: SearchCursor }> {
+  const { ytFilters, localFilter } = await import('./searchPlus')
+  const l = await local()
+  const c: SearchCursor = cursor ? { ...cursor } : { variant: 0, queries: [q], qi: 0, seen: [] }
+  const seen = new Set(c.seen)
+  const watched = new Set([...getHistoryIds(), ...seenShortIds()])
+  const lang = getSettings().lang
+  const out: Video[] = []
+  // Plusieurs pages si les filtres en retirent beaucoup (au moins 8 résultats par chargement).
+  for (let tries = 0; tries < 4 && out.length < 8; tries++) {
+    const query = c.queries[c.qi] ?? q
+    let r: { videos: Video[]; next?: string }
+    try {
+      r = await l.searchRaw(query, ytFilters(o, c.variant), c.token)
+    } catch {
+      r = { videos: [] }
+    }
+    const fresh = applyFilters(r.videos).filter((v) => !seen.has(v.id))
+    fresh.forEach((v) => seen.add(v.id))
+    out.push(...localFilter(fresh, o, { seen: watched, mine: (v) => langScore(`${v.title} ${v.channelTitle}`, lang) > 0 }))
+    if (r.next) c.token = r.next
+    else {
+      // Plus de page : autre tri, puis recherches associées.
+      c.token = undefined
+      if (c.variant === 0) c.variant = 1
+      else {
+        c.variant = 0
+        if (c.queries.length === 1) c.queries = [q, ...(await l.suggest(q).catch(() => [] as string[])).filter((x) => x.toLowerCase() !== q.toLowerCase()).slice(0, 12)]
+        c.qi++
+        if (c.qi >= c.queries.length) return { videos: out, cursor: undefined }
+      }
+    }
+  }
+  c.seen = [...seen].slice(-1500)
+  return { videos: o.sort === 'recent' ? out.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || '')) : out, cursor: c }
+}
+const getHistoryIds = () => {
+  try {
+    return (JSON.parse(localStorage.getItem('youfree:history') || '[]') as { id: string }[]).map((h) => h.id)
+  } catch {
+    return []
+  }
+}
+const seenShortIds = () => {
+  try {
+    return JSON.parse(localStorage.getItem('youfree:seenShorts') || '[]') as string[]
+  } catch {
+    return []
+  }
+}
+
 export const suggest = async (q: string) => (q.trim() ? (await local()).suggest(q) : [])
 export const getChannel = async (id: string) => (await local()).channel(id)
 export const getPlaylistVideos = async (id: string, max = 30, token?: string) => (await local()).playlistVideos(id, max, token)

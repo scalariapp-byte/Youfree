@@ -1,17 +1,21 @@
 import { useState } from 'react'
-import { VideoCard, VideoGrid } from '../components/VideoCard'
+import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
+import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
-import { clearHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useWatchLater } from '../lib/storage'
+import { clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater } from '../lib/storage'
 
-type Tab = 'history' | 'later' | 'liked'
+type Tab = 'history' | 'shorts' | 'later' | 'liked'
 
 export function Library() {
   const history = useHistory()
   const later = useWatchLater()
   const liked = useLiked()
+  const seenShorts = useShortsHistory()
+  const shortList: Video[] = seenShorts.map((s) => ({ ...s, description: '', publishedAt: '', durationSec: 0, likes: 0, categoryId: '', live: false, isShort: true }))
   const [tab, setTab] = useState<Tab>('history')
   const tabs: [Tab, string][] = [
     ['history', 'Historique'],
+    ['shorts', `Shorts vus (${seenShorts.length})`],
     ['later', `Plus tard (${later.length})`],
     ['liked', `J’aime (${liked.length})`],
   ]
@@ -24,6 +28,11 @@ export function Library() {
             {label}
           </button>
         ))}
+        {tab === 'shorts' && seenShorts.length > 0 && (
+          <button className="chip" onClick={() => confirm('Effacer l’historique des Shorts ?') && clearShortsHistory()}>
+            Effacer
+          </button>
+        )}
         {tab === 'history' && history.length > 0 && (
           <button className="chip" onClick={() => confirm('Effacer tout l’historique ?') && clearHistory()}>
             Effacer
@@ -39,6 +48,16 @@ export function Library() {
           </VideoGrid>
         ) : (
           <p className="muted">Historique vide. Il est stocké uniquement sur cet appareil.</p>
+        ))}
+      {tab === 'shorts' &&
+        (shortList.length ? (
+          <div className="shorts-grid">
+            {shortList.map((v) => (
+              <ShortCard key={v.id} video={v} list={shortList} />
+            ))}
+          </div>
+        ) : (
+          <p className="muted">Aucun Short regardé pour l’instant.</p>
         ))}
       {tab === 'liked' &&
         (liked.length ? (

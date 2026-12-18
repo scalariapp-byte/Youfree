@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { askPermission } from '../lib/notify'
 import { APK, BUILD, checkUpdate, useUpdate } from '../lib/update'
 import { copyReport, sendReport } from '../lib/report'
@@ -9,7 +9,6 @@ import { canUseLocal } from '../lib/nativeFetch'
 import { LANGS } from '../lib/i18n'
 import { isNative } from '../lib/nativeFetch'
 import { ago } from '../lib/format'
-import { Sheet } from '../components/Sheet'
 import { Icon } from '../components/Icon'
 import { InterestPicker } from '../components/InterestPicker'
 import { TopicsSection } from '../components/TopicBlock'
@@ -170,6 +169,24 @@ const TAB_LIST: [string, string][] = [
 
 const SECTION_LABELS: Record<string, string> = { continue: 'Reprendre', shorts: 'Shorts', subs: 'Nouveautés des abonnements', popular: 'Pour toi / Populaire' }
 
+const COLORS: Record<string, string> = {
+  interests: '#ff2d55', content: '#30b0c7', shorts: '#ff3b30', notifs: '#ff453a', home: '#5e5ce6',
+  look: '#1c1c1e', play: '#34c759', music: '#af52de', google: '#0a84ff', data: '#007aff', help: '#8e8e93',
+}
+const KEYWORDS: Record<string, string> = {
+  interests: 'centres d interet themes gouts recommandations accueil pour toi',
+  content: 'langue pays region sujets exclure bloquer chaines masquees cacher',
+  shorts: 'shorts boutons cote like details',
+  notifs: 'notifications alertes nouvelles videos chaines',
+  home: 'accueil onglets ordre sections dock barre',
+  look: 'theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
+  play: 'video qualite vitesse sous-titres traduction lecture automatique arriere-plan',
+  music: 'musique audio qualite',
+  google: 'compte google gmail connexion j aime commentaires',
+  data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
+  help: 'mise a jour version aide diagnostic rapport bug',
+}
+
 type Pane = 'shorts' | 'notifs' | 'interests' | 'content' | 'home' | 'look' | 'play' | 'music' | 'data' | 'help' | 'google' | null
 
 export function Settings() {
@@ -177,8 +194,17 @@ export function Settings() {
   const subs = useLocalSubs()
   const blocked = useBlocked()
   const [msg, setMsg] = useState('')
-  const [params] = useSearchParams()
-  const [pane, setPane] = useState<Pane>((params.get('pane') as Pane) || null)
+  const [params, setParams] = useSearchParams()
+  const nav = useNavigate()
+  const loc = useLocation()
+  const pane = (params.get('pane') as Pane) || null
+  const [q, setQ] = useState('')
+  // Chaque fenêtre de réglage est une page : le geste/bouton « retour » d'Android y revient.
+  const setPane = (k: Pane) => {
+    if (k) setParams({ pane: k }, { state: { pushed: true } })
+    else if ((loc.state as { pushed?: boolean } | null)?.pushed) nav(-1)
+    else setParams({}, { replace: true })
+  }
 
   const onFile = (kind: 'takeout' | 'backup') => async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -239,53 +265,108 @@ export function Settings() {
   ]
   const MENU = GROUPS.flatMap((g) => g[1])
   const title = MENU.find((m) => m[0] === pane)?.[2]
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const nq = norm(q.trim())
+  const match = (k: Pane, ...texts: string[]) => !nq || norm([...texts, KEYWORDS[k as string] ?? ''].join(' ')).includes(nq)
+  const quick: [string, string, string, boolean, (v: boolean) => void, string?][] = [
+    ['moon', '#5e5ce6', 'Mode sombre', s.theme !== 'light', (v) => saveSettings({ theme: v ? (s.theme === 'oled' ? 'oled' : 'dark') : 'light' })],
+    ['eye', '#000000', 'Noir pur (OLED)', s.theme === 'oled', (v) => saveSettings({ theme: v ? 'oled' : 'dark' }), 'Pixels éteints : économise la batterie'],
+    ['shorts', '#ff3b30', 'Afficher les Shorts', s.showShorts, (v) => saveSettings({ showShorts: v })],
+    ['globe', '#0a84ff', 'Traduire en français', s.translateTitles, (v) => saveSettings({ translateTitles: v }), 'Titres, descriptions et commentaires'],
+    ['search', '#30b0c7', 'Seulement ma langue', s.strictLang, (v) => saveSettings({ strictLang: v })],
+    [
+      'bell',
+      '#ff453a',
+      'Notifications',
+      s.notificationsOn,
+      async (v) => {
+        if (v) await askPermission()
+        saveSettings({ notificationsOn: v })
+      },
+    ],
+    ['chart', '#34c759', 'Économie de données', s.dataSaver, (v) => saveSettings({ dataSaver: v }), '360p max, pas de préchargement'],
+    ['refresh', '#8e8e93', 'Me prévenir des mises à jour', s.autoUpdate, (v) => saveSettings({ autoUpdate: v })],
+  ]
+  const quickShown = quick.filter((t) => !nq || norm(t[2] + ' ' + (t[5] ?? '')).includes(nq))
+  const groupsShown = GROUPS.map(([g, items]) => [g, items.filter(([k, , l, h]) => match(k, l, h, g))] as const).filter(([, items]) => items.length)
 
   return (
-    <div className="page settings">
-      <h1 className="page-title">Paramètres</h1>
-      <div className="settings-group">
-        <h4>L’essentiel</h4>
-        <button className="btn export-btn" onClick={() => exportData().then(setMsg, (e) => setMsg((e as Error).message))}>
-          <Icon name="download" size={18} /> Exporter mes données
-        </button>
-        <div className="quick">
-          <Toggle on={s.theme !== 'light'} set={(v) => saveSettings({ theme: v ? 'dark' : 'light' })} label="Mode sombre" />
-          <Toggle on={s.showShorts} set={(v) => saveSettings({ showShorts: v })} label="Afficher les Shorts" />
-          <Toggle on={s.translateTitles} set={(v) => saveSettings({ translateTitles: v })} label="Traduire en français" hint="Titres, descriptions et commentaires" />
-          <Toggle on={s.strictLang} set={(v) => saveSettings({ strictLang: v })} label="Seulement des vidéos dans ma langue" />
-          <Toggle
-            on={s.notificationsOn}
-            set={async (v) => {
-              if (v) await askPermission()
-              saveSettings({ notificationsOn: v })
-            }}
-            label="Notifications"
-          />
-          <Toggle on={s.dataSaver} set={(v) => saveSettings({ dataSaver: v })} label="Économie de données" hint="Pour une connexion faible : 360p max, pas de préchargement" />
-          <Toggle on={s.autoUpdate} set={(v) => saveSettings({ autoUpdate: v })} label="Me prévenir des mises à jour" />
-        </div>
-      </div>
-      {GROUPS.map(([group, items]) => (
-        <div key={group} className="settings-group">
-          <h4>{group}</h4>
-          <div className="settings-menu">
-            {items.map(([k, icon, label, hint]) => (
-              <button key={k} onClick={() => setPane(k)}>
-                <span className="sm-icon">
-                  <Icon name={icon} size={20} />
-                </span>
-                <span className="sm-text">
-                  <strong>{label}</strong>
-                  <small>{hint}</small>
-                </span>
-                <Icon name="fwd" size={18} />
-              </button>
-            ))}
+    <div className={`page settings mac-settings ${pane ? 'has-pane' : ''}`}>
+      <aside className="ms-side">
+        <h1 className="page-title">Réglages</h1>
+        <label className="ms-search">
+          <Icon name="search" size={16} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" enterKeyHint="search" />
+          {q && (
+            <button onClick={() => setQ('')} aria-label="Effacer">
+              <Icon name="close" size={14} />
+            </button>
+          )}
+        </label>
+        {!nq && (
+          <button className="ms-account" onClick={() => setPane('google')}>
+            {acc?.avatar ? <img src={acc.avatar} alt="" /> : <span className="ms-avatar"><Icon name="user" size={26} /></span>}
+            <span className="sm-text">
+              <strong>{acc ? acc.name : 'Se connecter'}</strong>
+              <small>{acc ? 'Compte Google · J’aime et commentaires' : 'avec un compte Google (facultatif)'}</small>
+            </span>
+            <Icon name="fwd" size={16} />
+          </button>
+        )}
+        {quickShown.length > 0 && (
+          <div className="settings-group">
+            <h4>L’essentiel</h4>
+            <div className="ms-list">
+              {quickShown.map(([icon, color, label, on, set, hint]) => (
+                <div key={label} className="ms-row">
+                  <span className="ms-ico" style={{ background: color }}>
+                    <Icon name={icon} size={16} />
+                  </span>
+                  <span className="sm-text">
+                    <strong>{label}</strong>
+                    {hint && <small>{hint}</small>}
+                  </span>
+                  <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
+        )}
+        {groupsShown.map(([group, items]) => (
+          <div key={group} className="settings-group">
+            <h4>{group}</h4>
+            <div className="ms-list">
+              {items.map(([k, icon, label, hint]) => (
+                <button key={k} className={`ms-row ${pane === k ? 'on' : ''}`} onClick={() => setPane(k)}>
+                  <span className="ms-ico" style={{ background: COLORS[k as string] }}>
+                    <Icon name={icon} size={16} />
+                  </span>
+                  <span className="sm-text">
+                    <strong>{label}</strong>
+                    <small>{hint}</small>
+                  </span>
+                  <Icon name="fwd" size={16} />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        {nq && !quickShown.length && !groupsShown.length && <p className="muted end-note">Aucun réglage pour « {q} ».</p>}
+        {!nq && (
+          <button className="btn ghost export-btn" onClick={() => exportData().then(setMsg, (e) => setMsg((e as Error).message))}>
+            <Icon name="download" size={18} /> Exporter mes données
+          </button>
+        )}
+      </aside>
 
-      <Sheet open={!!pane} onClose={() => setPane(null)} title={title}>
+      {pane && (
+      <section className="ms-detail" key={pane}>
+        <header className="ms-bar">
+          <button className="ms-back" onClick={() => setPane(null)} aria-label="Retour">
+            <Icon name="back" size={20} /> <span>Réglages</span>
+          </button>
+          <h2>{title}</h2>
+        </header>
         <div className="pane">
           {pane === 'shorts' && (
             <>
@@ -378,7 +459,8 @@ export function Settings() {
           {pane === 'look' && (
             <>
               <label>Thème</label>
-              <Choice value={s.theme} set={(v) => saveSettings({ theme: v })} options={[['dark', 'Sombre'], ['light', 'Clair'], ['system', 'Système']]} />
+              <p className="muted small-hint">« Noir pur » éteint les pixels des écrans OLED/AMOLED : plus de contraste et moins de batterie.</p>
+              <Choice value={s.theme} set={(v) => saveSettings({ theme: v })} options={[['dark', 'Sombre'], ['oled', 'Noir pur (OLED)'], ['light', 'Clair'], ['system', 'Système']]} />
               <label>Couleur principale</label>
               <div className="swatches">
                 {ACCENTS.map((c) => (
@@ -488,7 +570,8 @@ export function Settings() {
             </div>
           )}
         </div>
-      </Sheet>
+      </section>
+      )}
       {msg && <p className="toast" onClick={() => setMsg('')}>{msg}</p>}
     </div>
   )

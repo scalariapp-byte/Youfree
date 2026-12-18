@@ -16,8 +16,19 @@ export function Infinite({ hasMore, onMore }: { hasMore: boolean; onMore: () => 
         busy.current = true
         more
           .current()
-          .then(() => setError(false), () => setError(true))
-          .finally(() => (busy.current = false))
+          .then(
+            () => {
+              busy.current = false
+              setError(false)
+              // Toujours visible après le chargement (peu de résultats) : on relance l'observation.
+              requestAnimationFrame(() => {
+                if (!el.isConnected) return
+                io.unobserve(el)
+                io.observe(el)
+              })
+            },
+            () => ((busy.current = false), setError(true)),
+          )
       },
       { rootMargin: '1200px 0px' },
     )

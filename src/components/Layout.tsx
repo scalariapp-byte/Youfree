@@ -40,7 +40,7 @@ export function useTheme() {
     if (theme === 'system') delete root.dataset.theme
     else root.dataset.theme = theme
     const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#1e1e1e' : '#f5f5f7')
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#1e1e1e' : '#f5f5f7')
   }, [theme])
 }
 
@@ -162,7 +162,6 @@ export function Layout({ children }: { children: ReactNode }) {
     dockTimer.current = window.setTimeout(() => setDock(false), 4000)
   }
   useEffect(() => setDock(false), [pathname])
-  const swipeY = useRef(0)
   // Onglet choisi au démarrage.
   const navigate = useNavigate()
   const { startTab } = useSettings()
@@ -232,15 +231,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <ShareSheet />
       <Toast />
       {immersive && (
-        <div
-          className={`dock-edge ${dock ? 'open' : ''}`}
-          onTouchStart={(e) => (swipeY.current = e.touches[0].clientY)}
-          onTouchMove={(e) => swipeY.current - e.touches[0].clientY > 24 && showDock()}
-          onClick={showDock}
-          aria-label="Afficher les onglets"
-        >
-          <i />
-        </div>
+        // Onglet sur le côté (pas de glissement depuis le bas : réservé aux gestes du téléphone, ex. POCO).
+        <button className={`dock-tab ${dock ? 'open' : ''}`} onClick={() => (dock ? setDock(false) : showDock())} aria-label="Afficher les onglets">
+          <Icon name={dock ? 'close' : 'menu'} size={18} />
+        </button>
       )}
       <nav className={`tabbar dock ${immersive && !dock ? 'dock-hidden' : ''}`} onPointerDown={() => immersive && showDock()}>
         {nav.map((n) => (
