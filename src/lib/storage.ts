@@ -74,7 +74,7 @@ const DEFAULT_SETTINGS: Settings = {
   interests: [],
   onboarded: false,
   theme: 'dark',
-  accent: '#19c3ae',
+  accent: '#0a84ff',
   density: 'comfort',
   sections: { continue: true, shorts: true, subs: true, popular: true },
   autoNext: false,
@@ -100,7 +100,7 @@ const DEFAULT_SETTINGS: Settings = {
   translateTitles: true,
   shortsButtons: { like: true, details: true, download: true, more: true },
   shortsSide: 'right',
-  background: 'halo',
+  background: 'plain',
   player: 'direct',
   invidiousInstance: 'https://yewtu.be',
 }
@@ -144,6 +144,21 @@ window.addEventListener('storage', (e) => {
 })
 
 // ---- Réglages
+// Passage au style macOS (une seule fois) : ancienne couleur et fond par défaut remplacés.
+try {
+  if (!localStorage.getItem('youfree:macos')) {
+    localStorage.setItem('youfree:macos', '1')
+    const raw = localStorage.getItem('youfree:settings')
+    if (raw) {
+      const st = JSON.parse(raw)
+      if (!st.accent || st.accent === '#19c3ae') st.accent = '#0a84ff'
+      if (!st.background || st.background === 'halo') st.background = 'plain'
+      localStorage.setItem('youfree:settings', JSON.stringify(st))
+    }
+  }
+} catch {
+  /* ignore */
+}
 export const getSettings = (): Settings => ({ ...DEFAULT_SETTINGS, ...read<Partial<Settings>>('settings', {}) })
 let settingsSnapshot = getSettings()
 subscribe(() => (settingsSnapshot = getSettings()))

@@ -66,7 +66,8 @@ function parseTakeout(csv: string) {
     .map((cols) => ({ id: cols[0].trim(), title: cols.slice(2).join(',').trim(), thumbnail: '' }))
 }
 
-const ACCENTS = ['#19c3ae', '#3b82f6', '#8b5cf6', '#ec4899', '#ef4444', '#f97316', '#eab308', '#22c55e']
+// Couleurs d'accentuation de macOS (+ l'ancien turquoise).
+const ACCENTS = ['#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#8e8e93', '#19c3ae']
 
 function BlockedSection() {
   const list = useBlocked()

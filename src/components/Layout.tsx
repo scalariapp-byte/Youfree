@@ -11,11 +11,7 @@ import { suggest } from '../lib/youtube'
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <Link to="/" className="logo" aria-label="Accueil Youtmusic">
-      <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden>
-        <rect width="64" height="64" rx="18" fill="var(--accent)" />
-        <circle cx="32" cy="32" r="16" fill="none" stroke="#fff" strokeWidth="5" />
-        <path d="M28 24v16l12-8z" fill="#fff" />
-      </svg>
+      <img className="logo-icon" src={`${import.meta.env.BASE_URL}favicon.svg`} width="32" height="32" alt="" />
       {!compact && <span>Youtmusic</span>}
     </Link>
   )
@@ -177,6 +173,9 @@ export function Layout({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
+            <span className="traffic" aria-hidden>
+              <i /> <i /> <i />
+            </span>
             <Logo />
             <div className="search-desktop">
               <SearchBar />
@@ -224,7 +223,7 @@ export function Layout({ children }: { children: ReactNode }) {
       </div>
       <MusicBar />
       <ShareSheet />
-      <nav className="tabbar">
+      <nav className="tabbar dock">
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} viewTransition>
             <Icon name={n.icon} size={24} />

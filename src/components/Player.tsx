@@ -389,16 +389,17 @@ export function Player(props: { id: string; start?: number; onEnded?: () => void
   return (
     <>
       <EmbedPlayer {...props} />
-      {failed && <div className="fallback-note">Lecture sans pub impossible ({failed.why}). Lecteur YouTube utilisé.</div>}
+      {failed && !props.bare && <div className="fallback-note">Lecture sans pub impossible ({failed.why}). Lecteur YouTube utilisé.</div>}
     </>
   )
 }
 
-function EmbedPlayer({ id, start = 0, onEnded }: { id: string; start?: number; onEnded?: () => void }) {
+function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start?: number; onEnded?: () => void; bare?: boolean; loop?: boolean }) {
   const settings = useSettings()
   const host = useRef<HTMLDivElement>(null)
   const endedRef = useRef(onEnded)
   endedRef.current = onEnded
+  const yt = useRef<any>(null)
 
   useEffect(() => {
     if (settings.player === 'invidious' || !host.current) return
@@ -412,7 +413,7 @@ function EmbedPlayer({ id, start = 0, onEnded }: { id: string; start?: number; o
     // YouTube refuse la lecture (erreur 153), ce qui arrive dans certaines WebViews.
     const iframe = document.createElement('iframe')
     const origin = encodeURIComponent(location.origin)
-    iframe.src = `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&autoplay=1&start=${Math.floor(start)}&rel=0&playsinline=1&iv_load_policy=3&cc_load_policy=${getSettings().captions ? 1 : 0}&cc_lang_pref=${getSettings().lang}&origin=${origin}`
+    iframe.src = `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&autoplay=1&start=${Math.floor(start)}&rel=0&playsinline=1&iv_load_policy=3${bare ? `&controls=0&fs=0&disablekb=1&modestbranding=1&showinfo=0${loop ? `&loop=1&playlist=${id}` : ''}` : ''}&cc_load_policy=${getSettings().captions ? 1 : 0}&cc_lang_pref=${getSettings().lang}&origin=${origin}`
     iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media'
     iframe.allowFullscreen = true
     iframe.referrerPolicy = 'strict-origin-when-cross-origin'
@@ -421,11 +422,12 @@ function EmbedPlayer({ id, start = 0, onEnded }: { id: string; start?: number; o
 
     loadYT().then((YT) => {
       if (cancelled) return
-      player = new YT.Player(iframe, {
+      player = yt.current = new YT.Player(iframe, {
         events: {
           onReady: () => !getSettings().captions && player.unloadModule?.('captions'),
           onStateChange: (e: any) => {
             if (e.data === YT.PlayerState.ENDED) {
+              if (loop) return void (player.seekTo?.(0), player.playVideo?.())
               updatePosition(id, 0)
               endedRef.current?.()
             }
@@ -465,5 +467,20 @@ function EmbedPlayer({ id, start = 0, onEnded }: { id: string; start?: number; o
       </div>
     )
   }
+  // Shorts : interface YouTube masquée (titre, chaîne, logo, chapitres) ; un toucher met en pause.
+  if (bare)
+    return (
+      <div className="player bare-embed">
+        <div className="embed-crop" ref={host} />
+        <div
+          className="embed-tap"
+          onClick={() => {
+            const p = yt.current
+            if (!p?.getPlayerState) return
+            p.getPlayerState() === 1 ? p.pauseVideo() : p.playVideo()
+          }}
+        />
+      </div>
+    )
   return <div className="player" ref={host} />
 }
