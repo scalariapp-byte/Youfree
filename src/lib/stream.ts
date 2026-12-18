@@ -1,6 +1,7 @@
 // Lecture et téléchargement sans pub : le téléphone récupère lui-même les flux.
 // Plusieurs clients InnerTube sont essayés : le premier qui renvoie des URL directes gagne.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { getSettings } from './storage'
 export interface Fmt {
   url: string
   height: number
@@ -8,6 +9,25 @@ export interface Fmt {
   bitrate: number
   audio: boolean
   video: boolean
+  /** Piste audio : langue, doublage automatique (IA), version originale, doublage du créateur. */
+  lang?: string
+  aiDub?: boolean
+  original?: boolean
+  dubbed?: boolean
+}
+
+/**
+ * Choix de la piste audio : la version dans ta langue si le créateur l'a fournie (jamais un doublage
+ * automatique par IA), sinon la version originale.
+ */
+export function pickAudio(formats: Fmt[], lang: string): Fmt | undefined {
+  const all = formats.filter((f) => f.audio && !f.video)
+  const human = all.filter((f) => !f.aiDub)
+  const pool = human.length ? human : all
+  const mine = pool.filter((f) => f.lang && f.lang.toLowerCase().startsWith(lang))
+  const orig = pool.filter((f) => f.original)
+  const list = mine.length ? mine : orig.length ? orig : pool
+  return [...list].sort((a, b) => (/mp4/.test(b.mime) ? 1 : 0) - (/mp4/.test(a.mime) ? 1 : 0) || b.bitrate - a.bitrate)[0]
 }
 export interface Streams {
   video: string
@@ -45,10 +65,20 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
       if (!sd) throw new Error(info.playability_status?.reason || info.playability_status?.status || 'pas de flux')
       const formats: Fmt[] = [...(sd.formats ?? []), ...(sd.adaptive_formats ?? [])]
         .filter((f: any) => f.url)
-        .map((f: any) => ({ url: f.url, height: f.width && f.height ? Math.min(f.width, f.height) : f.height ?? 0, mime: f.mime_type ?? '', bitrate: f.bitrate ?? 0, audio: !!f.has_audio, video: !!f.has_video }))
+        .filter((f: any) => !f.is_descriptive)
+        .map((f: any) => {
+          const name: string = f.audio_track?.display_name ?? ''
+          return {
+            url: f.url, height: f.width && f.height ? Math.min(f.width, f.height) : f.height ?? 0, mime: f.mime_type ?? '', bitrate: f.bitrate ?? 0, audio: !!f.has_audio, video: !!f.has_video,
+            lang: (f.language ?? f.audio_track?.id?.split('.')[0] ?? '') || undefined,
+            aiDub: !!f.is_auto_dubbed || /auto-?dub|automatique|doublage auto|ai-generated|générée? par l'ia/i.test(name),
+            original: !!f.is_original || /original/i.test(name),
+            dubbed: !!f.is_dubbed,
+          }
+        })
       const hls: string | undefined = sd.hls_manifest_url && canHls() ? sd.hls_manifest_url : undefined
       if (!formats.length && !hls) throw new Error('URL chiffrées')
-      const audio = formats.filter((f) => f.audio && !f.video).sort((a, b) => (/mp4/.test(b.mime) ? 1 : 0) - (/mp4/.test(a.mime) ? 1 : 0) || b.bitrate - a.bitrate)[0]
+      const audio = pickAudio(formats, getSettings().lang)
       const byH = new Map<number, Fmt>()
       // Tous les codecs lisibles par le téléphone (H.264, VP9, AV1) ; à hauteur égale on préfère H.264 puis VP9.
       const probe = document.createElement('video')
@@ -100,11 +130,13 @@ export function downloadOptions(s: Streams) {
     const pref = (x: Fmt) => (/avc1/.test(x.mime) ? 3 : /vp0?9/.test(x.mime) ? 2 : 1)
     if (!cur || pref(f) > pref(cur) || (pref(f) === pref(cur) && f.bitrate > cur.bitrate)) best.set(f.height, f)
   }
+  const lang = getSettings().lang
   return [...best.values()]
     .sort((a, b) => b.height - a.height)
     .map((v) => {
       const webm = /webm/.test(v.mime)
-      const audio = s.formats.filter((f) => f.audio && !f.video && (webm ? /webm/.test(f.mime) : /mp4/.test(f.mime))).sort((a, b) => b.bitrate - a.bitrate)[0]
+      const same = s.formats.filter((f) => f.audio && !f.video && (webm ? /webm/.test(f.mime) : /mp4/.test(f.mime)))
+      const audio = pickAudio(same, lang)
       return { height: v.height, video: v, audio, ext: webm ? 'webm' : 'mp4' }
     })
     .filter((o) => o.audio)

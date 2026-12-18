@@ -39,8 +39,10 @@ async function load(i: number) {
     if (queue[index]?.id !== t.id) return
     // Plusieurs pistes audio candidates : si l'une est refusée, on passe à la suivante.
     const low = getSettings().audioQuality === 'low' || isSlow()
+    // Musique : jamais de doublage automatique, version originale d'abord.
     const cands = s.formats
-      .filter((f) => f.audio && !f.video)
+      .filter((f) => f.audio && !f.video && !f.aiDub)
+      .sort((x, y) => Number(!!y.original) - Number(!!x.original))
       .sort((x, y) => (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || (low ? x.bitrate - y.bitrate : y.bitrate - x.bitrate))
       .map((f) => f.url)
     cands.push(...s.formats.filter((f) => f.audio && f.video).map((f) => f.url))
@@ -55,7 +57,7 @@ async function load(i: number) {
       }
     // Le téléphone refuse les URL audio directes : téléchargement natif puis lecture en mémoire.
     if (!ok) {
-      const f = s.formats.filter((x) => x.audio && !x.video).sort((x, y) => (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))[0]
+      const f = s.formats.filter((x) => x.audio && !x.video && !x.aiDub).sort((x, y) => (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))[0]
       if (f) {
         const u = await audioBlobUrl(f.url, f.mime).catch(() => '')
         if (u && queue[index]?.id === t.id && (await tryPlay(u))) {

@@ -308,7 +308,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
             if (!fmt) return onFail('piste audio refusée')
             localStorage.setItem('youfree:audioBlob', '1')
             // Essaie les autres pistes audio (téléchargées par le téléphone) avant le repli.
-            const others = s.formats.filter((f) => f.audio && !f.video && !triedA.current.includes(f.url)).sort((x, y) => Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))
+            const others = s.formats.filter((f) => f.audio && !f.video && !f.aiDub && !triedA.current.includes(f.url)).sort((x, y) => Number(y.lang === fmt.lang) - Number(x.lang === fmt.lang) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))
             const next = audioSrc.startsWith('blob:') ? others.find((f) => f.url !== fmt.url) : fmt
             if (!next || triedA.current.length >= 3) return onFail('piste audio refusée')
             triedA.current.push(next.url)

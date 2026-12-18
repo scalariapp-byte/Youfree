@@ -1,6 +1,7 @@
 // Mode « sans clé » : le téléphone interroge YouTube directement (API interne InnerTube,
 // via youtubei.js). Aucune clé, aucun quota, aucun serveur intermédiaire.
-// Les réponses sont demandées en anglais pour pouvoir analyser dates et compteurs.
+// Les réponses sont demandées en français si c'est la langue choisie (titres traduits par les créateurs
+// affichés tels quels), sinon en anglais ; dates et compteurs sont lus dans les deux langues.
 import { Innertube } from 'youtubei.js/web'
 import { localFetch } from './nativeFetch'
 import { getSettings, type LocalChannel } from './storage'
@@ -10,13 +11,14 @@ import type { Channel, Comment, Video } from './youtube'
 
 let client: Promise<Innertube> | null = null
 let clientRegion = ''
+export const apiLang = () => (getSettings().lang === 'fr' ? 'fr' : 'en')
 function yt() {
-  const region = getSettings().region
+  const region = getSettings().region + ':' + apiLang()
   if (!client || clientRegion !== region) {
     clientRegion = region
     client = Innertube.create({
-      lang: 'en',
-      location: region,
+      lang: apiLang(),
+      location: getSettings().region,
       retrieve_player: false,
       generate_session_locally: true,
       fetch: localFetch,
@@ -33,22 +35,29 @@ function yt() {
 const txt = (t: any): string => (t == null ? '' : typeof t === 'string' ? t : (t.text ?? t.toString?.() ?? ''))
 
 export function parseCount(s = ''): number {
-  const m = s.replace(/,/g, '').match(/([\d.]+)\s*([KMB])?/i)
+  // « 1,234 views », « 1.2K », « 1,2 k vues », « 3,4 M de vues », « 1 234 vues », « 2 Md »
+  const t = s.replace(/(\d)[\s\u00a0\u202f](?=\d{3}\b)/g, '$1')
+  const m = t.match(/(\d+(?:[.,]\d+)*)\s*(Mrd|Md|k|K|M|B|G)?(?![a-zA-Z])/)
   if (!m) return 0
-  const mult = { K: 1e3, M: 1e6, B: 1e9 }[(m[2] ?? '').toUpperCase() as 'K' | 'M' | 'B'] ?? 1
-  return Math.round(parseFloat(m[1]) * mult)
+  let num = m[1]
+  // Virgule suivie de 3 chiffres sans unité = séparateur de milliers ; sinon virgule décimale.
+  if (/,\d{3}(\D|$)/.test(num) && !m[2]) num = num.replace(/,/g, '')
+  else if (/^\d{1,3}(,\d{3})+$/.test(num)) num = num.replace(/,/g, '')
+  else num = num.replace(',', '.')
+  const unit = m[2] ?? ''
+  const mult = /^(Mrd|Md|B|G)$/.test(unit) ? 1e9 : unit === 'M' ? 1e6 : /^k$/i.test(unit) ? 1e3 : 1
+  return Math.round(parseFloat(num) * mult)
 }
 
 /** « 3 days ago », « Streamed 2 weeks ago » → horodatage ISO approximatif. */
 export function parseRelative(s = ''): string {
-  const m = s.match(/(\d+)\s*(second|minute|hour|day|week|month|year)/i)
+  const m = s.match(/(\d+)\s*(seconde|second|minute|heure|hour|jour|day|semaine|week|mois|month|année|an|year)/i)
   if (!m) {
     const d = Date.parse(s.replace(/^(Premiered|Streamed live on|Started streaming on)\s*/i, ''))
     return isNaN(d) ? '' : new Date(d).toISOString()
   }
-  const sec = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800, month: 2592000, year: 31536000 }[
-    m[2].toLowerCase() as 'day'
-  ]
+  const unit: Record<string, number> = { second: 1, seconde: 1, minute: 60, hour: 3600, heure: 3600, day: 86400, jour: 86400, week: 604800, semaine: 604800, month: 2592000, mois: 2592000, year: 31536000, année: 31536000, an: 31536000 }
+  const sec = unit[m[2].toLowerCase()]
   return new Date(Date.now() - Number(m[1]) * sec * 1000).toISOString()
 }
 
@@ -118,8 +127,8 @@ function toVideo(n: any, fallbackChannel?: { id: string; title: string }): Video
     const id: string = n.content_id
     const rows: any[] = n.metadata?.metadata?.metadata_rows ?? []
     const parts: string[] = rows.flatMap((r) => (r.metadata_parts ?? []).map((p: any) => txt(p.text))).filter(Boolean)
-    const viewsTxt = parts.find((p) => /views?|watching/i.test(p)) ?? ''
-    const agoTxt = parts.find((p) => /ago|Streamed|Premiered/i.test(p)) ?? ''
+    const viewsTxt = parts.find((p) => /views?|watching|vues?|spectateurs?|regardent/i.test(p)) ?? ''
+    const agoTxt = parts.find((p) => /ago|Streamed|Premiered|il y a|Diffusé|Première/i.test(p)) ?? ''
     const channelTitle = parts.find((p) => p !== viewsTxt && p !== agoTxt) ?? fallbackChannel?.title ?? ''
     const durationTxt = findString(n.content_image, /^\d+(:\d+)+$/)
     return {
@@ -134,7 +143,7 @@ function toVideo(n: any, fallbackChannel?: { id: string; title: string }): Video
       views: parseCount(viewsTxt),
       likes: 0,
       categoryId: '',
-      live: /watching/i.test(viewsTxt) || !!findString(n.content_image, /^LIVE$/),
+      live: /watching|spectateurs?|regardent/i.test(viewsTxt) || !!findString(n.content_image, /^(LIVE|EN DIRECT)$/),
     }
   }
   const id: string = n.video_id ?? n.id
@@ -142,7 +151,7 @@ function toVideo(n: any, fallbackChannel?: { id: string; title: string }): Video
   const durationTxt = txt(n.length_text) || txt(n.duration?.text ?? n.duration) || findString(n.thumbnail_overlays, /^\d+(:\d+)+$/)
   const viewsTxt = txt(n.view_count) || txt(n.views) || txt(n.short_view_count)
   const durationSec = typeof n.duration?.seconds === 'number' && n.duration.seconds ? n.duration.seconds : parseClock(durationTxt)
-  const liveBadge = (n.badges ?? []).some((b: any) => b?.style === 'BADGE_STYLE_TYPE_LIVE_NOW' || b?.label === 'LIVE')
+  const liveBadge = (n.badges ?? []).some((b: any) => b?.style === 'BADGE_STYLE_TYPE_LIVE_NOW' || b?.label === 'LIVE' || b?.label === 'EN DIRECT')
   return {
     id,
     title: txt(n.title),
@@ -155,7 +164,7 @@ function toVideo(n: any, fallbackChannel?: { id: string; title: string }): Video
     views: parseCount(viewsTxt),
     likes: 0,
     categoryId: '',
-    live: !durationSec && (liveBadge || /watching/i.test(viewsTxt)),
+    live: !durationSec && (liveBadge || /watching|spectateurs?|regardent/i.test(viewsTxt)),
     channelAvatar: bestThumb(n.author?.thumbnails) || undefined,
   }
 }
@@ -271,7 +280,7 @@ export async function video(id: string): Promise<Video> {
   const secondary: any = memo?.get('VideoSecondaryInfo')?.[0]
   if (!primary) throw new Error('Vidéo introuvable ou indisponible')
   const owner = secondary?.owner?.author
-  const likeTxt = findString(primary.menu, /^[\d.,]+[KMB]?$/) || findString(primary.menu, /like this video along with ([\d,]+)/i)
+  const likeTxt = findString(primary.menu, /^[\d.,\s\u00a0\u202f]+(k|K|M|Md|B)?$/) || findString(primary.menu, /(like this video along with|avec ([\d\s\u00a0\u202f,]+) autres)/i)
   const viewsTxt = txt(primary.view_count?.original_view_count) || txt(primary.view_count?.view_count) || txt(primary.view_count?.short_view_count)
   return {
     id,
@@ -283,9 +292,9 @@ export async function video(id: string): Promise<Video> {
     thumbnail: thumbFor(id),
     durationSec: 0,
     views: parseCount(viewsTxt),
-    likes: parseCount(likeTxt.replace(/^.*along with /i, '')),
+    likes: parseCount(likeTxt.replace(/^.*(along with|avec) /i, '')),
     categoryId: '',
-    live: /watching/i.test(viewsTxt),
+    live: /watching|spectateurs?|regardent/i.test(viewsTxt),
   }
 }
 
@@ -309,8 +318,8 @@ export async function channel(id: string): Promise<Channel> {
     title: meta.title ?? '',
     description: meta.description ?? '',
     thumbnail: bestThumb(meta.avatar ?? meta.thumbnail),
-    subscribers: parseCount(findString(header, /subscribers?$/i)),
-    videoCount: parseCount(findString(header, /videos?$/i)),
+    subscribers: parseCount(findString(header, /(subscribers?|abonnés?)$/i)),
+    videoCount: parseCount(findString(header, /(videos?|vidéos?)$/i)),
     banner: banner || undefined,
     uploadsPlaylist: 'UU' + id.slice(2),
   }
@@ -436,7 +445,7 @@ export async function musicArtist(id: string): Promise<ArtistInfo> {
     name: txt(h.title),
     bio: txt(h.description),
     thumbnail: bestThumb(h.thumbnail?.contents ?? h.thumbnail ?? h.foreground_thumbnail ?? []),
-    stats: [txt(h.subscription_button?.subscriber_count), txt(h.monthly_listener_count), findString(h, /(subscribers|monthly|views|listeners)/i)].filter(Boolean),
+    stats: [txt(h.subscription_button?.subscriber_count), txt(h.monthly_listener_count), findString(h, /(subscribers|monthly|views|listeners|abonnés|auditeurs|vues)/i)].filter(Boolean),
     sections: shelves(a.sections),
   }
 }
