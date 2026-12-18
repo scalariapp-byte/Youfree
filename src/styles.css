@@ -897,7 +897,7 @@ body { background: var(--bg); }
     --shadow: 0 0 0 .5px rgb(0 0 0 / .12), 0 12px 40px rgb(0 0 0 / .14);
   }
 }
-body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', 'Inter', 'Roboto', system-ui, sans-serif; letter-spacing: -.005em; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable', 'Helvetica Neue', 'Roboto', system-ui, sans-serif; letter-spacing: -.005em; font-optical-sizing: auto; }
 h1, h2, h3, .page-title { letter-spacing: -.022em; }
 ::selection { background: color-mix(in srgb, var(--accent) 40%, transparent); }
 /* Fond « Uni » = fond de fenêtre macOS ; les autres fonds restent au choix */
@@ -911,9 +911,11 @@ h1, h2, h3, .page-title { letter-spacing: -.022em; }
 }
 .topbar::after { display: none; }
 .traffic { display: flex; gap: 8px; flex: none; margin-right: 6px; }
-.traffic i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .18); }
-.traffic i:nth-child(2) { background: #febc2e; }
-.traffic i:nth-child(3) { background: #28c840; }
+.traffic button { position: relative; width: 13px; height: 13px; padding: 0; border: 0; border-radius: 50%; background: #ff5f57; box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .2); }
+.traffic button::before { content: ''; position: absolute; inset: -9px -4px; } /* zone de toucher plus grande */
+.traffic button:nth-child(2) { background: #febc2e; }
+.traffic button:nth-child(3) { background: #28c840; }
+.traffic button:active { filter: brightness(.8); }
 .logo { gap: 8px; font-weight: 700; font-size: 1.02rem; letter-spacing: -.015em; }
 .logo-icon { width: 30px; height: 30px; filter: drop-shadow(0 2px 4px rgb(0 0 0 / .3)); }
 .logo svg { filter: none; }
@@ -988,7 +990,7 @@ h1, h2, h3, .page-title { letter-spacing: -.022em; }
 /* Dock */
 .dock { display: none; }
 @media (max-width: 860px) {
-  .traffic { display: none; }
+  .traffic { gap: 9px; margin-right: 2px; }
   .tabbar.dock {
     display: flex; justify-content: center; gap: 2px; left: 50%; right: auto; transform: translateX(-50%);
     width: auto; max-width: calc(100% - 20px); height: auto; padding: 6px 8px 8px; bottom: calc(8px + env(safe-area-inset-bottom));

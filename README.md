@@ -1,6 +1,6 @@
-# Youfree
+# Youtmusic (Youfree)
 
-Application Android pour regarder YouTube **sans pub, sans compte, sans clé** : le téléphone interroge YouTube et lit les flux lui-même. Aucun serveur intermédiaire.
+Application Android au style macOS pour regarder YouTube **sans pub, sans compte, sans clé** : le téléphone interroge YouTube et lit les flux lui-même. Aucun serveur intermédiaire.
 
 **Télécharger** : [youfree.apk](https://github.com/scalariapp-byte/Youfree/releases/download/android-latest/youfree.apk) (publié automatiquement à chaque modification ; l'appli signale les nouvelles versions à l'ouverture).
 

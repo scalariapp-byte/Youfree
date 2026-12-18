@@ -17,6 +17,22 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   )
 }
 
+/** Feux de fenêtre macOS : rouge = retour, jaune = haut de page, vert = plein écran. */
+function TrafficLights() {
+  const nav = useNavigate()
+  return (
+    <span className="traffic">
+      <button aria-label="Retour" title="Retour" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} />
+      <button aria-label="Haut de la page" title="Haut de la page" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
+      <button
+        aria-label="Plein écran"
+        title="Plein écran"
+        onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {})}
+      />
+    </span>
+  )
+}
+
 /** Applique le thème choisi (sombre par défaut) sur <html>. */
 export function useTheme() {
   const { theme, accent, density, textScale, animations, radius, tabLabels, background } = useSettings()
@@ -40,7 +56,7 @@ export function useTheme() {
     if (theme === 'system') delete root.dataset.theme
     else root.dataset.theme = theme
     const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0b0d10' : '#ffffff')
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#1e1e1e' : '#f5f5f7')
   }, [theme])
 }
 
@@ -173,9 +189,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
-            <span className="traffic" aria-hidden>
-              <i /> <i /> <i />
-            </span>
+            <TrafficLights />
             <Logo />
             <div className="search-desktop">
               <SearchBar />

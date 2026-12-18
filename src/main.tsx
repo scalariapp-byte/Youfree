@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './lib/log'
 import { warmUp } from './lib/youtube'
+import '@fontsource-variable/inter/opsz.css'
 import './styles.css'
 
 // Cache des pages vidé à chaque ouverture (réglages, historique, abonnements et traductions conservés).
