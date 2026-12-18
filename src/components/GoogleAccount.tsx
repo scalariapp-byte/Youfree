@@ -52,6 +52,9 @@ export function GooglePane() {
       </button>
       {guide && (
         <ol className="guide">
+          <p className="muted small-hint">
+            <strong>C’est gratuit, sans carte bancaire.</strong> Si Google propose un « essai gratuit » ou demande un compte de facturation, ferme simplement ce message : il n’est pas nécessaire. L’API YouTube est gratuite (environ 200 J’aime ou commentaires par jour).
+          </p>
           <li>
             Sur un ordinateur, ouvre <strong>console.cloud.google.com</strong> avec ton compte Gmail et crée un projet (nom au choix).
           </li>
