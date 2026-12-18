@@ -6,7 +6,7 @@ import { isNative } from './nativeFetch'
 const cache = new Map<string, Promise<string>>()
 const CHUNK = 2 << 20
 
-async function range(url: string, from: number, to: number) {
+export async function range(url: string, from: number, to: number) {
   const r = await CapacitorHttp.request({ url, method: 'GET', headers: { Range: `bytes=${from}-${to}` }, responseType: 'arraybuffer' })
   if (r.status >= 400) throw new Error(`HTTP ${r.status}`)
   const bin = atob(typeof r.data === 'string' ? r.data : '')

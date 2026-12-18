@@ -233,6 +233,7 @@ export const createPlaylist = (name: string) => {
   write('playlists', [...getPlaylists(), p])
   return p
 }
+export const renamePlaylist = (id: string, name: string) => write('playlists', getPlaylists().map((p) => (p.id === id ? { ...p, name } : p)))
 export const deletePlaylist = (id: string) => write('playlists', getPlaylists().filter((p) => p.id !== id))
 export function toggleInPlaylist(pid: string, t: PlaylistTrack) {
   write(

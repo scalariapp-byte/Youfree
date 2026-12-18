@@ -1119,3 +1119,9 @@ h1, h2, h3, .page-title { letter-spacing: -.022em; }
 .topic-chips .interest.on { background: var(--accent); color: #fff; border-color: transparent; }
 .topic-chips .interest.on svg { color: #fff; }
 .topic-chan { margin-top: 14px; }
+
+/* ============ Playlists et musique hors ligne ============ */
+.pl-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; }
+.dl-pct { min-width: 38px; text-align: center; font-size: .75rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.track .icon-btn.small.on { color: var(--accent); }
+@media (max-width: 860px) { .tabbar.dock a.active svg, .tabbar.dock a svg { color: #fff; } }

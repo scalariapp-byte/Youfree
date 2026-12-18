@@ -35,6 +35,13 @@ async function load(i: number) {
   const t = queue[i]
   emit({ track: t, loading: true, time: 0, error: '' })
   try {
+    // Titre enregistré sur le téléphone : lecture locale, sans connexion.
+    const { offlineUrl } = await import('./offline')
+    const local = await offlineUrl(t.id)
+    if (local && queue[index]?.id === t.id && (await tryPlay(local))) {
+      mode = 'audio'
+      return
+    }
     const s = await getStreams(t.id)
     if (queue[index]?.id !== t.id) return
     // Plusieurs pistes audio candidates : si l'une est refusée, on passe à la suivante.

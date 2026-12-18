@@ -6,6 +6,7 @@ import { download, listQualities } from '../lib/download'
 import { isNative } from '../lib/nativeFetch'
 import { shareVideo } from '../lib/share'
 import { TopicSheet } from './TopicBlock'
+import { AddToPlaylist } from './AddToPlaylist'
 
 /** Choix de la qualité puis téléchargement avec progression. */
 export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; open: boolean; onClose: () => void }) {
@@ -60,6 +61,7 @@ export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; op
 export function VideoMenu({ video, open, onClose }: { video: StoredVideo; open: boolean; onClose: () => void }) {
   const [dl, setDl] = useState(false)
   const [topic, setTopic] = useState(false)
+  const [pl, setPl] = useState(false)
   const liked = getLiked().some((x) => x.id === video.id)
   const later = getWatchLater().some((x) => x.id === video.id)
   const act = (f: () => void) => () => (f(), onClose())
@@ -72,6 +74,9 @@ export function VideoMenu({ video, open, onClose }: { video: StoredVideo; open: 
           </button>
           <button onClick={act(() => toggleWatchLater(video))}>
             <Icon name={later ? 'check' : 'clock'} /> {later ? 'Retirer de « Plus tard »' : 'Regarder plus tard'}
+          </button>
+          <button onClick={() => (onClose(), setPl(true))}>
+            <Icon name="music" /> Ajouter à une playlist
           </button>
           <button onClick={() => (onClose(), setDl(true))}>
             <Icon name="download" /> Télécharger
@@ -94,6 +99,7 @@ export function VideoMenu({ video, open, onClose }: { video: StoredVideo; open: 
       </Sheet>
       <DownloadSheet video={video} open={dl} onClose={() => setDl(false)} />
       <TopicSheet video={video} open={topic} onClose={() => setTopic(false)} />
+      <AddToPlaylist track={pl ? { id: video.id, title: video.title, artist: video.channelTitle, thumbnail: video.thumbnail || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg` } : null} open={pl} onClose={() => setPl(false)} />
     </>
   )
 }
