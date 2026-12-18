@@ -12,7 +12,7 @@ import { useAsync } from '../lib/useAsync'
 import { onlyLang } from '../lib/i18n'
 import { isSlow } from '../lib/net'
 import { Sheet } from '../components/Sheet'
-import { VideoMenu, DownloadSheet } from '../components/VideoActions'
+import { VideoMenu } from '../components/VideoActions'
 import { toStored, Tr } from '../components/VideoCard'
 import { Player } from '../components/Player'
 import { getStreams } from '../lib/stream'
@@ -21,7 +21,7 @@ import { canUseLocal } from '../lib/nativeFetch'
 function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: boolean }) {
   const liked = useLiked().some((x) => x.id === v.id)
   const { shortsButtons: sb, shortsSide } = useSettings()
-  const [sheet, setSheet] = useState<'' | 'info' | 'menu' | 'dl'>('')
+  const [sheet, setSheet] = useState<'' | 'info' | 'menu'>('')
   const info = useAsync(() => (sheet === 'info' ? Promise.all([getVideos([v.id]).then((r) => r[0]), getComments(v.id)]) : Promise.resolve(undefined)), [sheet, v.id])
   const st = toStored(v)
   return (
@@ -45,25 +45,21 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
           </p>
         </div>
         <div className="short-actions">
-          {sb.like && <button className={liked ? 'on' : ''} onClick={() => toggleLike(st)}>
-            <Icon name="like" size={26} fill={liked} />
-            <span>{v.views ? compact(v.views) : 'J’aime'}</span>
-          </button>}
-          {sb.details && (
-            <button onClick={() => setSheet('info')}>
-              <Icon name="comment" size={26} />
-              <span>Détails</span>
+          {sb.like && (
+            <button className={liked ? 'on' : ''} onClick={() => toggleLike(st)} aria-label="J’aime">
+              <Icon name="like" size={24} fill={liked} />
+              <span>{v.likes ? compact(v.likes) : 'J’aime'}</span>
             </button>
           )}
-          {sb.download && (
-            <button onClick={() => setSheet('dl')}>
-              <Icon name="download" size={26} />
-              <span>Télécharger</span>
+          {sb.details && (
+            <button onClick={() => setSheet('info')} aria-label="Commentaires">
+              <Icon name="comment" size={24} />
+              <span>Avis</span>
             </button>
           )}
           {sb.more && (
-            <button onClick={() => setSheet('menu')}>
-              <Icon name="dots" size={26} />
+            <button onClick={() => setSheet('menu')} aria-label="Plus">
+              <Icon name="dots" size={24} />
               <span>Plus</span>
             </button>
           )}
@@ -98,7 +94,6 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
         )}
       </Sheet>
       <VideoMenu video={st} open={sheet === 'menu'} onClose={() => setSheet('')} />
-      <DownloadSheet video={st} open={sheet === 'dl'} onClose={() => setSheet('')} />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 // Lecteur : embed youtube-nocookie (via l'API IFrame, pour reprendre la lecture)
 // ou une instance Invidious (aucune publicité, mais dépend d'un serveur tiers).
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { getSettings, useSettings, updatePosition, saveSettings } from '../lib/storage'
 import { Icon } from './Icon'
 import { clearNowPlaying, nowPlayingOwner, setNowPlaying } from '../lib/background'
@@ -31,6 +31,17 @@ export function loadYT() {
     })
   }
   return ytApi
+}
+
+// Anti-écho : tous les éléments son/image créés par les lecteurs, même retirés de la page
+// (un <audio> détaché continue de jouer). Quand un lecteur démarre, tous les autres se taisent.
+const allMedia = new Set<HTMLMediaElement>()
+function silenceOthers(owner: HTMLElement | null) {
+  allMedia.forEach((el) => {
+    if (el.isConnected && owner && owner.contains(el)) return
+    el.pause()
+    if (!el.isConnected) allMedia.delete(el)
+  })
 }
 
 /** Lecteur natif sans pub : vidéo et audio séparés, synchronisés. */
@@ -98,6 +109,20 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
   }, [sleep])
   const v = useRef<HTMLVideoElement>(null)
   const a = useRef<HTMLAudioElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const pausedRef = useRef(paused)
+  pausedRef.current = paused
+  // Un <audio> retiré (changement de piste, format tout-en-un) est arrêté : sinon il double le son.
+  const audioRef = useCallback((el: HTMLAudioElement | null) => {
+    if (!el) a.current?.pause()
+    else allMedia.add(el)
+    ;(a as { current: HTMLAudioElement | null }).current = el
+  }, [])
+  const videoRef = useCallback((el: HTMLVideoElement | null) => {
+    if (!el) v.current?.pause()
+    else allMedia.add(el)
+    ;(v as { current: HTMLVideoElement | null }).current = el
+  }, [])
   useEffect(() => {
     let ok = true
     getStreams(id).then(
@@ -144,6 +169,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
       if (!audio.seeking && Math.abs(audio.currentTime - video.currentTime) > 0.4) audio.currentTime = video.currentTime
       // L'image joue mais pas le son (piste arrivée en retard, fin de boucle…) : on relance le son.
       if (!video.paused && audio.paused && audio.readyState >= 2) audio.play().catch(() => {})
+      // Image en pause (Short hors écran…) : le son aussi, toujours.
+      if (video.paused && !audio.paused && !document.hidden) audio.pause()
     }
     // En arrière-plan, le téléphone suspend l'image : on laisse le son continuer,
     // puis on recale l'image sur le son au retour.
@@ -154,7 +181,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
         audio.pause()
         return
       }
-      if (!document.hidden && bare && !getSettings().shortsBackground && !paused) {
+      if (!document.hidden && bare && !getSettings().shortsBackground && !pausedRef.current) {
         video.play().catch(() => {})
         return
       }
@@ -169,7 +196,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
     const announce = () =>
       (!bare || getSettings().shortsBackground) &&
       setNowPlaying({ title: title || (bare ? 'Short' : 'Youtmusic'), artist, artwork: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` }, !media().paused, { toggle: () => (media().paused ? media().play() : media().pause()) }, video)
-    const onPlay = () => (pauseMusic(), announce())
+    const onPlay = () => (silenceOthers(box.current), pauseMusic(), announce())
     video.addEventListener('play', onPlay)
     // Une pause ne met à jour la notification que si ce lecteur en est le propriétaire.
     const onPause = () => nowPlayingOwner() === video && announce()
@@ -228,9 +255,9 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
   }, [s, src, audioSrc, id, start, bare, title, artist])
   if (!s) return <div className="player loading-player" />
   return (
-    <div className="player">
+    <div className="player" ref={box}>
       <video
-        ref={v}
+        ref={videoRef}
         src={src}
         poster={`https://i.ytimg.com/vi/${id}/${bare ? 'oar2' : 'hqdefault'}.jpg`}
         autoPlay={!paused}
@@ -258,7 +285,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
       />
       {s.audio && audioSrc && (
         <audio
-          ref={a}
+          ref={audioRef}
           src={audioSrc}
           preload="auto"
           loop={loop}

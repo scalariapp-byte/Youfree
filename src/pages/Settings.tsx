@@ -287,7 +287,6 @@ export function Settings() {
                 [
                   ['like', 'J’aime'],
                   ['details', 'Détails et commentaires'],
-                  ['download', 'Télécharger'],
                   ['more', 'Plus'],
                 ] as const
               ).map(([k, l]) => (

@@ -1030,3 +1030,64 @@ h1, h2, h3, .page-title { letter-spacing: -.022em; }
 
 /* Barres de défilement fines (macOS) */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transparent; }
+
+/* ============ Page chaîne adaptée au téléphone ============ */
+@media (max-width: 860px) {
+  .page.with-rail { padding-left: 0; }
+  .chan-rail {
+    position: static; width: auto; flex-direction: row; gap: 12px; margin: -4px -16px 14px; padding: 4px 16px 10px;
+    overflow-x: auto; overflow-y: hidden; background: none; border: 0; backdrop-filter: none;
+  }
+  .chan-rail a { flex: none; width: 56px; }
+  .chan-rail span { max-width: 56px; }
+  .banner { margin: 0 -16px 14px; border-radius: 0; height: 26vw; }
+  .channel-head { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; }
+  .channel-head .avatar { width: 64px !important; height: 64px !important; grid-row: span 1; }
+  .channel-head > div { display: contents; }
+  .channel-head h1 { font-size: 1.35rem; margin: 0; align-self: center; }
+  .channel-head p.muted { grid-column: 1 / -1; font-size: .9rem; }
+  .channel-head .channel-desc { grid-column: 1 / -1; font-size: .88rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .channel-head > .btn, .channel-head > span.btn { grid-column: 1 / -1; width: 100%; margin-top: 6px; }
+}
+
+/* ============ Barre du haut : seulement la recherche et les réglages ============ */
+.search-fake { display: none; }
+@media (max-width: 860px) {
+  .search-fake.mobile-only {
+    display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px;
+    border: .5px solid var(--border); background: var(--surface-2); color: var(--muted); font-size: .95rem; text-align: left;
+  }
+  .topbar { padding: env(safe-area-inset-top) 6px 0 12px; }
+  .topbar-actions { margin-left: 0; }
+}
+
+/* ============ Shorts : Dock caché, glisser vers le haut pour l'afficher ============ */
+.dock-edge { display: none; }
+@media (max-width: 860px) {
+  .immersive .shorts-page { bottom: 0; }
+  .tabbar.dock { transition: transform .35s cubic-bezier(.2,.9,.2,1), opacity .25s; }
+  .tabbar.dock.dock-hidden { transform: translate(-50%, calc(100% + 30px)); opacity: 0; pointer-events: none; }
+  .dock-edge {
+    display: flex; justify-content: center; align-items: flex-end; position: fixed; left: 0; right: 0; bottom: 0; z-index: 41;
+    height: calc(26px + env(safe-area-inset-bottom)); padding-bottom: calc(8px + env(safe-area-inset-bottom)); touch-action: none;
+  }
+  .dock-edge i { width: 120px; height: 5px; border-radius: 3px; background: rgb(255 255 255 / .55); box-shadow: 0 0 6px rgb(0 0 0 / .5); transition: opacity .2s; }
+  .dock-edge.open { pointer-events: none; }
+  .dock-edge.open i { opacity: 0; }
+  .immersive .short-overlay { padding-bottom: 30px; }
+}
+
+/* ============ Shorts : boutons regroupés dans une capsule de verre ============ */
+.short-actions {
+  gap: 4px; padding: 8px 4px; margin-bottom: 6px; border-radius: 999px; align-self: flex-end;
+  background: rgb(30 30 32 / .38); border: .5px solid rgb(255 255 255 / .18);
+  backdrop-filter: saturate(1.8) blur(22px); -webkit-backdrop-filter: saturate(1.8) blur(22px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / .25);
+}
+.short-actions button { gap: 2px; padding: 6px 4px; min-width: 54px; border-radius: 22px; background: none; border: 0; color: #fff; transition: transform .2s cubic-bezier(.2,1.4,.4,1); }
+.short-actions button:active { transform: scale(.88); }
+.short-actions button svg { width: 30px; height: 30px; padding: 0; background: none !important; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .4)); }
+.short-actions button span { font-size: .68rem; font-weight: 600; text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+.short-actions button.on { color: #ff375f; }
+.short-actions button.on svg { color: #ff375f; animation: likePop .45s cubic-bezier(.2,1.6,.4,1); }
+@keyframes likePop { 40% { transform: scale(1.35); } }

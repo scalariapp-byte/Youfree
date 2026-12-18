@@ -17,22 +17,6 @@ export function Logo({ compact = false }: { compact?: boolean }) {
   )
 }
 
-/** Feux de fenêtre macOS : rouge = retour, jaune = haut de page, vert = plein écran. */
-function TrafficLights() {
-  const nav = useNavigate()
-  return (
-    <span className="traffic">
-      <button aria-label="Retour" title="Retour" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} />
-      <button aria-label="Haut de la page" title="Haut de la page" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} />
-      <button
-        aria-label="Plein écran"
-        title="Plein écran"
-        onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {})}
-      />
-    </span>
-  )
-}
-
 /** Applique le thème choisi (sombre par défaut) sur <html>. */
 export function useTheme() {
   const { theme, accent, density, textScale, animations, radius, tabLabels, background } = useSettings()
@@ -169,6 +153,16 @@ export function Layout({ children }: { children: ReactNode }) {
   const nav = [NAV[0], ...tabs.map((t) => NAV.find((n) => n.to === t)).filter((n): n is (typeof NAV)[number] => !!n && n.to !== '/')].filter((n) => showShorts || n.to !== '/shorts')
 
   useEffect(() => setSearching(false), [pathname])
+  // Shorts : Dock caché ; un glissement vers le haut depuis le bas de l'écran l'affiche quelques secondes.
+  const [dock, setDock] = useState(false)
+  const dockTimer = useRef<number | undefined>(undefined)
+  const showDock = () => {
+    setDock(true)
+    clearTimeout(dockTimer.current)
+    dockTimer.current = window.setTimeout(() => setDock(false), 4000)
+  }
+  useEffect(() => setDock(false), [pathname])
+  const swipeY = useRef(0)
   // Onglet choisi au démarrage.
   const navigate = useNavigate()
   const { startTab } = useSettings()
@@ -189,15 +183,14 @@ export function Layout({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
-            <TrafficLights />
-            <Logo />
+            <button className="search-fake mobile-only" onClick={() => setSearching(true)} aria-label="Rechercher">
+              <Icon name="search" size={17} />
+              <span>Rechercher</span>
+            </button>
             <div className="search-desktop">
               <SearchBar />
             </div>
             <div className="topbar-actions">
-              <button className="icon-btn mobile-only" onClick={() => setSearching(true)} aria-label="Rechercher">
-                <Icon name="search" />
-              </button>
               <Link to="/settings" className="icon-btn" aria-label="Réglages">
                 <Icon name="settings" />
               </Link>
@@ -237,7 +230,18 @@ export function Layout({ children }: { children: ReactNode }) {
       </div>
       <MusicBar />
       <ShareSheet />
-      <nav className="tabbar dock">
+      {immersive && (
+        <div
+          className={`dock-edge ${dock ? 'open' : ''}`}
+          onTouchStart={(e) => (swipeY.current = e.touches[0].clientY)}
+          onTouchMove={(e) => swipeY.current - e.touches[0].clientY > 24 && showDock()}
+          onClick={showDock}
+          aria-label="Afficher les onglets"
+        >
+          <i />
+        </div>
+      )}
+      <nav className={`tabbar dock ${immersive && !dock ? 'dock-hidden' : ''}`} onPointerDown={() => immersive && showDock()}>
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} viewTransition>
             <Icon name={n.icon} size={24} />
