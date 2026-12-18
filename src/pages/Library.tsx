@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
 import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
-import { clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater } from '../lib/storage'
+import { MyChannelPane } from '../components/MyChannel'
+import { useSettings, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater } from '../lib/storage'
 
-type Tab = 'history' | 'shorts' | 'later' | 'liked'
+type Tab = 'mine' | 'history' | 'shorts' | 'later' | 'liked'
 
 export function Library() {
   const history = useHistory()
@@ -12,8 +13,10 @@ export function Library() {
   const liked = useLiked()
   const seenShorts = useShortsHistory()
   const shortList: Video[] = seenShorts.map((s) => ({ ...s, description: '', publishedAt: '', durationSec: 0, likes: 0, categoryId: '', live: false, isShort: true }))
+  const { myChannel } = useSettings()
   const [tab, setTab] = useState<Tab>('history')
   const tabs: [Tab, string][] = [
+    ['mine', myChannel ? '★ Ma chaîne' : '＋ Ma chaîne'],
     ['history', 'Historique'],
     ['shorts', `Shorts vus (${seenShorts.length})`],
     ['later', `Plus tard (${later.length})`],
@@ -39,6 +42,7 @@ export function Library() {
           </button>
         )}
       </div>
+      {tab === 'mine' && <MyChannelPane />}
       {tab === 'history' &&
         (history.length ? (
           <VideoGrid>

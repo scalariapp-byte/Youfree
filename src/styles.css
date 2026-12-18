@@ -1266,3 +1266,26 @@ button.ms-row:active, button.ms-row.on { background: var(--surface-2); }
 .settings.mac-settings label.ms-search.ms-search:not(.toggle):not(.btn) { align-items: center; gap: 8px;  display: flex; flex-direction: row; text-transform: none; letter-spacing: 0; margin: 0 0 14px; font-size: .95rem; font-weight: 400; }
 .settings.mac-settings .ms-search input:not([type=checkbox]):not([type=radio]) { background: none !important; border: 0 !important; box-shadow: none !important; height: auto; padding: 0; margin: 0; width: auto; }
 .ms-detail .pane > label { text-transform: none; letter-spacing: 0; font-size: .82rem; font-weight: 600; color: var(--muted); }
+
+/* ============ Autres chaînes / Ma chaîne ============ */
+.channel-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mine-btn.on { color: var(--accent); border-color: var(--accent); }
+.other-chans { margin: 4px 0 14px; }
+.other-chans h4 { margin: 0 0 8px; font-size: .85rem; color: var(--muted); font-weight: 600; }
+.other-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; scroll-snap-type: x proximity; }
+.other-row::-webkit-scrollbar { display: none; }
+.other-chan { flex: none; width: 72px; display: flex; flex-direction: column; align-items: center; gap: 6px; scroll-snap-align: start; color: var(--text); text-decoration: none; }
+.other-chan span { font-size: .72rem; text-align: center; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chan-list { display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; border: .5px solid var(--border); background: var(--surface); }
+.chan-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; color: var(--text); text-decoration: none; }
+.chan-item + .chan-item { border-top: .5px solid var(--border); }
+.chan-item .sm-text strong { font-weight: 500; }
+.chan-item .btn { flex: none; height: 34px; }
+.my-finder { display: flex; flex-direction: column; gap: 12px; max-width: 640px; }
+.my-search { display: flex; align-items: center; gap: 8px; padding: 0 4px 0 12px; height: 44px; border-radius: 12px; background: var(--surface-2); color: var(--muted); }
+.my-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
+.my-search .btn { height: 36px; }
+.my-head { display: flex; align-items: center; gap: 14px; padding: 14px; margin-bottom: 12px; border-radius: 14px; border: .5px solid var(--border); background: var(--surface); flex-wrap: wrap; }
+.my-head .sm-text { flex: 1; min-width: 160px; }
+.my-head .sm-text strong { font-size: 1.1rem; }
+.my-actions { display: flex; gap: 8px; }

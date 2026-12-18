@@ -12,6 +12,8 @@ export interface Settings {
   interests: string[]
   onboarded: boolean
   theme: 'dark' | 'light' | 'system' | 'oled'
+  /** La chaîne YouTube de l'utilisateur (choisie à la main, ou celle du compte Google). */
+  myChannel?: LocalChannel | null
   accent: string
   density: 'comfort' | 'compact'
   sections: { continue: boolean; shorts: boolean; subs: boolean; popular: boolean }

@@ -164,6 +164,8 @@ export const getChannel = async (id: string) => (await local()).channel(id)
 export const getPlaylistVideos = async (id: string, max = 30, token?: string) => (await local()).playlistVideos(id, max, token)
 export const getComments = async (id: string) => (await local()).comments(id)
 export const getShorts = async (cat?: string, token?: string) => filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token))
+export const getOtherChannels = async (id: string) => (await local()).otherChannels(id)
+export const findChannels = async (q: string) => (await local()).searchChannels(q)
 export const getChannelShorts = async (id: string) => (await local()).channelShorts(id)
 
 const FEED_CACHE = 'youfree:feed'

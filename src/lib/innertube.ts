@@ -457,6 +457,34 @@ export async function musicArtist(id: string): Promise<ArtistInfo> {
   }
 }
 
+/** Autres chaînes d'une chaîne : celles qu'elle met en avant, complétées par des chaînes proches. */
+export async function otherChannels(id: string): Promise<{ id: string; title: string; thumbnail: string; subs: string }[]> {
+  const c: any = await rawChannel(id)
+  const out = new Map<string, { id: string; title: string; thumbnail: string; subs: string }>()
+  const add = (list: any[]) => {
+    for (const x of list ?? []) {
+      const cid = x.id ?? x.author?.id ?? x.channel_id
+      if (!/^UC[\w-]{22}$/.test(cid ?? '') || cid === id || out.has(cid)) continue
+      out.set(cid, { id: cid, title: x.author?.name ?? txt(x.title), thumbnail: typeof x.thumbnail === 'string' ? x.thumbnail : bestThumb(x.author?.thumbnails ?? x.thumbnails ?? x.thumbnail?.thumbnails ?? x.thumbnail), subs: typeof x.subs === 'string' ? x.subs : txt(x.subscriber_count) || txt(x.video_count) })
+    }
+  }
+  try {
+    const home: any = c.has_home ? await c.getHome() : c
+    add(home.channels)
+  } catch {
+    /* onglet d'accueil indisponible */
+  }
+  if (out.size < 12) {
+    const name = c.metadata?.title ?? ''
+    const kw = (c.metadata?.keywords ?? []).slice(0, 3).join(' ')
+    for (const q of [kw, name].filter(Boolean)) {
+      if (out.size >= 12) break
+      add(await searchChannels(q).catch(() => []))
+    }
+  }
+  return [...out.values()].filter((x) => x.title).slice(0, 24)
+}
+
 /** Recherche de chaînes (suggestions d'abonnements). */
 export async function searchChannels(q: string) {
   const r: any = await (await yt()).search(q, { type: 'channel' })

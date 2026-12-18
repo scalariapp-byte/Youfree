@@ -6,9 +6,10 @@ import { ChannelRail } from '../components/ChannelRail'
 import { ErrorBox } from '../components/ErrorBox'
 import { Infinite } from '../components/Infinite'
 import { useAsync } from '../lib/useAsync'
-import { applyFilters, getChannel, getChannelShorts, getPlaylistVideos, splitShorts, type Video } from '../lib/youtube'
+import { applyFilters, getChannel, getChannelShorts, getOtherChannels, getPlaylistVideos, splitShorts, type Video } from '../lib/youtube'
 import { compact } from '../lib/format'
-import { toggleLocalSub, useLocalSubs, useSettings } from '../lib/storage'
+import { saveSettings, toggleLocalSub, useLocalSubs, useSettings } from '../lib/storage'
+import { Link } from 'react-router-dom'
 import { useAllSubs } from '../lib/useSubs'
 
 export function Channel() {
@@ -16,8 +17,9 @@ export function Channel() {
   const subs = useLocalSubs()
   const { google } = useAllSubs()
   const [extra, setExtra] = useState<{ videos: Video[]; next?: string }>({ videos: [] })
-  const { showShorts } = useSettings()
-  const [tab, setTab] = useState<'videos' | 'shorts'>('videos')
+  const { showShorts, myChannel } = useSettings()
+  const [tab, setTab] = useState<'videos' | 'shorts' | 'channels'>('videos')
+  const others = useAsync(() => getOtherChannels(id), [id], `cho:${id}`)
   const ch = useAsync(() => getChannel(id), [id], `ch:${id}`)
   const shorts = useAsync(() => (tab === 'shorts' ? getChannelShorts(id) : Promise.resolve(undefined)), [id, tab], tab === 'shorts' ? `chs:${id}` : undefined)
   const vids = useAsync(() => {
@@ -34,6 +36,8 @@ export function Channel() {
   const c = ch.data
   const isSub = subs.some((s) => s.id === id)
   const isGoogle = google.some((s) => s.id === id)
+  const mine = myChannel?.id === id
+  const otherList = others.data ?? []
 
   return (
     <div className="page with-rail">
@@ -50,27 +54,71 @@ export function Channel() {
               </p>
               <p className="channel-desc">{c.description}</p>
             </div>
-            {isGoogle ? (
+            <div className="channel-btns">
+            {mine ? null : isGoogle ? (
               <span className="btn ghost">Abonné ✓</span>
             ) : (
               <button className={`btn ${isSub ? 'ghost' : ''}`} onClick={() => toggleLocalSub({ id: c.id, title: c.title, thumbnail: c.thumbnail })}>
                 {isSub ? 'Abonné ✓' : 'S’abonner'}
               </button>
             )}
+            <button
+              className={`btn ghost mine-btn ${mine ? 'on' : ''}`}
+              onClick={() => saveSettings({ myChannel: mine ? null : { id: c.id, title: c.title, thumbnail: c.thumbnail } })}
+            >
+              {mine ? '★ Ma chaîne' : 'C’est ma chaîne'}
+            </button>
+            </div>
           </header>
+          {otherList.length > 0 && (
+            <div className="other-chans">
+              <h4>Autres chaînes</h4>
+              <div className="other-row">
+                {otherList.slice(0, 12).map((o) => (
+                  <Link key={o.id} to={`/channel/${o.id}`} className="other-chan">
+                    <Avatar src={o.thumbnail} name={o.title} size={56} />
+                    <span>{o.title}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </>
       )}
-      {showShorts && (
-        <div className="chips">
-          <button className={`chip ${tab === 'videos' ? 'on' : ''}`} onClick={() => setTab('videos')}>
-            Vidéos
-          </button>
+      <div className="chips">
+        <button className={`chip ${tab === 'videos' ? 'on' : ''}`} onClick={() => setTab('videos')}>
+          Vidéos
+        </button>
+        {showShorts && (
           <button className={`chip ${tab === 'shorts' ? 'on' : ''}`} onClick={() => setTab('shorts')}>
             Shorts
           </button>
-        </div>
-      )}
-      {tab === 'shorts' ? (
+        )}
+        <button className={`chip ${tab === 'channels' ? 'on' : ''}`} onClick={() => setTab('channels')}>
+          Chaînes{otherList.length ? ` (${otherList.length})` : ''}
+        </button>
+      </div>
+      {tab === 'channels' ? (
+        others.error ? (
+          <ErrorBox error={others.error} />
+        ) : !others.data ? (
+          <Skeletons n={6} />
+        ) : otherList.length === 0 ? (
+          <p className="muted">Aucune autre chaîne trouvée.</p>
+        ) : (
+          <div className="chan-list">
+            {otherList.map((o) => (
+              <Link key={o.id} to={`/channel/${o.id}`} className="chan-item">
+                <Avatar src={o.thumbnail} name={o.title} size={48} />
+                <span className="sm-text">
+                  <strong>{o.title}</strong>
+                  {o.subs && <small>{o.subs}</small>}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )
+      ) : tab === 'shorts' ? (
         shorts.error ? (
           <ErrorBox error={shorts.error} />
         ) : !shorts.data ? (
