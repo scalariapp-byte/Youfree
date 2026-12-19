@@ -1389,3 +1389,9 @@ body:has(.music-bar) .mini-video { bottom: calc(var(--tab) + 96px + env(safe-are
 .queue-item .sm-text strong { font-size: .85rem; font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
 .mic-btn.on { color: #fff; background: var(--accent); animation: mic-pulse 1s ease-in-out infinite; }
 @keyframes mic-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
+.uninstall { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+.uninstall small { margin: -2px 4px 8px; }
+.uninstall .btn { justify-content: center; }
+.btn.danger { background: #ff3b30; color: #fff; border-color: transparent; }
+.danger-text { color: #ff453a; }
+.uninstall .err { color: #ff453a; }

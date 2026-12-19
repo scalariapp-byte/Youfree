@@ -1,8 +1,22 @@
 package app.youfree;
 
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.DocumentsContract;
+import android.provider.MediaStore;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
+import com.getcapacitor.JSObject;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -11,6 +25,98 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 /** Widget d'écran d'accueil et diffusion sur la TV (écran partagé Android). */
 @CapacitorPlugin(name = "Device")
 public class DevicePlugin extends Plugin {
+
+    private static final String FILES = "youtmusic_files";
+
+    /** Garde la liste des fichiers enregistrés (vidéos, musiques, exports) pour pouvoir les supprimer. */
+    static void track(Context ctx, Uri uri) {
+        if (uri == null) return;
+        SharedPreferences p = ctx.getSharedPreferences(FILES, Context.MODE_PRIVATE);
+        Set<String> set = new HashSet<>(p.getStringSet("uris", new HashSet<>()));
+        set.add(uri.toString());
+        p.edit().putStringSet("uris", set).apply();
+    }
+
+    /** Fichiers de l'appli : ceux notés + ceux de Téléchargements/Youtmusic qui lui appartiennent. */
+    private Set<Uri> ownFiles() {
+        Set<Uri> out = new LinkedHashSet<>();
+        for (String s : getContext().getSharedPreferences(FILES, Context.MODE_PRIVATE).getStringSet("uris", new HashSet<>())) out.add(Uri.parse(s));
+        if (Build.VERSION.SDK_INT >= 29) {
+            String[] cols = { MediaStore.Downloads._ID };
+            String where = MediaStore.Downloads.RELATIVE_PATH + " LIKE ?";
+            String[] args = { Environment.DIRECTORY_DOWNLOADS + "/Youtmusic%" };
+            try (Cursor c = getContext().getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols, where, args, null)) {
+                while (c != null && c.moveToNext()) out.add(Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, String.valueOf(c.getLong(0))));
+            } catch (Exception ignored) {
+                /* pas d'accès */
+            }
+        }
+        return out;
+    }
+
+    private long sizeOf(Uri u) {
+        try (Cursor c = getContext().getContentResolver().query(u, new String[] { OpenableColumns.SIZE }, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) return c.getLong(0);
+        } catch (Exception ignored) {
+            /* fichier déjà supprimé */
+        }
+        return -1;
+    }
+
+    @PluginMethod
+    public void filesInfo(PluginCall call) {
+        long bytes = 0;
+        int count = 0;
+        for (Uri u : ownFiles()) {
+            long n = sizeOf(u);
+            if (n < 0) continue;
+            count++;
+            bytes += n;
+        }
+        JSObject r = new JSObject();
+        r.put("count", count);
+        r.put("bytes", bytes);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void deleteFiles(PluginCall call) {
+        ContentResolver cr = getContext().getContentResolver();
+        int done = 0, failed = 0;
+        for (Uri u : ownFiles()) {
+            try {
+                boolean ok = DocumentsContract.isDocumentUri(getContext(), u) ? DocumentsContract.deleteDocument(cr, u) : cr.delete(u, null, null) > 0;
+                if (ok) done++;
+                else if (sizeOf(u) >= 0) failed++;
+            } catch (Exception e) {
+                if (sizeOf(u) >= 0) failed++;
+            }
+        }
+        getContext().getSharedPreferences(FILES, Context.MODE_PRIVATE).edit().clear().apply();
+        JSObject r = new JSObject();
+        r.put("deleted", done);
+        r.put("failed", failed);
+        call.resolve(r);
+    }
+
+    /** Ouvre la fenêtre de désinstallation d'Android pour Youtmusic. */
+    @PluginMethod
+    public void uninstall(PluginCall call) {
+        try {
+            Intent i = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getActivity().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getContext().getPackageName()));
+                getActivity().startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                call.resolve();
+            } catch (Exception e2) {
+                call.reject("Désinstallation impossible : " + e2.getMessage());
+            }
+        }
+    }
 
     @PluginMethod
     public void updateWidget(PluginCall call) {

@@ -204,6 +204,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
                 int n;
                 while ((n = is.read(b)) > 0) os.write(b, 0, n);
             }
+            DevicePlugin.track(getContext(), doc);
             String id = DocumentsContract.getTreeDocumentId(tree);
             return (id.contains(":") ? id.substring(id.indexOf(':') + 1) : id) + "/" + name;
         }
@@ -218,6 +219,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
                 int n;
                 while ((n = is.read(b)) > 0) os.write(b, 0, n);
             }
+            DevicePlugin.track(getContext(), uri);
             return "Téléchargements/Youtmusic/" + name;
         }
         File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Youtmusic");

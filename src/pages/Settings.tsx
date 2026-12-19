@@ -20,7 +20,8 @@ import { ZoneEditor } from '../components/ZoneEditor'
 import { SB_CATEGORIES, SB_DEFAULT } from '../lib/extras'
 import { RobotCheck } from '../components/RobotCheck'
 import { ZONES, useZone, type Zone } from '../lib/layout'
-import { autoBackup } from '../lib/device'
+import { autoBackup, filesInfo, uninstallApp } from '../lib/device'
+import { Sheet } from '../components/Sheet'
 import { NotifPanel } from '../components/NotifPanel'
 
 const REGIONS = ['FR', 'BE', 'CH', 'CA', 'LU', 'MA', 'DZ', 'TN', 'SN', 'US', 'GB', 'DE', 'ES', 'IT', 'PT', 'BR', 'MX']
@@ -598,6 +599,7 @@ export function Settings() {
                 Restaurer une sauvegarde
                 <input type="file" accept=".json" hidden onChange={onFile('backup')} />
               </label>
+              {isNative() && <UninstallButton />}
               <button
                 className="btn ghost"
                 onClick={() => {
@@ -632,3 +634,52 @@ export function Settings() {
   )
 }
 
+
+const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} Go` : `${Math.round(b / 1e6)} Mo`)
+
+/** Désinstaller en choisissant de tout supprimer (vidéos, musiques, données) ou de garder les fichiers. */
+function UninstallButton() {
+  const [open, setOpen] = useState(false)
+  const [info, setInfo] = useState<{ count: number; bytes: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const show = () => (setOpen(true), setNote(''), filesInfo().then(setInfo, () => setInfo({ count: 0, bytes: 0 })))
+  const go = async (all: boolean) => {
+    if (all && !confirm('Supprimer définitivement les vidéos et musiques téléchargées, playlists, historique et réglages, puis désinstaller ?')) return
+    setBusy(true)
+    try {
+      setNote(await uninstallApp(all))
+    } catch (e) {
+      setNote((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <>
+      <button className="btn ghost danger-text" onClick={show}>
+        Désinstaller Youtmusic…
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Désinstaller Youtmusic">
+        <div className="uninstall">
+          <p>
+            {info == null
+              ? 'Recherche des fichiers…'
+              : info.count
+                ? `${info.count} fichier(s) téléchargé(s) (${mb(info.bytes)}) : vidéos, musiques et sauvegardes dans ${getSettings().folderLabel || 'Téléchargements/Youtmusic'}.`
+                : 'Aucun fichier téléchargé trouvé dans le téléphone.'}
+          </p>
+          <button className="btn danger" disabled={busy} onClick={() => go(true)}>
+            <Icon name="block" size={18} /> Tout supprimer et désinstaller
+          </button>
+          <small className="muted">Vidéos et musiques téléchargées, playlists, historique, abonnements, réglages.</small>
+          <button className="btn" disabled={busy} onClick={() => go(false)}>
+            <Icon name="download" size={18} /> Garder mes vidéos et désinstaller
+          </button>
+          <small className="muted">Les fichiers restent dans le dossier Youtmusic. Conseil : « Exporter mes données » avant, pour retrouver abonnements et playlists.</small>
+          {note && <p className="err">{note}</p>}
+        </div>
+      </Sheet>
+    </>
+  )
+}

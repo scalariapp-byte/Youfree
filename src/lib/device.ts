@@ -3,7 +3,40 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { exportAll, getSettings, saveSettings } from './storage'
 
-const Device = registerPlugin<{ updateWidget(o: { title: string; subtitle: string; route: string }): Promise<void>; openCast(): Promise<void> }>('Device')
+const Device = registerPlugin<{
+  updateWidget(o: { title: string; subtitle: string; route: string }): Promise<void>
+  openCast(): Promise<void>
+  filesInfo(): Promise<{ count: number; bytes: number }>
+  deleteFiles(): Promise<{ deleted: number; failed: number }>
+  uninstall(): Promise<void>
+}>('Device')
+
+/** Vidéos, musiques et exports enregistrés par l'appli dans les dossiers du téléphone. */
+export const filesInfo = () => (native() ? Device.filesInfo() : Promise.resolve({ count: 0, bytes: 0 }))
+
+/**
+ * Désinstallation : « tout » supprime d'abord les fichiers téléchargés et les données de l'appli,
+ * puis ouvre la fenêtre de désinstallation d'Android. Sinon les fichiers restent dans le téléphone.
+ */
+export async function uninstallApp(everything: boolean) {
+  let note = ''
+  if (everything) {
+    const r = await Device.deleteFiles()
+    if (r.failed) note = `${r.failed} fichier(s) n’ont pas pu être supprimés (enregistrés par une ancienne installation) : supprime-les dans Fichiers › Téléchargements › Youtmusic.`
+    try {
+      const keep = Object.keys(localStorage).filter((k) => !k.startsWith('youfree:'))
+      const saved = keep.map((k) => [k, localStorage.getItem(k)!] as const)
+      localStorage.clear()
+      saved.forEach(([k, v]) => localStorage.setItem(k, v))
+      indexedDB.databases?.().then((dbs) => dbs.forEach((d) => d.name && indexedDB.deleteDatabase(d.name)))
+      caches?.keys().then((ks) => ks.forEach((k) => caches.delete(k)))
+    } catch {
+      /* ignore */
+    }
+  }
+  await Device.uninstall()
+  return note
+}
 const native = () => Capacitor.isNativePlatform()
 
 /** Le widget affiche la dernière vidéo regardée (« Reprendre »). */
