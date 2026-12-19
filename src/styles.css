@@ -1342,3 +1342,19 @@ button.ms-row:active, button.ms-row.on { background: var(--surface-2); }
 .chapter.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
 .flip { display: inline-flex; transform: rotate(180deg); }
 .sb-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 2px; } .sb-cats { margin-bottom: 10px; }
+/* Mini-lecteur vidéo */
+.mini-video {
+  position: fixed; z-index: 45; right: 10px; left: 10px; bottom: calc(var(--tab) + 26px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 14px;
+  background: var(--bg-elev); border: .5px solid var(--glass-border); box-shadow: var(--shadow); animation: msIn .25s ease-out;
+}
+.mini-screen { position: relative; width: 132px; aspect-ratio: 16 / 9; flex: none; border-radius: 9px; overflow: hidden; background: #000; }
+.mini-screen .player { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; margin: 0; }
+.mini-screen video, .mini-screen iframe { width: 100%; height: 100%; object-fit: cover; }
+.mini-tap { position: absolute; inset: 0; z-index: 3; background: none; border: 0; }
+.mini-info { flex: 1; min-width: 0; display: flex; flex-direction: column; cursor: pointer; }
+.mini-info strong { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-info small { color: var(--muted); font-size: .74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-video .fallback-note { display: none; }
+@media (min-width: 861px) { .mini-video { left: auto; width: 420px; bottom: 20px; } .mini-screen { width: 180px; } }
+body:has(.music-bar) .mini-video { bottom: calc(var(--tab) + 96px + env(safe-area-inset-bottom)); }

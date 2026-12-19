@@ -1,3 +1,4 @@
+import { MiniVideo } from './MiniVideo'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAllSubs } from '../lib/useSubs'
@@ -227,6 +228,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="update-float">
         <UpdateBanner />
       </div>
+      <MiniVideo />
       <MusicBar />
       <ShareSheet />
       <Toast />

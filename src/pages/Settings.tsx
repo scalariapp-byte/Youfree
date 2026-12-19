@@ -516,6 +516,7 @@ export function Settings() {
               <Choice value={s.speed} set={(v) => saveSettings({ speed: v })} options={[[0.75, '0,75×'], [1, '1×'], [1.25, '1,25×'], [1.5, '1,5×'], [2, '2×']]} />
               <label>Image</label>
               <Choice value={s.fit} set={(v) => saveSettings({ fit: v })} options={[['contain', 'Ajuster'], ['cover', 'Remplir']]} />
+              <Toggle on={s.miniPlayer !== false} set={(v) => saveSettings({ miniPlayer: v })} label="Mini-lecteur" hint="La vidéo continue en petit quand tu quittes sa page" />
               <label>SponsorBlock (sauter les passages inutiles)</label>
               <Toggle on={s.sponsorBlock !== false} set={(v) => saveSettings({ sponsorBlock: v })} label="Sauter automatiquement" hint="Passages repérés par la communauté SponsorBlock" />
               {s.sponsorBlock !== false && (

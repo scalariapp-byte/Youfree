@@ -1,3 +1,4 @@
+import { RobotCheck } from './RobotCheck'
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
@@ -39,6 +40,13 @@ export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; op
           </small>
         </div>
       ) : (
+        <>
+        {opts && opts.length > 0 && Math.max(...opts.map((o) => o.height)) < 480 && (
+          <>
+            <p className="muted small-hint">YouTube ne donne que des petites qualités : vérifie que tu n’es pas un robot pour débloquer le 720p/1080p, puis rouvre ce menu.</p>
+            <RobotCheck />
+          </>
+        )}
         <div className="sheet-list">
           {!opts && !msg && <span className="spinner" />}
           {opts?.map((o) => (
@@ -51,6 +59,7 @@ export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; op
             </button>
           ))}
         </div>
+        </>
       )}
       {msg && <p className="muted">{msg}</p>}
     </Sheet>

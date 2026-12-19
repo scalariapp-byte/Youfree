@@ -1,7 +1,8 @@
 import { VideoExtras } from '../components/VideoExtras'
+import { getMini, setMini } from '../components/MiniVideo'
 import { dislikes, seekTo } from '../lib/extras'
 import { useZone } from '../lib/layout'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Player } from '../components/Player'
 import { VideoCard, toStored, Tr } from '../components/VideoCard'
@@ -11,7 +12,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
 import { getChannel, getComments, getPlaylistVideos, getVideos } from '../lib/youtube'
 import { compact, ago, decode } from '../lib/format'
-import { getHistory, recordWatch, saveSettings, toggleLike, toggleLocalSub, toggleWatchLater, useLiked, useLocalSubs, useSettings, useWatchLater } from '../lib/storage'
+import { getSettings, getHistory, recordWatch, saveSettings, toggleLike, toggleLocalSub, toggleWatchLater, useLiked, useLocalSubs, useSettings, useWatchLater } from '../lib/storage'
 import { useAllSubs } from '../lib/useSubs'
 import { Icon } from '../components/Icon'
 import { DownloadSheet } from '../components/VideoActions'
@@ -89,6 +90,23 @@ export function Watch() {
   useEffect(() => {
     window.scrollTo(0, 0)
     setShowDesc(false)
+  }, [id])
+  // Mini-lecteur : si la vidéo jouait quand on quitte la page, elle continue en petit.
+  const live = useRef({ t: 0, at: 0, title: '', channel: '' })
+  live.current.title = v ? decode(v.title) : ''
+  live.current.channel = v?.channelTitle ?? ''
+  useEffect(() => {
+    if (getMini()?.id) setMini(null)
+    const f = (e: Event) => {
+      const x = (e as CustomEvent<{ id: string; t: number }>).detail
+      if (x.id === id) live.current = { ...live.current, t: x.t, at: Date.now() }
+    }
+    window.addEventListener('youfree:time', f)
+    return () => {
+      window.removeEventListener('youfree:time', f)
+      const l = live.current
+      if (getSettings().miniPlayer !== false && Date.now() - l.at < 1500 && l.title) setMini({ id, title: l.title, channel: l.channel, t: l.t })
+    }
   }, [id])
 
   const descTr = useTr(v?.description ?? '')

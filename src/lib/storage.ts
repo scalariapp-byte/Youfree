@@ -25,6 +25,8 @@ export interface Settings {
   sbCategories?: import('./extras').SbCategory[]
   /** Afficher le nombre de « Je n'aime pas » (Return YouTube Dislike). */
   showDislikes?: boolean
+  /** Mini-lecteur vidéo quand on quitte la page d'une vidéo. */
+  miniPlayer?: boolean
   /** Masquer les titres putaclic. */
   hideClickbait?: boolean
   /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */

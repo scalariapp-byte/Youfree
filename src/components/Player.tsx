@@ -48,7 +48,7 @@ function silenceOthers(owner: HTMLElement | null) {
 }
 
 /** Lecteur natif sans pub : vidéo et audio séparés, synchronisés. */
-function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, title = '', artist = '' }: { id: string; start: number; onEnded?: () => void; onFail: (why: string) => void; loop?: boolean; bare?: boolean; paused?: boolean; title?: string; artist?: string }) {
+function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, paused, title = '', artist = '' }: { id: string; start: number; onEnded?: () => void; onFail: (why: string) => void; loop?: boolean; bare?: boolean; mini?: boolean; paused?: boolean; title?: string; artist?: string }) {
   const settings = useSettings()
   const [s, setS] = useState<Streams | null>(null)
   const rescue = useRef(0)
@@ -369,7 +369,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
     // Fin d'un passage « couper le son » : on remet le son (sauf si une piste séparée joue).
     if (el.muted && !muteVideo && !segs.some((g) => g.action === 'mute' && cats.includes(g.category) && t >= g.start && t < g.end)) el.muted = false
   }
-  const gest = useGestures(v, box, bare, !!s)
+  const gest = useGestures(v, box, bare || mini, !!s)
   const tracks = !s ? [] : src === s.hls && s.hls ? hlsTracks : audioChoices(s.formats)
   if (!s) return <div className="player loading-player" />
   return (
@@ -381,7 +381,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
         autoPlay={!paused}
         preload="auto"
         playsInline
-        controls={!bare}
+        controls={!bare && !mini}
         onClick={bare ? (e) => (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause()) : undefined}
         loop={loop || looping}
         style={{ objectFit: bare ? 'cover' : settings.fit }}
@@ -447,7 +447,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
           }}
         />
       )}
-      {!bare && (
+      {!bare && !mini && (
         <button className="player-gear" onClick={() => setPanel(!panel)} aria-label="Réglages de lecture">
           <Icon name="settings" size={20} />
         </button>
@@ -585,16 +585,16 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
   )
 }
 
-export function Player(props: { id: string; start?: number; onEnded?: () => void; loop?: boolean; bare?: boolean; paused?: boolean; title?: string; artist?: string }) {
+export function Player(props: { id: string; start?: number; onEnded?: () => void; loop?: boolean; bare?: boolean; mini?: boolean; paused?: boolean; title?: string; artist?: string }) {
   const settings = useSettings()
   const [failed, setFailed] = useState<{ id: string; why: string } | null>(null)
   useEffect(() => void (failed && log('vidéo', `${failed.id} repli lecteur YouTube : ${failed.why}`)), [failed])
   if (settings.player === 'direct' && canUseLocal() && failed?.id !== props.id)
-    return <DirectPlayer id={props.id} start={props.start ?? 0} onEnded={props.onEnded} onFail={(why) => setFailed({ id: props.id, why })} loop={props.loop} bare={props.bare} paused={props.paused} title={props.title} artist={props.artist} />
+    return <DirectPlayer id={props.id} start={props.start ?? 0} onEnded={props.onEnded} onFail={(why) => setFailed({ id: props.id, why })} loop={props.loop} bare={props.bare} mini={props.mini} paused={props.paused} title={props.title} artist={props.artist} />
   if (props.paused) return <div className="player" />
   return (
     <>
-      <EmbedPlayer {...props} />
+      <EmbedPlayer {...props} bare={props.bare || props.mini} />
       {failed && !props.bare && <div className="fallback-note">Lecture sans pub impossible ({failed.why}). Lecteur YouTube utilisé.</div>}
     </>
   )

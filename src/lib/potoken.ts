@@ -84,6 +84,7 @@ export async function verifyHuman(force = false): Promise<boolean> {
   set({ status: 'checking', message: 'Vérification en cours…' })
   try {
     await getSession()
+    ;(await import('./stream')).clearStreamCache()
     set({ status: 'ok', message: 'Vérifié : tu n’es pas un robot ✓' })
     return true
   } catch (e) {

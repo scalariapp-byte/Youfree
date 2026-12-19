@@ -93,6 +93,8 @@ export const canHls = () => !!document.createElement('video').canPlayType('appli
 
 const CLIENTS = ['ANDROID_VR', 'IOS', 'ANDROID'] as const
 const cache = new Map<string, Promise<Streams>>()
+/** Après la vérification anti-robot : les flux déjà récupérés (petites qualités) sont oubliés. */
+export const clearStreamCache = () => cache.clear()
 export let lastStreamError = ''
 
 async function fetchStreams(id: string, skip?: string): Promise<Streams> {
