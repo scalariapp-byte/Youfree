@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
-import { getLiked, getWatchLater, toggleBlock, toggleLike, toggleWatchLater, type StoredVideo } from '../lib/storage'
+import { getSettings, saveSettings, getLiked, getWatchLater, toggleBlock, toggleLike, toggleWatchLater, type StoredVideo } from '../lib/storage'
 import { download, listQualities } from '../lib/download'
 import { isNative } from '../lib/nativeFetch'
 import { shareVideo } from '../lib/share'
@@ -93,6 +93,18 @@ export function VideoMenu({ video, open, onClose }: { video: StoredVideo; open: 
           {video.channelTitle && (
             <button className="danger" onClick={act(() => toggleBlock({ id: video.channelId, title: video.channelTitle, thumbnail: '' }))}>
               <Icon name="block" /> Ne plus voir « {video.channelTitle} »
+            </button>
+          )}
+          {video.channelTitle && (
+            <button
+              className="danger"
+              onClick={act(() => {
+                toggleBlock({ id: video.channelId, title: video.channelTitle, thumbnail: '' })
+                if (!getSettings().hideAI || !getSettings().hideClickbait) saveSettings({ hideAI: true, hideClickbait: true })
+                window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `« ${video.channelTitle} » masquée. Filtres IA et putaclic activés.` }))
+              })}
+            >
+              <Icon name="block" /> Vidéo IA ou putaclic : masquer la chaîne
             </button>
           )}
         </div>

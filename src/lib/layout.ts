@@ -18,7 +18,7 @@ export const ZONES = {
   music: { label: 'Page Musique', items: [['playlists', 'Mes playlists'], ['offline', 'Hors ligne'], ['discover', 'Découvertes']] },
   quick: {
     label: 'Réglages › L’essentiel',
-    items: [['dark', 'Mode sombre'], ['oled', 'Noir pur (OLED)'], ['shorts', 'Afficher les Shorts'], ['translate', 'Traduire en français'], ['lang', 'Seulement ma langue'], ['notifs', 'Notifications'], ['saver', 'Économie de données'], ['update', 'Mises à jour']],
+    items: [['dark', 'Mode sombre'], ['oled', 'Noir pur (OLED)'], ['shorts', 'Afficher les Shorts'], ['translate', 'Traduire en français'], ['lang', 'Seulement ma langue'], ['ai', 'Masquer les vidéos IA'], ['bait', 'Masquer les putaclics'], ['notifs', 'Notifications'], ['saver', 'Économie de données'], ['update', 'Mises à jour']],
   },
   search: { label: 'Raccourcis de la recherche', items: [['filters', 'Filtres'], ['kind', 'Vidéos / Shorts / Tout'], ['popular', 'Populaires'], ['recent', 'Récentes']] },
 } as const satisfies Record<string, { label: string; items: readonly (readonly [string, string])[]; fixed?: boolean }>

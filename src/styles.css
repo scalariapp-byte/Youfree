@@ -1297,3 +1297,12 @@ button.ms-row:active, button.ms-row.on { background: var(--surface-2); }
 .custom-intro { margin-top: 18px; }
 .ms-bar { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
 @media (min-width: 900px) { .ms-bar { background: none; } }
+/* Shorts (lecteur YouTube de secours) : la vidéo 9:16 remplit l'écran et l'interface YouTube
+   (titre en haut, chapitres + logo + titre en bas) est poussée hors du cadre visible. */
+.bare-embed { container-type: size; }
+.bare-embed .embed-crop {
+  top: 50%; left: 50%; right: auto; bottom: auto;
+  height: calc(100cqh + 260px);
+  width: max(calc(100cqw + 146px), calc((100cqh + 260px) * 9 / 16));
+  transform: translate(-50%, -50%);
+}

@@ -440,7 +440,7 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
     // YouTube refuse la lecture (erreur 153), ce qui arrive dans certaines WebViews.
     const iframe = document.createElement('iframe')
     const origin = encodeURIComponent(location.origin)
-    iframe.src = `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&autoplay=1&start=${Math.floor(start)}&rel=0&playsinline=1&iv_load_policy=3${bare ? `&controls=0&fs=0&disablekb=1&modestbranding=1&showinfo=0${loop ? `&loop=1&playlist=${id}` : ''}` : ''}&cc_load_policy=${getSettings().captions ? 1 : 0}&cc_lang_pref=${getSettings().lang}&origin=${origin}`
+    iframe.src = `https://www.youtube-nocookie.com/embed/${id}?enablejsapi=1&autoplay=1&start=${Math.floor(start)}&rel=0&playsinline=1&iv_load_policy=3${bare ? `&controls=0&fs=0&disablekb=1&modestbranding=1&showinfo=0` : ''}&cc_load_policy=${getSettings().captions ? 1 : 0}&cc_lang_pref=${getSettings().lang}&origin=${origin}`
     iframe.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media'
     iframe.allowFullscreen = true
     iframe.referrerPolicy = 'strict-origin-when-cross-origin'
