@@ -10,6 +10,7 @@ import { applyFilters, getChannel, getChannelShorts, getOtherChannels, getPlayli
 import { compact } from '../lib/format'
 import { saveSettings, toggleLocalSub, useLocalSubs, useSettings } from '../lib/storage'
 import { Link } from 'react-router-dom'
+import { useZone } from '../lib/layout'
 import { useAllSubs } from '../lib/useSubs'
 
 export function Channel() {
@@ -18,7 +19,11 @@ export function Channel() {
   const { google } = useAllSubs()
   const [extra, setExtra] = useState<{ videos: Video[]; next?: string }>({ videos: [] })
   const { showShorts, myChannel } = useSettings()
-  const [tab, setTab] = useState<'videos' | 'shorts' | 'channels'>('videos')
+  const [tabPick, setTab] = useState<'videos' | 'shorts' | 'channels'>('videos')
+  const cz = useZone('channel')
+  const tz = useZone('channelTabs')
+  const tabs = tz.keys.filter((k) => k !== 'shorts' || showShorts) as ('videos' | 'shorts' | 'channels')[]
+  const tab = tabs.includes(tabPick) ? tabPick : tabs[0] ?? 'videos'
   const others = useAsync(() => getOtherChannels(id), [id], `cho:${id}`)
   const ch = useAsync(() => getChannel(id), [id], `ch:${id}`)
   const shorts = useAsync(() => (tab === 'shorts' ? getChannelShorts(id) : Promise.resolve(undefined)), [id, tab], tab === 'shorts' ? `chs:${id}` : undefined)
@@ -40,11 +45,11 @@ export function Channel() {
   const otherList = others.data ?? []
 
   return (
-    <div className="page with-rail">
-      <ChannelRail />
+    <div className={`page ${cz.has('rail') ? 'with-rail' : ''}`}>
+      {cz.has('rail') && <ChannelRail />}
       {c && (
         <>
-          {c.banner && <div className="banner" style={{ backgroundImage: `url(${c.banner})` }} />}
+          {c.banner && cz.has('banner') && <div className="banner" style={{ backgroundImage: `url(${c.banner})` }} />}
           <header className="channel-head">
             <Avatar src={c.thumbnail} name={c.title} size={88} />
             <div>
@@ -52,7 +57,7 @@ export function Channel() {
               <p className="muted">
                 {compact(c.subscribers)} abonnés · {compact(c.videoCount)} vidéos
               </p>
-              <p className="channel-desc">{c.description}</p>
+              {cz.has('desc') && <p className="channel-desc">{c.description}</p>}
             </div>
             <div className="channel-btns">
             {mine ? null : isGoogle ? (
@@ -62,15 +67,15 @@ export function Channel() {
                 {isSub ? 'Abonné ✓' : 'S’abonner'}
               </button>
             )}
-            <button
+            {(cz.has('mine') || mine) && <button
               className={`btn ghost mine-btn ${mine ? 'on' : ''}`}
               onClick={() => saveSettings({ myChannel: mine ? null : { id: c.id, title: c.title, thumbnail: c.thumbnail } })}
             >
               {mine ? '★ Ma chaîne' : 'C’est ma chaîne'}
-            </button>
+            </button>}
             </div>
           </header>
-          {otherList.length > 0 && (
+          {otherList.length > 0 && cz.has('others') && (
             <div className="other-chans">
               <h4>Autres chaînes</h4>
               <div className="other-row">
@@ -86,17 +91,11 @@ export function Channel() {
         </>
       )}
       <div className="chips">
-        <button className={`chip ${tab === 'videos' ? 'on' : ''}`} onClick={() => setTab('videos')}>
-          Vidéos
-        </button>
-        {showShorts && (
-          <button className={`chip ${tab === 'shorts' ? 'on' : ''}`} onClick={() => setTab('shorts')}>
-            Shorts
+        {tabs.map((k) => (
+          <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>
+            {k === 'videos' ? 'Vidéos' : k === 'shorts' ? 'Shorts' : `Chaînes${otherList.length ? ` (${otherList.length})` : ''}`}
           </button>
-        )}
-        <button className={`chip ${tab === 'channels' ? 'on' : ''}`} onClick={() => setTab('channels')}>
-          Chaînes{otherList.length ? ` (${otherList.length})` : ''}
-        </button>
+        ))}
       </div>
       {tab === 'channels' ? (
         others.error ? (

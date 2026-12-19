@@ -1289,3 +1289,11 @@ button.ms-row:active, button.ms-row.on { background: var(--surface-2); }
 .my-head .sm-text { flex: 1; min-width: 160px; }
 .my-head .sm-text strong { font-size: 1.1rem; }
 .my-actions { display: flex; gap: 8px; }
+.watch:not(:has(.watch-side)) { grid-template-columns: minmax(0, 1fr); max-width: 1100px; }
+/* Personnaliser l'app */
+.zone-editor { margin: 18px 0 6px; }
+.zone-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.zone-head label { margin: 0 0 6px !important; }
+.custom-intro { margin-top: 18px; }
+.ms-bar { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+@media (min-width: 900px) { .ms-bar { background: none; } }

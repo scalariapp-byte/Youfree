@@ -14,6 +14,8 @@ export interface Settings {
   theme: 'dark' | 'light' | 'system' | 'oled'
   /** La chaîne YouTube de l'utilisateur (choisie à la main, ou celle du compte Google). */
   myChannel?: LocalChannel | null
+  /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */
+  layout?: Record<string, { order?: string[]; hidden?: string[] }>
   accent: string
   density: 'comfort' | 'compact'
   sections: { continue: boolean; shorts: boolean; subs: boolean; popular: boolean }

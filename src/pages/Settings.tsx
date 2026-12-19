@@ -1,4 +1,5 @@
-import { useState, type ChangeEvent } from 'react'
+import { useState, type ChangeEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { askPermission } from '../lib/notify'
 import { APK, BUILD, checkUpdate, useUpdate } from '../lib/update'
@@ -15,6 +16,8 @@ import { TopicsSection } from '../components/TopicBlock'
 import { GooglePane } from '../components/GoogleAccount'
 import { useAccount } from '../lib/google'
 import { DragList } from '../components/DragList'
+import { ZoneEditor } from '../components/ZoneEditor'
+import { ZONES, useZone, type Zone } from '../lib/layout'
 import { NotifPanel } from '../components/NotifPanel'
 
 const REGIONS = ['FR', 'BE', 'CH', 'CA', 'LU', 'MA', 'DZ', 'TN', 'SN', 'US', 'GB', 'DE', 'ES', 'IT', 'PT', 'BR', 'MX']
@@ -169,6 +172,13 @@ const TAB_LIST: [string, string][] = [
 
 const SECTION_LABELS: Record<string, string> = { continue: 'Reprendre', shorts: 'Shorts', subs: 'Nouveautés des abonnements', popular: 'Pour toi / Populaire' }
 
+/** Sur téléphone, la fenêtre de réglage couvre tout l'écran (hors de la page). */
+const portal = (n: ReactNode) => (matchMedia('(max-width: 899px)').matches ? createPortal(n, document.body) : n)
+
+const QUICK_KEYS: Record<string, string> = {
+  'Mode sombre': 'dark', 'Noir pur (OLED)': 'oled', 'Afficher les Shorts': 'shorts', 'Traduire en français': 'translate',
+  'Seulement ma langue': 'lang', Notifications: 'notifs', 'Économie de données': 'saver', 'Me prévenir des mises à jour': 'update',
+}
 const COLORS: Record<string, string> = {
   interests: '#ff2d55', content: '#30b0c7', shorts: '#ff3b30', notifs: '#ff453a', home: '#5e5ce6',
   look: '#1c1c1e', play: '#34c759', music: '#af52de', google: '#0a84ff', data: '#007aff', help: '#8e8e93',
@@ -178,7 +188,7 @@ const KEYWORDS: Record<string, string> = {
   content: 'langue pays region sujets exclure bloquer chaines masquees cacher',
   shorts: 'shorts boutons cote like details',
   notifs: 'notifications alertes nouvelles videos chaines',
-  home: 'accueil onglets ordre sections dock barre',
+  home: 'personnaliser disposition emplacement deplacer retirer masquer cacher boutons accueil onglets ordre sections dock barre',
   look: 'theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
   play: 'video qualite vitesse sous-titres traduction lecture automatique arriere-plan',
   music: 'musique audio qualite',
@@ -240,7 +250,7 @@ export function Settings() {
     [
       'Apparence',
       [
-        ['home', 'home', 'Page d’accueil et onglets', 'Ce qui s’affiche et dans quel ordre'],
+        ['home', 'home', 'Personnaliser l’app', 'Déplacer ou retirer chaque élément'],
         ['look', 'settings', 'Couleurs et affichage', 'Thème, couleur, fond, taille du texte'],
       ],
     ],
@@ -268,6 +278,7 @@ export function Settings() {
   const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   const nq = norm(q.trim())
   const match = (k: Pane, ...texts: string[]) => !nq || norm([...texts, KEYWORDS[k as string] ?? ''].join(' ')).includes(nq)
+  const qz = useZone('quick')
   const quick: [string, string, string, boolean, (v: boolean) => void, string?][] = [
     ['moon', '#5e5ce6', 'Mode sombre', s.theme !== 'light', (v) => saveSettings({ theme: v ? (s.theme === 'oled' ? 'oled' : 'dark') : 'light' })],
     ['eye', '#000000', 'Noir pur (OLED)', s.theme === 'oled', (v) => saveSettings({ theme: v ? 'oled' : 'dark' }), 'Pixels éteints : économise la batterie'],
@@ -287,7 +298,7 @@ export function Settings() {
     ['chart', '#34c759', 'Économie de données', s.dataSaver, (v) => saveSettings({ dataSaver: v }), '360p max, pas de préchargement'],
     ['refresh', '#8e8e93', 'Me prévenir des mises à jour', s.autoUpdate, (v) => saveSettings({ autoUpdate: v })],
   ]
-  const quickShown = quick.filter((t) => !nq || norm(t[2] + ' ' + (t[5] ?? '')).includes(nq))
+  const quickShown = quick.filter((t) => qz.has(QUICK_KEYS[t[2]] ?? '')).filter((t) => !nq || norm(t[2] + ' ' + (t[5] ?? '')).includes(nq))
   const groupsShown = GROUPS.map(([g, items]) => [g, items.filter(([k, , l, h]) => match(k, l, h, g))] as const).filter(([, items]) => items.length)
 
   return (
@@ -359,7 +370,7 @@ export function Settings() {
         )}
       </aside>
 
-      {pane && (
+      {pane && portal(
       <section className="ms-detail" key={pane}>
         <header className="ms-bar">
           <button className="ms-back" onClick={() => setPane(null)} aria-label="Retour">
@@ -371,16 +382,7 @@ export function Settings() {
           {pane === 'shorts' && (
             <>
               <Toggle on={s.showShorts} set={(v) => saveSettings({ showShorts: v })} label="Shorts" hint="Onglet et rangées de Shorts" />
-              <label>Boutons des Shorts</label>
-              {(
-                [
-                  ['like', 'J’aime'],
-                  ['details', 'Détails et commentaires'],
-                  ['more', 'Plus'],
-                ] as const
-              ).map(([k, l]) => (
-                <Toggle key={k} on={s.shortsButtons[k]} label={l} set={(v) => saveSettings({ shortsButtons: { ...s.shortsButtons, [k]: v } })} />
-              ))}
+              <ZoneEditor zone="shorts" />
               <Toggle on={s.shortsBackground} set={(v) => saveSettings({ shortsBackground: v })} label="Shorts en arrière-plan" hint="Continuer le son des Shorts quand tu quittes l’appli" />
               <label>Côté des boutons</label>
               <Choice value={s.shortsSide} set={(v) => saveSettings({ shortsSide: v })} options={[['right', 'Droite'], ['left', 'Gauche']]} />
@@ -453,6 +455,15 @@ export function Settings() {
               <Choice value={s.startTab} set={(v) => saveSettings({ startTab: v })} options={[['/', 'Accueil'], ['/shorts', 'Shorts'], ['/music', 'Musique'], ['/subscriptions', 'Abonnements']]} />
               <label>Taille des vignettes</label>
               <Choice value={s.density} set={(v) => saveSettings({ density: v })} options={[['comfort', 'Grandes'], ['compact', 'Compactes']]} />
+              <p className="muted small-hint custom-intro">Chaque élément ci-dessous : glisse ⠿ pour le déplacer, touche l’interrupteur pour le retirer.</p>
+              {(Object.keys(ZONES) as Zone[]).map((z) => (
+                <ZoneEditor key={z} zone={z} />
+              ))}
+              {s.layout && Object.keys(s.layout).length > 0 && (
+                <button className="btn ghost" onClick={() => confirm('Remettre toute la disposition par défaut ?') && saveSettings({ layout: {}, homeOrder: ['continue', 'shorts', 'subs', 'popular'], sections: { continue: true, shorts: true, subs: true, popular: true } })}>
+                  Tout remettre par défaut
+                </button>
+              )}
             </>
           )}
 
@@ -570,7 +581,7 @@ export function Settings() {
             </div>
           )}
         </div>
-      </section>
+      </section>,
       )}
       {msg && <p className="toast" onClick={() => setMsg('')}>{msg}</p>}
     </div>

@@ -1,5 +1,6 @@
 // Lecteur Shorts vertical : on fait défiler d'un Short à l'autre, seul le Short
 // visible charge un lecteur (économie de données et de batterie).
+import { useZone } from '../lib/layout'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ErrorBox } from '../components/ErrorBox'
@@ -24,7 +25,8 @@ import { canUseLocal } from '../lib/nativeFetch'
 
 function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: boolean }) {
   const liked = useLiked().some((x) => x.id === v.id)
-  const { shortsButtons: sb, shortsSide } = useSettings()
+  const { shortsSide } = useSettings()
+  const zone = useZone('shorts')
   const [sheet, setSheet] = useState<'' | 'info' | 'menu'>('')
   const info = useAsync(() => (sheet === 'info' ? Promise.all([getVideos([v.id]).then((r) => r[0]), getComments(v.id)]) : Promise.resolve(undefined)), [sheet, v.id])
   const st = toStored(v)
@@ -49,23 +51,23 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
           </p>
         </div>
         <div className="short-actions">
-          {sb.like && (
-            <button className={liked ? 'on' : ''} onClick={() => toggleLike(st)} aria-label="J’aime">
-              <Icon name="like" size={24} fill={liked} />
-              <span>{v.likes ? compact(v.likes) : 'J’aime'}</span>
-            </button>
-          )}
-          {sb.details && (
-            <button onClick={() => setSheet('info')} aria-label="Commentaires">
-              <Icon name="comment" size={24} />
-              <span>Avis</span>
-            </button>
-          )}
-          {sb.more && (
-            <button onClick={() => setSheet('menu')} aria-label="Plus">
-              <Icon name="dots" size={24} />
-              <span>Plus</span>
-            </button>
+          {zone.keys.map((k) =>
+            k === 'like' ? (
+              <button key={k} className={liked ? 'on' : ''} onClick={() => toggleLike(st)} aria-label="J’aime">
+                <Icon name="like" size={24} fill={liked} />
+                <span>{v.likes ? compact(v.likes) : 'J’aime'}</span>
+              </button>
+            ) : k === 'details' ? (
+              <button key={k} onClick={() => setSheet('info')} aria-label="Commentaires">
+                <Icon name="comment" size={24} />
+                <span>Avis</span>
+              </button>
+            ) : (
+              <button key={k} onClick={() => setSheet('menu')} aria-label="Plus">
+                <Icon name="dots" size={24} />
+                <span>Plus</span>
+              </button>
+            ),
           )}
         </div>
       </div>

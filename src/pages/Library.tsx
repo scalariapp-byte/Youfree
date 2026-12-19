@@ -3,6 +3,7 @@ import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
 import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
 import { MyChannelPane } from '../components/MyChannel'
+import { useZone } from '../lib/layout'
 import { useSettings, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater } from '../lib/storage'
 
 type Tab = 'mine' | 'history' | 'shorts' | 'later' | 'liked'
@@ -14,14 +15,17 @@ export function Library() {
   const seenShorts = useShortsHistory()
   const shortList: Video[] = seenShorts.map((s) => ({ ...s, description: '', publishedAt: '', durationSec: 0, likes: 0, categoryId: '', live: false, isShort: true }))
   const { myChannel } = useSettings()
-  const [tab, setTab] = useState<Tab>('history')
-  const tabs: [Tab, string][] = [
+  const [tabPick, setTab] = useState<Tab>('history')
+  const lz = useZone('library')
+  const allTabs: [Tab, string][] = [
     ['mine', myChannel ? '★ Ma chaîne' : '＋ Ma chaîne'],
     ['history', 'Historique'],
     ['shorts', `Shorts vus (${seenShorts.length})`],
     ['later', `Plus tard (${later.length})`],
     ['liked', `J’aime (${liked.length})`],
   ]
+  const tabs = lz.keys.map((k) => allTabs.find((t) => t[0] === k)!).filter(Boolean)
+  const tab: Tab | undefined = tabs.some((t) => t[0] === tabPick) ? tabPick : tabs[0]?.[0]
 
   return (
     <div className="page">

@@ -1,3 +1,4 @@
+import { useZone } from '../lib/layout'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Player } from '../components/Player'
@@ -50,6 +51,8 @@ export function Watch() {
   const tParam = params.get('t')
   const start = tParam ? Number(tParam) : getHistory().find((h) => h.id === id)?.position ?? 0
   const [showDesc, setShowDesc] = useState(false)
+  const wz = useZone('watch')
+  const pz = useZone('watchPage')
   const autoplay = useSettings().autoNext
   const setAutoplay = (b: boolean) => saveSettings({ autoNext: b })
   const liked = useLiked()
@@ -105,7 +108,7 @@ export function Watch() {
                   {ch && <small>{compact(ch.subscribers)} abonnés</small>}
                 </div>
               </Link>
-              {isGoogleSub ? (
+              {wz.has('subscribe') && (isGoogleSub ? (
                 <span className="btn ghost" title="Abonnement de ton compte Google">Abonné ✓</span>
               ) : (
                 <button
@@ -114,28 +117,42 @@ export function Watch() {
                 >
                   {isLocalSub ? 'Abonné ✓' : 'S’abonner'}
                 </button>
-              )}
+              ))}
               <div className="watch-actions">
-                {v.likes > 0 && (
-                  <span className="pill">
-                    <Icon name="like" size={18} /> {compact(v.likes)}
-                  </span>
-                )}
-                <button className={`pill ${liked.some((x) => x.id === v.id) ? 'on' : ''}`} onClick={() => toggleLike(toStored(v))}>
-                  <Icon name="like" size={18} fill={liked.some((x) => x.id === v.id)} /> J’aime
-                </button>
-                <button className="pill" onClick={() => setDl(true)}>
-                  <Icon name="download" size={18} /> Télécharger
-                </button>
+                {wz.keys.map((k) => {
+                  if (k === 'likes') return v.likes > 0 ? (
+                    <span key={k} className="pill">
+                      <Icon name="like" size={18} /> {compact(v.likes)}
+                    </span>
+                  ) : null
+                  if (k === 'like') return (
+                    <button key={k} className={`pill ${liked.some((x) => x.id === v.id) ? 'on' : ''}`} onClick={() => toggleLike(toStored(v))}>
+                      <Icon name="like" size={18} fill={liked.some((x) => x.id === v.id)} /> J’aime
+                    </button>
+                  )
+                  if (k === 'download') return (
+                    <button key={k} className="pill" onClick={() => setDl(true)}>
+                      <Icon name="download" size={18} /> Télécharger
+                    </button>
+                  )
+                  if (k === 'later') return (
+                    <button key={k} className="pill" onClick={() => toggleWatchLater(toStored(v))}>
+                      <Icon name={later.some((x) => x.id === v.id) ? 'check' : 'clock'} size={18} /> Plus tard
+                    </button>
+                  )
+                  if (k === 'share') return (
+                    <button key={k} className="pill" onClick={() => shareVideo(v.id, decode(v.title))}>
+                      <Icon name="share" size={18} /> Partager
+                    </button>
+                  )
+                  return null
+                })}
                 <DownloadSheet video={toStored(v)} open={dl} onClose={() => setDl(false)} />
-                <button className="pill" onClick={() => toggleWatchLater(toStored(v))}>
-                  <Icon name={later.some((x) => x.id === v.id) ? 'check' : 'clock'} size={18} /> Plus tard
-                </button>
-                <button className="pill" onClick={() => shareVideo(v.id, decode(v.title))}>
-                  <Icon name="share" size={18} /> Partager
-                </button>
               </div>
             </div>
+            {pz.keys.map((k) =>
+              k === 'desc' ? (
+                <div key={k} className="desc-wrap">
             <div className={`desc ${showDesc ? 'open' : ''}`} onClick={() => setShowDesc(true)}>
               <strong>
                 {compact(v.views)} vues · {ago(v.publishedAt)}
@@ -151,14 +168,21 @@ export function Watch() {
                 <button className="link">Plus</button>
               )}
             </div>
+                </div>
+              ) : k === 'comments' ? (
+                <div key={k} className="comments-wrap">
             <section className="comments">
               <h3>Commentaires</h3>
               <CommentBox videoId={id} />
               {comments.data && <Comments list={comments.data} />}
             </section>
+                </div>
+              ) : null,
+            )}
           </>
         )}
       </div>
+      {pz.has('side') && (
       <aside className="watch-side">
         <div className="section-head">
           <h3>Plus de cette chaîne</h3>
@@ -172,6 +196,7 @@ export function Watch() {
           ))}
         </div>
       </aside>
+      )}
     </div>
   )
 }

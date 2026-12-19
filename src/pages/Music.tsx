@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useZone } from '../lib/layout'
+import { Fragment, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAsync } from '../lib/useAsync'
 import { ErrorBox } from '../components/ErrorBox'
@@ -68,6 +69,7 @@ export function Music() {
   const [adding, setAdding] = useState<Track | null>(null)
   const [openList, setOpenList] = useState<string | null>(null)
   const [naming, setNaming] = useState<{ id?: string; name: string } | null>(null)
+  const mz = useZone('music')
   const off = useOffline()
   const savedTracks = Object.values(off.saved).map((x) => x.track as Track)
   const mb = Math.round(Object.values(off.saved).reduce((a, x) => a + x.size, 0) / 1e6)
@@ -156,6 +158,10 @@ export function Music() {
         )
       ) : (
         <>
+        {mz.keys.map((k) => (
+          <Fragment key={k}>
+            {k === 'playlists' ? (
+              <>
         <section>
           <h2>Mes playlists</h2>
           <div className="album-row">
@@ -175,6 +181,9 @@ export function Music() {
             ))}
           </div>
         </section>
+              </>
+            ) : k === 'offline' ? (
+              <>
         {savedTracks.length > 0 && (
           <section>
             <div className="section-head">
@@ -192,6 +201,9 @@ export function Music() {
             </div>
           </section>
         )}
+              </>
+            ) : (
+              <>
         {home.error ? <ErrorBox error={home.error} /> : !home.data ? <span className="spinner" /> : [...home.data, ...(explore.data ?? [])].map((s) => (
           <section key={s.title}>
             <h2>{s.title}</h2>
@@ -213,6 +225,10 @@ export function Music() {
               ))}
             </div>
           </section>
+        ))}
+              </>
+            )}
+          </Fragment>
         ))}
         </>
       )}

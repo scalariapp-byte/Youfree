@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useZone } from '../lib/layout'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { VideoCard, VideoGrid, Skeletons, ShortCard } from '../components/VideoCard'
 import { ErrorBox } from '../components/ErrorBox'
@@ -57,12 +58,18 @@ export function Search() {
     localStorage.setItem(KEY, JSON.stringify(o))
   }
   const split = splitShorts(items)
+  const sz = useZone('search')
   const loading = !error && !done && items.length === 0
 
   return (
     <div className="page">
       <div className="chips">
+        {sz.keys.map((k) => (
+          <Fragment key={k}>
+            {k === 'filters' ? (
         <FilterButton value={opts} base={DEFAULT_OPTS} onClick={() => setSheet(true)} />
+            ) : k === 'kind' ? (
+              <>
         {(
           [
             ['videos', 'Vidéos'],
@@ -74,12 +81,18 @@ export function Search() {
             {l}
           </button>
         ))}
+              </>
+            ) : k === 'popular' ? (
         <button className={`chip ${opts.sort === 'popularity' ? 'on' : ''}`} onClick={() => apply({ ...opts, sort: opts.sort === 'popularity' ? 'relevance' : 'popularity' })}>
           Populaires
         </button>
+            ) : (
         <button className={`chip ${opts.sort === 'recent' ? 'on' : ''}`} onClick={() => apply({ ...opts, sort: opts.sort === 'recent' ? 'relevance' : 'recent' })}>
           Récentes
         </button>
+            )}
+          </Fragment>
+        ))}
       </div>
       <FiltersSheet open={sheet} onClose={() => setSheet(false)} value={opts} onChange={apply} base={DEFAULT_OPTS} />
       {error ? (

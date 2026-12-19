@@ -1,0 +1,57 @@
+import { saveSettings, useSettings, getSettings } from './storage'
+
+/** Zones personnalisables : chaque élément peut être déplacé (ordre) ou retiré (masqué). */
+export const ZONES = {
+  shorts: { label: 'Boutons des Shorts', items: [['like', 'J’aime'], ['details', 'Avis et commentaires'], ['more', 'Plus (⋮)']] },
+  watch: {
+    label: 'Boutons sous une vidéo',
+    items: [['subscribe', 'S’abonner'], ['likes', 'Nombre de J’aime'], ['like', 'J’aime'], ['download', 'Télécharger'], ['later', 'Plus tard'], ['share', 'Partager']],
+  },
+  watchPage: { label: 'Page d’une vidéo', items: [['desc', 'Description'], ['comments', 'Commentaires'], ['side', 'Plus de cette chaîne']] },
+  channel: {
+    label: 'Page d’une chaîne',
+    items: [['banner', 'Bannière'], ['desc', 'Description'], ['mine', 'Bouton « C’est ma chaîne »'], ['others', 'Rangée « Autres chaînes »'], ['rail', 'Colonne de mes abonnements']],
+    fixed: true,
+  },
+  channelTabs: { label: 'Onglets d’une chaîne', items: [['videos', 'Vidéos'], ['shorts', 'Shorts'], ['channels', 'Chaînes']] },
+  library: { label: 'Onglets de la Bibliothèque', items: [['mine', 'Ma chaîne'], ['history', 'Historique'], ['shorts', 'Shorts vus'], ['later', 'Plus tard'], ['liked', 'J’aime']] },
+  music: { label: 'Page Musique', items: [['playlists', 'Mes playlists'], ['offline', 'Hors ligne'], ['discover', 'Découvertes']] },
+  quick: {
+    label: 'Réglages › L’essentiel',
+    items: [['dark', 'Mode sombre'], ['oled', 'Noir pur (OLED)'], ['shorts', 'Afficher les Shorts'], ['translate', 'Traduire en français'], ['lang', 'Seulement ma langue'], ['notifs', 'Notifications'], ['saver', 'Économie de données'], ['update', 'Mises à jour']],
+  },
+  search: { label: 'Raccourcis de la recherche', items: [['filters', 'Filtres'], ['kind', 'Vidéos / Shorts / Tout'], ['popular', 'Populaires'], ['recent', 'Récentes']] },
+} as const satisfies Record<string, { label: string; items: readonly (readonly [string, string])[]; fixed?: boolean }>
+
+export type Zone = keyof typeof ZONES
+export interface ZoneState {
+  order?: string[]
+  hidden?: string[]
+}
+
+const legacyHidden = (zone: Zone): string[] => {
+  if (zone !== 'shorts') return []
+  const sb = getSettings().shortsButtons as Record<string, boolean> | undefined
+  return sb ? Object.keys(sb).filter((k) => sb[k] === false) : []
+}
+
+export function arrange(zone: Zone, st: ZoneState | undefined) {
+  const all = ZONES[zone].items.map((i) => i[0] as string)
+  const order = [...(st?.order ?? []).filter((k) => all.includes(k)), ...all.filter((k) => !(st?.order ?? []).includes(k))]
+  const hidden = st?.hidden ?? legacyHidden(zone)
+  return { order, hidden, keys: order.filter((k) => !hidden.includes(k)) }
+}
+
+/** Ordre et visibilité des éléments d'une zone. */
+export function useZone(zone: Zone) {
+  const { layout } = useSettings()
+  const r = arrange(zone, layout?.[zone])
+  return { ...r, has: (k: string) => r.keys.includes(k) }
+}
+
+export function saveZone(zone: Zone, st: ZoneState | null) {
+  const layout = { ...(getSettings().layout ?? {}) }
+  if (st) layout[zone] = st
+  else delete layout[zone]
+  saveSettings({ layout })
+}
