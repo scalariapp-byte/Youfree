@@ -180,7 +180,7 @@ const portal = (n: ReactNode) => (matchMedia('(max-width: 899px)').matches ? cre
 
 const QUICK_KEYS: Record<string, string> = {
   'Mode sombre': 'dark', 'Noir pur (OLED)': 'oled', 'Afficher les Shorts': 'shorts', 'Traduire en français': 'translate',
-  'Seulement ma langue': 'lang', 'Masquer les vidéos IA': 'ai', 'Masquer les putaclics': 'bait', Notifications: 'notifs', 'Économie de données': 'saver', 'Me prévenir des mises à jour': 'update',
+  'Seulement ma langue': 'lang', 'Masquer les vidéos IA': 'ai', 'Masquer les putaclics': 'bait', 'Masquer humiliation et haine': 'hate', 'Masquer la politique': 'politics', Notifications: 'notifs', 'Économie de données': 'saver', 'Me prévenir des mises à jour': 'update',
 }
 const COLORS: Record<string, string> = {
   interests: '#ff2d55', content: '#30b0c7', shorts: '#ff3b30', notifs: '#ff453a', home: '#5e5ce6',
@@ -188,7 +188,7 @@ const COLORS: Record<string, string> = {
 }
 const KEYWORDS: Record<string, string> = {
   interests: 'centres d interet themes gouts recommandations accueil pour toi',
-  content: 'langue pays region sujets exclure bloquer chaines masquees cacher ia intelligence artificielle putaclic clickbait',
+  content: 'langue pays region sujets exclure bloquer chaines masquees cacher ia intelligence artificielle putaclic clickbait haine humiliation insulte harcelement racisme discrimination politique propagande complot',
   shorts: 'shorts boutons cote like details',
   notifs: 'notifications alertes nouvelles videos chaines',
   home: 'personnaliser disposition emplacement deplacer retirer masquer cacher boutons accueil onglets ordre sections dock barre',
@@ -290,6 +290,8 @@ export function Settings() {
     ['search', '#30b0c7', 'Seulement ma langue', s.strictLang, (v) => saveSettings({ strictLang: v })],
     ['block', '#ff9500', 'Masquer les vidéos IA', !!s.hideAI, (v) => saveSettings({ hideAI: v }), 'Générées par intelligence artificielle'],
     ['block', '#ff2d55', 'Masquer les putaclics', !!s.hideClickbait, (v) => saveSettings({ hideClickbait: v }), 'Titres en MAJUSCULES, « vous n’allez pas croire »…'],
+    ['block', '#af52de', 'Masquer humiliation et haine', !!s.hideHate, (v) => saveSettings({ hideHate: v }), 'Moqueries, insultes, harcèlement, racisme, sexisme…'],
+    ['block', '#8e8e93', 'Masquer la politique', !!s.hidePolitics, (v) => saveSettings({ hidePolitics: v }), 'Élections, partis, propagande, complots, chaînes d’info'],
     [
       'bell',
       '#ff453a',
@@ -403,6 +405,8 @@ export function Settings() {
             <>
               <Toggle on={!!s.hideAI} set={(v) => saveSettings({ hideAI: v })} label="Masquer les vidéos IA" hint="Titres, descriptions ou chaînes qui indiquent une vidéo générée par IA (Sora, Veo, Midjourney, « vidéo IA »…)" />
               <Toggle on={!!s.hideClickbait} set={(v) => saveSettings({ hideClickbait: v })} label="Masquer les putaclics" hint="MAJUSCULES, !!!, 😱, « vous n’allez pas croire », « à 3h du matin »…" />
+              <Toggle on={!!s.hideHate} set={(v) => saveSettings({ hideHate: v })} label="Masquer humiliation et haine" hint="Vidéos qui rabaissent ou humilient quelqu’un, moqueries, insultes, « clashs », harcèlement, racisme, sexisme, homophobie…" />
+              <Toggle on={!!s.hidePolitics} set={(v) => saveSettings({ hidePolitics: v })} label="Masquer la politique et la propagande" hint="Élections, partis, personnalités politiques, propagande, complots, guerres, chaînes d’info en continu" />
               <p className="muted small-hint">Si une vidéo passe quand même : ⋮ → « Vidéo IA ou putaclic : masquer la chaîne ».</p>
               <label>Langue des vidéos</label>
               <div className="lang-grid">

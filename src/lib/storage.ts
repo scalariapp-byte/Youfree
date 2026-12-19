@@ -32,6 +32,10 @@ export interface Settings {
   lastBackup: number
   /** Masquer les titres putaclic. */
   hideClickbait?: boolean
+  /** Masquer les vidéos qui humilient, insultent, discriminent. */
+  hideHate?: boolean
+  /** Masquer la politique, la propagande et le complotisme. */
+  hidePolitics?: boolean
   /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */
   layout?: Record<string, { order?: string[]; hidden?: string[] }>
   accent: string

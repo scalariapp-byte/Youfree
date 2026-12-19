@@ -74,3 +74,56 @@ export const isClickbait = (v: Pick<Video, 'title'>) => baitScore(v.title) >= 3
 
 /** Contenus réservés aux adultes (filtre « Famille » et profil enfant). */
 export const MATURE = /\b(18\+|\+18|nsfw|gore|horreur|horror|violence|violent|choquant|shocking|sexy|hot|bikini|lingerie|alcool|drunk|ivre|crime|meurtre|murder|true crime|drogue|drugs?|weed|cannabis|insultes?|clash|fight|bagarre|uncensored|non censur[ée])\b/i
+
+/**
+ * Vidéos qui humilient, insultent ou rabaissent quelqu'un, harcèlement, discrimination
+ * (racisme, sexisme, homophobie…), y compris les « clashs » et compilations de moqueries.
+ */
+const HATE = new RegExp(
+  [
+    '\\bhumili(e|ee|es|ees|er|ant|ante|ation|ations|ated|ating|ates|ate)\\b',
+    '\\bse (fait|font|faire) (humilier|detruire|demonter|ridiculiser|clasher|recadrer|lyncher|insulter|afficher)\\b',
+    '\\b(ridiculise|ridiculisee|demonte|detruit|clashe|recadre|lynche)s? (en direct|en live|par|devant)\\b',
+    '\\bremis(e|es)? a (sa|leur) place\\b',
+    '\\b(gets?|got|getting) (owned|destroyed|humiliated|roasted|clowned|ratioed|exposed|bullied)\\b',
+    '\\b(owns?|destroys?|humiliates?|roasts?|clowns?|mocks?|bull(y|ies)|insults?) (a |an |this |the )?(karen|feminist|liberal|conservative|woke|vegan|fat|ugly|girl|woman|man|kid|student|homeless|beggar)\\b',
+    '\\b(se moque(nt)? de|moquerie|moqueries|harcele|harcelee|harcelement|cyberharcelement|bullying|cyberbullying|body ?shaming|fat ?shaming|slut ?shaming)\\b',
+    '\\b(cringe|fail|loser|karen|idiot|stupid|clochard|cassos|beauf)s? (compilation|compil|du jour|of the day)\\b',
+    '\\b(les gens|people) (les plus|the most) (betes|stupides|cons|debiles|moches|dumb|stupid|ugly)\\b',
+    '\\b(pathetique|pitoyable|minable|debile|abruti|attarde|clochard)s? (en|se|qui|devant)\\b',
+    '\\b(insulte|insultes|insulting|clash|clashs|clashes) (un|une|des|le|la|les|son|sa|ses|a|the|his|her)\\b',
+    '\\b(raciste|racisme|racist|racism|sexiste|sexisme|sexist|homophobe|homophobie|homophobic|transphobe|transphobie|transphobic|misogyne|misogynie|misogyn(y|ist)|misandre|islamophobe|islamophobie|antisemite|antisemitisme|antisemitic|xenophobe|xenophobie|xenophobic|suprematiste|supremacist|white power|nazi|neo.?nazi)\\b',
+    '\\bles (arabes|noirs|blancs|juifs|musulmans|chretiens|femmes|hommes|gays|homos|trans|migrants|immigres|roms|gitans|asiatiques|chinois|africains|feministes) (sont|c.?est|ne (sont|savent|peuvent)|doivent|devraient|nous)\\b',
+    '\\b(women|blacks|whites|jews|muslims|gays|immigrants|migrants|feminists) (are|should|can.?t|don.?t deserve)\\b',
+    '\\b(pranks?|cameras? cachees?) (humiliant|mechant|degueulasse|qui tourne mal sur un sdf)\\b',
+  ].join('|'),
+  'i',
+)
+
+/** Politique, élections, propagande, complotisme, guerres et chaînes d'opinion. */
+const POLITICS = new RegExp(
+  [
+    '\\b(politique|politiques|politicien|politiciens|politics|political|politician|geopolitique|geopolitics)\\b',
+    '\\b(election|elections|presidentielle|presidentielles|legislatives|municipales|europeennes|referendum|primaire|campagne electorale|electoral|midterms?|ballot)\\b',
+    '\\b(gouvernement|ministre|premier ministre|depute|deputes|deputee|senat|senateur|assemblee nationale|elysee|matignon|parlement|congress|congressman|senator|parliament|white house|maison blanche|kremlin)\\b',
+    '\\b(macron|le pen|bardella|melenchon|zemmour|marion marechal|attal|retailleau|darmanin|ciotti|glucksmann|hollande|sarkozy|trump|biden|kamala|harris|obama|vance|desantis|poutine|putin|zelensky|netanyahou|netanyahu|erdogan|xi jinping|orban|milei|meloni)\\b',
+    '\\b(rassemblement national|front national|la france insoumise|lfi|nupes|nouveau front populaire|reconquete|les republicains|eelv|maga|gop|democrats?|republicans?|democrates|tories|labour party)\\b',
+    '\\b(la gauche|la droite) (francaise|radicale|republicaine|au pouvoir|identitaire)\\b',
+    '\\b(gauche contre droite|droite contre gauche|gauche et droite|droite et gauche)\\b',
+    '\\b(extreme droite|extreme gauche|gauchiste|gauchistes|facho|fachos|fasciste|fascistes|fascism|communiste|communism|islamo.?gauchiste|wokisme|woke|anti.?woke|liberals?|conservatives?|leftists?|right.?wing|left.?wing)\\b',
+    '\\b(propagande|propaganda|desinformation|disinformation|complot|complotiste|conspiration|conspiracy|grand remplacement|great replacement|nouvel ordre mondial|new world order|deep state|etat profond|illuminati|reptiliens?|plandemi[ce]|qanon)\\b',
+    '\\b(manifestation|manifestations|manif|greve generale|gilets jaunes|emeutes|riots?|protest(ers)?) (contre|against|a paris|en france|police)\\b',
+    '\\b(guerre en ukraine|ukraine war|guerre israel|israel.?hamas|gaza|hamas|hezbollah|palestine|conflit israelo|cisjordanie|west bank)\\b',
+    '\\b(reforme des retraites|loi immigration|immigration massive|mass immigration|avortement|abortion|pro.?life|pro.?choice|gun control)\\b',
+    '\\b(debat|debate) (presidentiel|presidential|politique|televise)\\b',
+    '#(politique|politics|election|trump|macron|maga|propagande|gaza|woke)\\b',
+  ].join('|'),
+  'i',
+)
+/** Chaînes d'info en continu et médias d'opinion. */
+const POLITICS_CHANNEL = /\b(cnews|bfm ?tv|bfm|lci|franceinfo|france info|france 24|fox news|msnbc|cnn|rt france|russia today|sputnik|valeurs actuelles|sud radio|livre noir|frontieres|le media|blast|europe 1|public senat|lcp|politico|the young turks|daily wire|breitbart|newsmax|ben shapiro|tucker carlson|alex jones|infowars)\b/i
+
+const textOf = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => fold(` ${v.title} ${v.channelTitle ?? ''} ${(v.description ?? '').slice(0, 300)} `)
+
+export const isHateful = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => HATE.test(textOf(v))
+export const isPolitical = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => POLITICS.test(textOf(v)) || POLITICS_CHANNEL.test(fold(v.channelTitle ?? ''))

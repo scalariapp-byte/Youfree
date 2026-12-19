@@ -2,7 +2,7 @@ import { RobotCheck } from './RobotCheck'
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
-import { getSettings, saveSettings, getLiked, getWatchLater, toggleBlock, toggleLike, toggleWatchLater, type StoredVideo } from '../lib/storage'
+import { saveSettings, getLiked, getWatchLater, toggleBlock, toggleLike, toggleWatchLater, type StoredVideo } from '../lib/storage'
 import { download, listQualities } from '../lib/download'
 import { isNative } from '../lib/nativeFetch'
 import { shareVideo } from '../lib/share'
@@ -109,11 +109,11 @@ export function VideoMenu({ video, open, onClose }: { video: StoredVideo; open: 
               className="danger"
               onClick={act(() => {
                 toggleBlock({ id: video.channelId, title: video.channelTitle, thumbnail: '' })
-                if (!getSettings().hideAI || !getSettings().hideClickbait) saveSettings({ hideAI: true, hideClickbait: true })
-                window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `« ${video.channelTitle} » masquée. Filtres IA et putaclic activés.` }))
+                saveSettings({ hideAI: true, hideClickbait: true, hideHate: true, hidePolitics: true })
+                window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `« ${video.channelTitle} » masquée. Filtres IA, putaclic, haine et politique activés.` }))
               })}
             >
-              <Icon name="block" /> Vidéo IA ou putaclic : masquer la chaîne
+              <Icon name="block" /> Vidéo IA, putaclic, haineuse ou politique : masquer la chaîne
             </button>
           )}
         </div>
