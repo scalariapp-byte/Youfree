@@ -78,7 +78,7 @@ export function hlsMaster(url: string): Promise<HlsMaster> {
         } else if (l.startsWith('#EXT-X-STREAM-INF:')) {
           const a = attrs(l.slice(18))
           const uri = lines.slice(i + 1).find((x) => x && !x.startsWith('#'))
-          if (uri) variants.push({ uri: resolve(url, uri), bandwidth: Number(a.BANDWIDTH) || 0, height: Number((a.RESOLUTION ?? '').split('x')[1]) || 0, audioGroup: a.AUDIO })
+          if (uri) variants.push({ uri: resolve(url, uri), bandwidth: Number(a.BANDWIDTH) || 0, height: Math.min(...(a.RESOLUTION ?? '0x0').split('x').map((n) => Number(n) || 0)) || 0, audioGroup: a.AUDIO })
         }
       })
       return { audios, variants }

@@ -52,9 +52,19 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   const settings = useSettings()
   const [s, setS] = useState<Streams | null>(null)
   const rescue = useRef(0)
+  const hlsPinned = useRef(false)
   /** Avant d'abandonner : 1) format image+son tout-en-un, 2) autre client YouTube, 3) repli. */
   const onFail = (why: string) => {
     const cur = s
+    // Variante HLS choisie refusée : on rend la main au lecteur sur la liste HLS complète.
+    if (cur?.hls && hlsPinned.current && src !== cur.hls) {
+      hlsPinned.current = false
+      log(bare ? 'short' : 'vidéo', `${id} ${why} → HLS automatique`)
+      setAudioSrc('')
+      setS({ ...cur, audio: undefined, qualities: [], video: cur.hls })
+      setSrc(cur.hls)
+      return
+    }
     if (cur && rescue.current === 0 && !(cur.hls && src === cur.hls)) {
       rescue.current = 1
       const prog = cur.formats.filter((f) => f.audio && f.video).sort((a, b) => b.height - a.height)[0]
@@ -179,6 +189,22 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
           import('../lib/hls').then(async ({ hlsMaster, bestAudios, pickHlsAudio }) => {
             const m = await hlsMaster(base.hls!)
             if (!ok) return
+            // Image : on choisit nous-mêmes la meilleure variante. Laissé seul, le lecteur d'Android
+            // reste souvent bloqué en 360p, même en Wi-Fi.
+            const cap = Math.min(bare ? 1080 : settings.quality, netCap())
+            const byH = new Map<number, (typeof m.variants)[number]>()
+            for (const x of m.variants) if (x.height && (!byH.get(x.height) || x.bandwidth > byH.get(x.height)!.bandwidth)) byH.set(x.height, x)
+            const vars = [...byH.values()].sort((x, y) => y.height - x.height)
+            const best = vars.find((x) => x.height <= cap) ?? vars[vars.length - 1]
+            const sep = !!best?.audioGroup && m.audios.length > 0
+            const snd = sep ? pickHlsAudio(m, getSettings().lang, !!getSettings().autoDubAI) : undefined
+            if (best && (!sep || snd)) {
+              log(bare ? 'short' : 'vidéo', `${id} HLS ${best.height}p choisi${snd ? `, son « ${snd.name || snd.lang} »` : ''}`)
+              hlsPinned.current = true
+              setS((cur) => (cur ? { ...cur, qualities: vars.map((x) => ({ height: x.height, url: x.uri })), audio: snd?.uri } : cur))
+              setSrc(best.uri)
+              setAudioSrc(snd?.uri ?? '')
+            }
             const list = bestAudios(m)
             setHlsTracks(
               list
@@ -186,7 +212,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
                 .sort((x, y) => Number(y.original) - Number(x.original) || Number(x.ai) - Number(y.ai) || x.label.localeCompare(y.label)),
             )
             const pick = list.length > 1 ? pickHlsAudio(m, getSettings().lang, !!getSettings().autoDubAI) : undefined
-            if (pick && !pick.original && pick.lang === getSettings().lang) {
+            if (!hlsPinned.current && pick && !pick.original && pick.lang === getSettings().lang) {
               log('vidéo', `${id} piste « ${pick.name} » choisie`)
               setS((cur) => (cur ? { ...cur, audio: pick.uri } : cur))
               setAudioSrc(pick.uri)
@@ -197,9 +223,9 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
         log(bare ? 'short' : 'vidéo', `${id} flux ok client=${r.client} qualités=${r.qualities.map((q) => q.height).join(',') || 'hls'} audio=${r.audio ? 'séparé' : 'aucun'} mode=${localStorage.getItem('youfree:audioBlob') === '1' ? 'blob' : 'direct'}`)
         setS(r)
         if (r.audio) attachTrack(r, r.audio, () => ok)
-        // Shorts : 1080p max (écran de téléphone) ; vidéos : qualité préférée.
+        // Shorts : 1080p (écran de téléphone) ; vidéos : qualité préférée.
         // Qualité de départ limitée par la connexion (mauvais réseau : 144p-480p).
-        const cap = Math.min(bare ? Math.min(settings.quality, 1080) : settings.quality, netCap())
+        const cap = Math.min(bare ? 1080 : settings.quality, netCap())
         setSrc((r.qualities.find((q) => q.height <= cap) ?? r.qualities[r.qualities.length - 1])?.url ?? r.video)
       },
       (e) => (log('vidéo', `${id} flux KO : ${(e as Error).message}`), ok && onFail((e as Error).message)),
@@ -378,7 +404,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
         ref={videoRef}
         src={src}
         poster={`https://i.ytimg.com/vi/${id}/${bare ? 'oar2' : 'hqdefault'}.jpg`}
-        data-source={src && src === s.hls ? 'HLS' : s.client}
+        data-source={src && (src === s.hls || /m3u8|hls_playlist|hls_variant/.test(src)) ? 'HLS' : s.client}
         autoPlay={!paused}
         preload="auto"
         playsInline
