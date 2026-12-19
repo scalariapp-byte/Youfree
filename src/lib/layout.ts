@@ -5,7 +5,7 @@ export const ZONES = {
   shorts: { label: 'Boutons des Shorts', items: [['like', 'J’aime'], ['desc', 'Description (Infos)'], ['comments', 'Commentaires (Avis)'], ['more', 'Plus (⋮)']] },
   watch: {
     label: 'Boutons sous une vidéo',
-    items: [['subscribe', 'S’abonner'], ['likes', 'Nombre de J’aime'], ['dislikes', 'Nombre de Je n’aime pas'], ['like', 'J’aime'], ['download', 'Télécharger'], ['later', 'Plus tard'], ['share', 'Partager']],
+    items: [['subscribe', 'S’abonner'], ['likes', 'Nombre de J’aime'], ['dislikes', 'Nombre de Je n’aime pas'], ['like', 'J’aime'], ['download', 'Télécharger'], ['later', 'Plus tard'], ['share', 'Partager'], ['cast', 'Diffuser sur la TV']],
   },
   watchPage: { label: 'Page d’une vidéo', items: [['desc', 'Description'], ['comments', 'Commentaires'], ['side', 'Plus de cette chaîne']] },
   channel: {

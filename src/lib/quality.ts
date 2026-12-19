@@ -71,3 +71,6 @@ export function baitScore(title: string): number {
 }
 
 export const isClickbait = (v: Pick<Video, 'title'>) => baitScore(v.title) >= 3
+
+/** Contenus réservés aux adultes (filtre « Famille » et profil enfant). */
+export const MATURE = /\b(18\+|\+18|nsfw|gore|horreur|horror|violence|violent|choquant|shocking|sexy|hot|bikini|lingerie|alcool|drunk|ivre|crime|meurtre|murder|true crime|drogue|drugs?|weed|cannabis|insultes?|clash|fight|bagarre|uncensored|non censur[ée])\b/i

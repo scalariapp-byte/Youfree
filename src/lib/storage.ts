@@ -27,6 +27,17 @@ export interface Settings {
   showDislikes?: boolean
   /** Mini-lecteur vidéo quand on quitte la page d'une vidéo. */
   miniPlayer?: boolean
+  /** Temps d'écran : limite par jour et pour les Shorts (minutes, 0 = aucune), rappel de pause, heure du coucher « HH:MM ». */
+  dailyLimit: number
+  shortsLimit: number
+  breakEvery: number
+  bedtime: string
+  /** Profil enfant verrouillé par code (empreinte SHA-256). */
+  kidMode: boolean
+  kidPin: string
+  /** Sauvegarde automatique dans le dossier de stockage. */
+  autoBackup: 'off' | 'daily' | 'weekly'
+  lastBackup: number
   /** Masquer les titres putaclic. */
   hideClickbait?: boolean
   /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */
@@ -122,6 +133,14 @@ const DEFAULT_SETTINGS: Settings = {
   background: 'plain',
   player: 'direct',
   invidiousInstance: 'https://yewtu.be',
+  dailyLimit: 0,
+  shortsLimit: 0,
+  breakEvery: 0,
+  bedtime: '',
+  kidMode: false,
+  kidPin: '',
+  autoBackup: 'off',
+  lastBackup: 0,
 }
 
 const listeners = new Set<() => void>()

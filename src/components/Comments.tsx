@@ -1,3 +1,4 @@
+import { getSettings } from '../lib/storage'
 import { useEffect, useRef, useState } from 'react'
 import { getCommentPage, getReplies, type Comment } from '../lib/youtube'
 import { useSettings } from '../lib/storage'
@@ -102,7 +103,12 @@ export function Comments({ list, nested }: { list: Comment[]; nested?: boolean }
 }
 
 /** Fil complet : tri (meilleurs / plus récents), pages suivantes sans fin, réponses. */
+/** Les commentaires sont masqués en profil enfant. */
 export function CommentsSection({ videoId }: { videoId: string }) {
+  return getSettings().kidMode ? null : <CommentsList videoId={videoId} />
+}
+
+function CommentsList({ videoId }: { videoId: string }) {
   const [sort, setSort] = useState<'TOP_COMMENTS' | 'NEWEST_FIRST'>('TOP_COMMENTS')
   const [pages, setPages] = useState<Comment[][]>([])
   const [next, setNext] = useState<string | undefined>(undefined)

@@ -1,6 +1,6 @@
 // Point d'entrée des données : tout passe par le téléphone (InnerTube via youtubei.js),
 // sans clé ni quota. Le module lourd est chargé une seule fois, dès le démarrage.
-import { isAI, isClickbait } from './quality'
+import { isAI, isClickbait, MATURE } from './quality'
 import { getBlocked, getSettings, type LocalChannel } from './storage'
 import { channelOfTopic, isTopic, norm, noteHit, topicRegex } from './topics'
 import { canUseLocal } from './nativeFetch'
@@ -56,7 +56,9 @@ export const uploadsOf = (channelId: string) => 'UU' + channelId.slice(2)
 
 /** Retire les chaînes masquées, les sujets exclus et les chaînes de ces sujets. */
 export function applyFilters(videos: Video[]): Video[] {
-  const { hideAI, hideClickbait } = getSettings()
+  const { hideAI, hideClickbait, kidMode } = getSettings()
+  // Profil enfant : pas de contenus pour adultes, ni IA, ni putaclic.
+  if (kidMode) videos = videos.filter((v) => !MATURE.test(`${v.title} ${v.channelTitle}`) && !isAI(v) && !isClickbait(v))
   if (hideAI || hideClickbait) videos = videos.filter((v) => !(hideAI && isAI(v)) && !(hideClickbait && isClickbait(v)))
   const blocked = getBlocked()
   if (!blocked.length) return videos.filter((v) => v.id)

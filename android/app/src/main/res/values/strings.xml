@@ -4,4 +4,5 @@
     <string name="title_activity_main">Youtmusic</string>
     <string name="package_name">app.youfree</string>
     <string name="custom_url_scheme">app.youfree</string>
+    <string name="widget_desc">Reprendre la dernière vidéo, chercher, Shorts et musique</string>
 </resources>

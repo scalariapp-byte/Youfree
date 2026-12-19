@@ -12,6 +12,7 @@ import { ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
 import { getChannel, getPlaylistVideos, getVideos } from '../lib/youtube'
 import { compact, ago, decode } from '../lib/format'
+import { castToTv, updateWidget } from '../lib/device'
 import { usePlaylists, getSettings, getHistory, recordWatch, saveSettings, toggleLike, toggleLocalSub, toggleWatchLater, useLiked, useLocalSubs, useSettings, useWatchLater } from '../lib/storage'
 import { useAllSubs } from '../lib/useSubs'
 import { Icon } from '../components/Icon'
@@ -84,7 +85,10 @@ export function Watch() {
   const dis = useAsync(() => (wz.has('dislikes') ? dislikes(id) : Promise.resolve(null)), [id])
 
   useEffect(() => {
-    if (v) recordWatch(toStored(v))
+    if (v) {
+      recordWatch(toStored(v))
+      updateWidget(decode(v.title), v.channelTitle, `watch/${v.id}`)
+    }
     if (v) document.title = `${decode(v.title)} · Youtmusic`
     return () => {
       document.title = 'Youtmusic'
@@ -182,6 +186,20 @@ export function Watch() {
                   if (k === 'share') return (
                     <button key={k} className="pill" onClick={() => shareVideo(v.id, decode(v.title))}>
                       <Icon name="share" size={18} /> Partager
+                    </button>
+                  )
+                  if (k === 'cast') return (
+                    <button
+                      key={k}
+                      className="pill"
+                      onClick={() =>
+                        castToTv(document.querySelector<HTMLVideoElement>('.player video')).then(
+                          () => window.dispatchEvent(new CustomEvent('youfree:toast', { detail: 'Choisis ta TV : l’écran du téléphone y sera affiché' })),
+                          (e) => window.dispatchEvent(new CustomEvent('youfree:toast', { detail: (e as Error).message })),
+                        )
+                      }
+                    >
+                      <Icon name="tv" size={18} /> TV
                     </button>
                   )
                   return null

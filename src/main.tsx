@@ -36,3 +36,9 @@ import('@capacitor/app').then(({ App: CapApp }) =>
     else CapApp.minimizeApp()
   }),
 ).catch(() => {})
+
+// Liens du widget (youtmusic://…) et sauvegarde automatique.
+import('./lib/device').then((d) => {
+  d.listenDeepLinks()
+  setTimeout(() => d.autoBackup().catch(() => {}), 15000)
+})

@@ -1,3 +1,4 @@
+import { Wellbeing } from './Wellbeing'
 import { MiniVideo } from './MiniVideo'
 import { listen, voiceAvailable } from '../lib/voice'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -251,6 +252,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <UpdateBanner />
       </div>
       <MiniVideo />
+      <Wellbeing />
       <MusicBar />
       <ShareSheet />
       <Toast />

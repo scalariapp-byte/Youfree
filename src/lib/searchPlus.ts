@@ -1,3 +1,4 @@
+import { MATURE } from './quality'
 // Recherche avancée : filtres YouTube (date, durée, tri, qualité) + filtres faits par l'appli
 // (vues minimum, langue, public, déjà vus), et résultats sans fin : quand YouTube n'a plus de page,
 // on enchaîne avec l'autre tri puis avec les recherches associées (suggestions).
@@ -33,7 +34,6 @@ export const activeCount = (o: SearchOpts, base: SearchOpts) =>
 
 // Contenus pour enfants (exclus avec « Adultes ») / contenus pour adultes (exclus avec « Famille »).
 const KIDS = /\b(comptines?|enfants?|kids?|children|nursery|cartoons?|dessins? anim[ée]s?|b[ée]b[ée]s?|baby|maternelle|cocomelon|peppa|paw patrol|pat'? ?patrouille|t'?choupi|trotro|masha|lullaby|berceuse|toddler|preschool|jouets?|toys?|surprise eggs?|[œo]ufs? surprise)\b/i
-const MATURE = /\b(18\+|\+18|nsfw|gore|horreur|horror|violence|violent|choquant|shocking|sexy|hot|bikini|lingerie|alcool|drunk|ivre|crime|meurtre|murder|true crime|drogue|drugs?|weed|cannabis|insultes?|clash|fight|bagarre|uncensored|non censur[ée])\b/i
 
 export function localFilter(list: Video[], o: SearchOpts, ctx: { seen: Set<string>; mine: (v: Video) => boolean }) {
   return list.filter((v) => {
