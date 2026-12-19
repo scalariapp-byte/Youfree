@@ -54,14 +54,30 @@ async function load(i: number) {
       .map((f) => f.url)
     cands.push(...s.formats.filter((f) => f.audio && f.video).map((f) => f.url))
     let ok = false
+    // HLS (sans jeton anti-robot) : piste audio seule, lue directement par le téléphone.
+    const viaHls = async () => {
+      if (ok || !s.hls) return
+      try {
+        const { hlsAudioUri } = await import('./hls')
+        const u = await hlsAudioUri(s.hls, getSettings().lang, false)
+        if (queue[index]?.id === t.id && (await tryPlay(u))) {
+          ok = true
+          localStorage.setItem('youfree:musicHls', '1')
+        }
+      } catch (e) {
+        log('musique', `${t.id} HLS KO : ${(e as Error).message}`)
+      }
+    }
+    if (localStorage.getItem('youfree:musicHls') === '1') await viaHls()
     const blob = localStorage.getItem('youfree:audioBlob') === '1'
-    if (!blob)
+    if (!ok && !blob)
       for (const url of cands.slice(0, 2)) {
         if (await tryPlay(url)) {
           ok = true
           break
         }
       }
+    await viaHls()
     // Le téléphone refuse les URL audio directes : téléchargement natif puis lecture en mémoire.
     if (!ok) {
       const f = s.formats.filter((x) => x.audio && !x.video && !x.aiDub).sort((x, y) => (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))[0]

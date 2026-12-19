@@ -126,6 +126,24 @@ export function Diagnostic() {
           })
           lines.push(`${f.mime.split(';')[0]} ${Math.round(f.bitrate / 1000)} kb/s : serveur HTTP ${r.status}, ${res}`)
         }
+        if (st.hlsRaw) {
+          try {
+            const { hlsMaster, hlsAudioUri } = await import('../lib/hls')
+            const m = await hlsMaster(st.hlsRaw)
+            const u = await hlsAudioUri(st.hlsRaw, 'fr', false)
+            const el = new Audio()
+            const res = await new Promise<string>((ok) => {
+              el.oncanplay = () => ok('lisible')
+              el.onerror = () => ok(`refusée (code ${el.error?.code})`)
+              setTimeout(() => ok('délai dépassé'), 8000)
+              el.src = u
+              el.load()
+            })
+            lines.push(`HLS : ${m.audios.length} piste(s) audio, ${m.variants.length} variante(s) ; piste audio seule : ${res}`)
+          } catch (e) {
+            lines.push(`HLS : ${(e as Error).message}`)
+          }
+        } else lines.push('HLS : absent')
         return lines.join('\n')
       })
       await step('Téléchargement musique (hors ligne)', async () => {

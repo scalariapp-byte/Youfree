@@ -131,6 +131,24 @@ export async function saveOffline(t: PlaylistTrack) {
   const errors: string[] = []
   try {
     const { getStreamsOther } = await import('./stream')
+    // 1. Flux HLS : le seul que YouTube sert sans jeton anti-robot (les pistes audio directes renvoient 403).
+    const s0 = await getStreams(t.id)
+    if (s0.hlsRaw) {
+      try {
+        const { downloadHlsAudio } = await import('./hls')
+        const { getSettings } = await import('./storage')
+        const blob = await downloadHlsAudio(s0.hlsRaw, getSettings().lang, false, (pct) => ((progress = { ...progress, [t.id]: pct }), emit()))
+        if (!(await playable(blob))) throw new Error(`fichier illisible (${blob.type})`)
+        await tx('readwrite', (st) => st.put({ id: t.id, blob, track: t, size: blob.size, at: Date.now() } satisfies Saved))
+        saved = { ...saved, [t.id]: { track: t, size: blob.size } }
+        lastOfflineError = ''
+        return
+      } catch (e) {
+        errors.push(`HLS : ${(e as Error).message}`)
+        progress = { ...progress, [t.id]: 0 }
+        emit()
+      }
+    }
     const tried = new Set<string>()
     // Toutes les pistes audio du premier client, puis celles d'un autre client si besoin.
     for (let round = 0; round < 2; round++) {

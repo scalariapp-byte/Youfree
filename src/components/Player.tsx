@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { clearNowPlaying, nowPlayingOwner, setNowPlaying } from '../lib/background'
 import { pauseMusic } from '../lib/music'
 import { canUseLocal } from '../lib/nativeFetch'
-import { audioChoices, getStreams, getStreamsOther, pickAudio, type Streams } from '../lib/stream'
+import { audioChoices, getStreams, getStreamsOther, type Streams } from '../lib/stream'
 import { audioBlobUrl, streamAudioUrl } from '../lib/blobAudio'
 import { log } from '../lib/log'
 import { netCap } from '../lib/net'
@@ -86,6 +86,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
   const [src, setSrc] = useState('')
   const [panel, setPanel] = useState(false)
   const [audioSrc, setAudioSrc] = useState('')
+  const [hlsTracks, setHlsTracks] = useState<{ url: string; label: string; original: boolean; ai: boolean; lang: string; mime: string }[]>([])
   const readyFor = useRef('')
   const triedQ = useRef<string[]>([])
   const triedA = useRef<string[]>([])
@@ -156,9 +157,26 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
         // HLS si les flux directs plafonnent sous 480p (cas du client IOS).
         const low = !r.qualities.length || r.qualities[0].height < 480
         if (r.hls && low && !bare) {
-          // HLS ne porte que la piste d'origine : si une version dans ta langue existe, on la joue à part.
-          const dub = pickAudio(r.formats, getSettings().lang)
-          r = { ...r, audio: dub && !dub.original ? dub.url : undefined, qualities: [], video: r.hls }
+          // Le lecteur ne lit que la piste par défaut du HLS : si une version dans ta langue existe,
+          // on la joue à part (piste audio HLS seule, sans jeton anti-robot).
+          r = { ...r, audio: undefined, qualities: [], video: r.hls }
+          const base = r
+          import('../lib/hls').then(async ({ hlsMaster, bestAudios, pickHlsAudio }) => {
+            const m = await hlsMaster(base.hls!)
+            if (!ok) return
+            const list = bestAudios(m)
+            setHlsTracks(
+              list
+                .map((a) => ({ url: a.uri, label: `${a.name.replace(/\s*\(?(original|dubbed|auto[^)]*)\)?/gi, '').trim() || a.lang || 'Piste'}${a.original ? ' (original)' : ''}${a.aiDub ? ' · IA' : ''}`, original: a.original || (list.length === 1 && a.isDefault), ai: a.aiDub, lang: a.lang, mime: '' }))
+                .sort((x, y) => Number(y.original) - Number(x.original) || Number(x.ai) - Number(y.ai) || x.label.localeCompare(y.label)),
+            )
+            const pick = list.length > 1 ? pickHlsAudio(m, getSettings().lang, !!getSettings().autoDubAI) : undefined
+            if (pick && !pick.original && pick.lang === getSettings().lang) {
+              log('vidéo', `${id} piste « ${pick.name} » choisie`)
+              setS((cur) => (cur ? { ...cur, audio: pick.uri } : cur))
+              setAudioSrc(pick.uri)
+            }
+          }, (e) => log('vidéo', `${id} pistes HLS KO : ${(e as Error).message}`))
         }
         mark('flux')
         log(bare ? 'short' : 'vidéo', `${id} flux ok client=${r.client} qualités=${r.qualities.map((q) => q.height).join(',') || 'hls'} audio=${r.audio ? 'séparé' : 'aucun'} mode=${localStorage.getItem('youfree:audioBlob') === '1' ? 'blob' : 'direct'}`)
@@ -274,7 +292,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
       if (video.currentTime > 5) updatePosition(id, video.currentTime)
     }
   }, [s, src, audioSrc, id, start, bare, title, artist])
-  const tracks = s ? audioChoices(s.formats) : []
+  const tracks = !s ? [] : src === s.hls && s.hls ? hlsTracks : audioChoices(s.formats)
   if (!s) return <div className="player loading-player" />
   return (
     <div className="player" ref={box}>
@@ -327,7 +345,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
             // URL directe refusée : on télécharge la piste par la couche native.
             const fmt = s.formats.find((f) => f.url === s.audio)
             log(bare ? 'short' : 'vidéo', `${id} son refusé (${audioSrc.startsWith('blob:') ? 'blob' : 'direct'}) code=${a.current?.error?.code} ${fmt?.mime ?? ''}`)
-            if (ownSound && triedA.current.length >= 1) {
+            if (ownSound) {
               // Doublage injouable : on revient au son d'origine de la vidéo.
               setS({ ...s, audio: undefined })
               setAudioSrc('')

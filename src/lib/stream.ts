@@ -67,6 +67,8 @@ export interface Streams {
   client: string
   /** Flux HLS (vidéo + son, qualité adaptative jusqu'en 1080p et plus) si le lecteur sait le lire. */
   hls?: string
+  /** Adresse HLS brute (même si le lecteur ne sait pas la lire : utile pour télécharger). */
+  hlsRaw?: string
   /** Durée de chaque tentative de récupération des flux (diagnostic de lenteur). */
   timings: string[]
 }
@@ -106,8 +108,9 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
             name: name || undefined,
           }
         })
-      const hls: string | undefined = sd.hls_manifest_url && canHls() ? sd.hls_manifest_url : undefined
-      if (!formats.length && !hls) throw new Error('URL chiffrées')
+      const hlsRaw: string | undefined = sd.hls_manifest_url || undefined
+      const hls: string | undefined = hlsRaw && canHls() ? hlsRaw : undefined
+      if (!formats.length && !hlsRaw) throw new Error('URL chiffrées')
       const audio = pickAudio(formats, getSettings().lang)
       const byH = new Map<number, Fmt>()
       // Tous les codecs lisibles par le téléphone (H.264, VP9, AV1) ; à hauteur égale on préfère H.264 puis VP9.
@@ -122,11 +125,11 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
       const qualities = [...byH.values()].sort((a, b) => b.height - a.height).map((f) => ({ height: f.height, url: f.url }))
       if (audio && qualities.length) {
         const pick = qualities.find((q) => q.height <= 720) ?? qualities[qualities.length - 1]
-        return { video: pick.url, audio: audio.url, height: pick.height, qualities, formats, client, hls, timings }
+        return { video: pick.url, audio: audio.url, height: pick.height, qualities, formats, client, hls, hlsRaw, timings }
       }
       const prog = formats.filter((f) => f.audio && f.video).sort((a, b) => b.height - a.height)[0]
       if (!prog && !hls) throw new Error('aucun format lisible')
-      return { video: prog?.url ?? hls!, height: prog?.height ?? 720, qualities: prog ? [{ height: prog.height, url: prog.url }] : [], formats, client, hls, timings }
+      return { video: prog?.url ?? hls!, height: prog?.height ?? 720, qualities: prog ? [{ height: prog.height, url: prog.url }] : [], formats, client, hls, hlsRaw, timings }
     } catch (e) {
       errors.push(`${client}: ${(e as Error).message}`)
       lap(`échec ${client}`)
