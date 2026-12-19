@@ -349,6 +349,19 @@ export async function playlistVideos(playlistId: string, _max = 30, pageToken?: 
   return { videos: toVideos(p.videos), next: remember(p) }
 }
 
+/** Playlist YouTube entière (jusqu'à 500 vidéos) avec son titre, pour l'importer. */
+export async function playlistFull(playlistId: string) {
+  const p: any = await (await yt()).getPlaylist(playlistId)
+  const title: string = txt(p.info?.title) || 'Playlist importée'
+  let videos = toVideos(p.videos)
+  let cur = p
+  while (cur.has_continuation && videos.length < 500) {
+    cur = await cur.getContinuation()
+    videos = [...videos, ...toVideos(cur.videos)]
+  }
+  return { title, videos }
+}
+
 export async function comments(id: string): Promise<Comment[]> {
   try {
     const r: any = await (await yt()).getComments(id)
@@ -366,6 +379,42 @@ export async function comments(id: string): Promise<Comment[]> {
   } catch {
     return []
   }
+}
+
+// Commentaires par pages, triés, avec réponses.
+const threads = new Map<string, any>()
+const toComment = (c: any, t?: any): Comment => ({
+  id: c.comment_id,
+  author: c.author?.name ?? '',
+  authorAvatar: bestThumb(c.author?.thumbnails),
+  text: txt(c.content),
+  likes: parseCount(c.like_count ?? ''),
+  publishedAt: parseRelative(c.published_time ?? ''),
+  replies: parseCount(c.reply_count ?? '') || (t?.has_replies ? 1 : 0),
+  pinned: !!c.is_pinned,
+  hearted: !!c.is_hearted,
+  owner: !!c.author_is_channel_owner,
+})
+export async function commentPage(id: string, sort: 'TOP_COMMENTS' | 'NEWEST_FIRST' = 'TOP_COMMENTS', pageToken?: string) {
+  const r: any = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await (await yt()).getComments(id, sort)
+  const list: Comment[] = []
+  for (const t of r.contents ?? []) {
+    const c = t.comment
+    if (!c?.comment_id) continue
+    threads.set(c.comment_id, t)
+    list.push(toComment(c, t))
+  }
+  return { list, next: remember(r) }
+}
+/** Réponses à un commentaire (première série, puis suite à chaque appel). */
+export async function commentReplies(commentId: string) {
+  const t = threads.get(commentId)
+  if (!t) return { list: [] as Comment[], more: false }
+  const r: any = t.replies?.length && t.__loaded ? await t.getContinuation() : await t.getReplies()
+  t.__loaded = true
+  const src = r.replies ?? r.contents ?? []
+  const list: Comment[] = src.map((x: any) => x.comment ?? x).filter((c: any) => c?.comment_id).map((c: any): Comment => toComment(c))
+  return { list, more: !!r.has_continuation }
 }
 
 /** Fil d'abonnements : dernières vidéos de chaque chaîne, triées par date. */

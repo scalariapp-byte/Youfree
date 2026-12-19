@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BackgroundPlaybackPlugin.class);
         registerPlugin(ShareTargetsPlugin.class);
         registerPlugin(GoogleAccountPlugin.class);
+        registerPlugin(VoiceSearchPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

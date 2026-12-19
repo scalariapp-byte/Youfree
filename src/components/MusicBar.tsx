@@ -4,12 +4,14 @@ import { duration } from '../lib/format'
 import { AddToPlaylist } from './AddToPlaylist'
 import { Icon } from './Icon'
 import { OfflineBtn } from './OfflineBtn'
+import { LyricsView } from './LyricsView'
 
 /** Mini-lecteur musique, au-dessus de la barre d'onglets, sur toutes les pages. */
 export function MusicBar() {
   const m = useMusic()
   const [full, setFull] = useState(false)
   const [add, setAdd] = useState(false)
+  const [tab, setTab] = useState<'next' | 'lyrics'>('next')
   if (!m.track) return null
   if (full) {
     const { queue, index } = getQueue()
@@ -47,8 +49,16 @@ export function MusicBar() {
             <Icon name="fwd" size={30} />
           </button>
         </div>
-        <h4>À suivre</h4>
-        <div className="track-list">
+        <div className="segmented np-tabs">
+          <button className={tab === 'next' ? 'on' : ''} onClick={() => setTab('next')}>
+            À suivre
+          </button>
+          <button className={tab === 'lyrics' ? 'on' : ''} onClick={() => setTab('lyrics')}>
+            Paroles
+          </button>
+        </div>
+        {tab === 'lyrics' && <LyricsView title={m.track.title} artist={m.track.artist} time={m.time} duration={m.duration} />}
+        {tab === 'next' && <div className="track-list">
           {queue.slice(index + 1, index + 30).map((t, i) => (
             <button key={t.id} className="track" onClick={() => playAt(index + 1 + i)}>
               <img src={t.thumbnail} alt="" loading="lazy" />
@@ -58,7 +68,7 @@ export function MusicBar() {
               </span>
             </button>
           ))}
-        </div>
+        </div>}
       </div>
     )
   }

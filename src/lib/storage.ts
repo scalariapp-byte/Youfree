@@ -256,6 +256,12 @@ export const createPlaylist = (name: string) => {
   return p
 }
 export const renamePlaylist = (id: string, name: string) => write('playlists', getPlaylists().map((p) => (p.id === id ? { ...p, name } : p)))
+export const setPlaylistTracks = (id: string, tracks: PlaylistTrack[]) => write('playlists', getPlaylists().map((p) => (p.id === id ? { ...p, tracks } : p)))
+export const importPlaylist = (name: string, tracks: PlaylistTrack[]) => {
+  const p = createPlaylist(name)
+  setPlaylistTracks(p.id, tracks)
+  return p
+}
 export const deletePlaylist = (id: string) => write('playlists', getPlaylists().filter((p) => p.id !== id))
 export function toggleInPlaylist(pid: string, t: PlaylistTrack) {
   write(

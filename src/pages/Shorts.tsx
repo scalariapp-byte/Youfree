@@ -6,7 +6,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { ErrorBox } from '../components/ErrorBox'
 import { Icon } from '../components/Icon'
 import { decode, compact, ago } from '../lib/format'
-import { Comments } from '../components/Comments'
+import { CommentsSection } from '../components/Comments'
 import { CommentBox } from '../components/GoogleAccount'
 import { recordShort, toggleLike, useLiked, useBlocked, useSettings } from '../lib/storage'
 import { applyFilters, getComments, getShorts, getVideos, searchPlus, type SearchCursor, type Video } from '../lib/youtube'
@@ -81,7 +81,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
       <Sheet open={sheet === 'comments'} onClose={() => setSheet('')} title="Commentaires">
         <div className="info-sheet">
           <CommentBox videoId={v.id} />
-          {!info.data ? <span className="spinner" /> : info.data[1].length ? <Comments list={info.data[1]} /> : <p className="muted">Aucun commentaire.</p>}
+          <CommentsSection videoId={v.id} />
         </div>
       </Sheet>
       <Sheet open={sheet === 'info'} onClose={() => setSheet('')} title="Description">

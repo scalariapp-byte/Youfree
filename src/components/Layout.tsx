@@ -1,4 +1,5 @@
 import { MiniVideo } from './MiniVideo'
+import { listen, voiceAvailable } from '../lib/voice'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAllSubs } from '../lib/useSubs'
@@ -80,6 +81,7 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
     return () => clearTimeout(t)
   }, [q])
 
+  const [listening, setListening] = useState(false)
   const go = (v: string) => {
     v = v.trim()
     if (!v) return
@@ -119,6 +121,26 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
       {q && (
         <button type="button" className="icon-btn small" onClick={() => (setQ(''), ref.current?.focus())} aria-label="Effacer">
           <Icon name="close" size={16} />
+        </button>
+      )}
+      {!q && voiceAvailable() && (
+        <button
+          type="button"
+          className={`icon-btn small mic-btn ${listening ? 'on' : ''}`}
+          aria-label="Recherche vocale"
+          onClick={async () => {
+            setListening(true)
+            try {
+              const t = await listen()
+              if (t) go(t)
+            } catch (e) {
+              window.dispatchEvent(new CustomEvent('youfree:toast', { detail: (e as Error).message }))
+            } finally {
+              setListening(false)
+            }
+          }}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
         </button>
       )}
       {open && list.length > 0 && (

@@ -39,6 +39,10 @@ export interface Comment {
   text: string
   likes: number
   publishedAt: string
+  replies?: number
+  pinned?: boolean
+  hearted?: boolean
+  owner?: boolean
 }
 
 export type SearchFilter = '' | 'shorts' | 'short' | 'long' | 'today' | 'week' | 'month' | 'popular'
@@ -182,6 +186,9 @@ const seenShortIds = () => {
 export const suggest = async (q: string) => (q.trim() ? (await local()).suggest(q) : [])
 export const getChannel = async (id: string) => (await local()).channel(id)
 export const getPlaylistVideos = async (id: string, max = 30, token?: string) => (await local()).playlistVideos(id, max, token)
+export const getPlaylistFull = async (id: string) => (await local()).playlistFull(id)
+export const getCommentPage = async (id: string, sort?: 'TOP_COMMENTS' | 'NEWEST_FIRST', token?: string) => (await local()).commentPage(id, sort, token)
+export const getReplies = async (cid: string) => (await local()).commentReplies(cid)
 export const getComments = async (id: string) => (await local()).comments(id)
 export const getShorts = async (cat?: string, token?: string) => filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token))
 export const getOtherChannels = async (id: string) => (await local()).otherChannels(id)

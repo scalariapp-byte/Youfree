@@ -3,10 +3,11 @@ import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
 import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
 import { MyChannelPane } from '../components/MyChannel'
+import { VideoPlaylists } from '../components/VideoPlaylists'
 import { useZone } from '../lib/layout'
-import { useSettings, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater } from '../lib/storage'
+import { usePlaylists, useSettings, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater } from '../lib/storage'
 
-type Tab = 'mine' | 'history' | 'shorts' | 'later' | 'liked'
+type Tab = 'mine' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked'
 
 export function Library() {
   const history = useHistory()
@@ -15,11 +16,13 @@ export function Library() {
   const seenShorts = useShortsHistory()
   const shortList: Video[] = seenShorts.map((s) => ({ ...s, description: '', publishedAt: '', durationSec: 0, likes: 0, categoryId: '', live: false, isShort: true }))
   const { myChannel } = useSettings()
+  const playlists = usePlaylists()
   const [tabPick, setTab] = useState<Tab>('history')
   const lz = useZone('library')
   const allTabs: [Tab, string][] = [
     ['mine', myChannel ? '★ Ma chaîne' : '＋ Ma chaîne'],
     ['history', 'Historique'],
+    ['playlists', `Playlists (${playlists.length})`],
     ['shorts', `Shorts vus (${seenShorts.length})`],
     ['later', `Plus tard (${later.length})`],
     ['liked', `J’aime (${liked.length})`],
@@ -47,6 +50,7 @@ export function Library() {
         )}
       </div>
       {tab === 'mine' && <MyChannelPane />}
+      {tab === 'playlists' && <VideoPlaylists />}
       {tab === 'history' &&
         (history.length ? (
           <VideoGrid>

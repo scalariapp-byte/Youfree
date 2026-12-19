@@ -10,14 +10,14 @@ import { useTr } from '../lib/titleTr'
 import { shareVideo } from '../lib/share'
 import { ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
-import { getChannel, getComments, getPlaylistVideos, getVideos } from '../lib/youtube'
+import { getChannel, getPlaylistVideos, getVideos } from '../lib/youtube'
 import { compact, ago, decode } from '../lib/format'
-import { getSettings, getHistory, recordWatch, saveSettings, toggleLike, toggleLocalSub, toggleWatchLater, useLiked, useLocalSubs, useSettings, useWatchLater } from '../lib/storage'
+import { usePlaylists, getSettings, getHistory, recordWatch, saveSettings, toggleLike, toggleLocalSub, toggleWatchLater, useLiked, useLocalSubs, useSettings, useWatchLater } from '../lib/storage'
 import { useAllSubs } from '../lib/useSubs'
 import { Icon } from '../components/Icon'
 import { DownloadSheet } from '../components/VideoActions'
 import { CommentBox } from '../components/GoogleAccount'
-import { Comments } from '../components/Comments'
+import { CommentsSection } from '../components/Comments'
 import { Avatar } from '../components/Layout'
 
 function Linkified({ text }: { text: string }) {
@@ -57,6 +57,11 @@ export function Watch() {
   const [params] = useSearchParams()
   const nav = useNavigate()
   const tParam = params.get('t')
+  // Lecture d'une de mes playlists : ?list=<id>&i=<position>
+  const listId = params.get('list')
+  const listPos = Number(params.get('i') ?? 0)
+  const plist = usePlaylists().find((p) => p.id === listId)
+  const nextInList = plist?.tracks[listPos + 1]
   const start = tParam ? Number(tParam) : getHistory().find((h) => h.id === id)?.position ?? 0
   const [showDesc, setShowDesc] = useState(false)
   const wz = useZone('watch')
@@ -76,7 +81,6 @@ export function Watch() {
     () => (v ? getPlaylistVideos('UU' + v.channelId.slice(2), 12).then((r) => r.videos.filter((x) => x.id !== id)) : Promise.resolve([])),
     [v?.channelId, id],
   )
-  const comments = useAsync(() => getComments(id), [id], `cm:${id}`)
   const dis = useAsync(() => (wz.has('dislikes') ? dislikes(id) : Promise.resolve(null)), [id])
 
   useEffect(() => {
@@ -120,7 +124,7 @@ export function Watch() {
   return (
     <div className="watch">
       <div className="watch-main">
-        <Player key={`${id}-${tParam ?? ''}`} id={id} start={start} title={v ? decode(v.title) : ''} artist={v?.channelTitle} onEnded={() => autoplay && next && nav(`/watch/${next.id}`)} />
+        <Player key={`${id}-${tParam ?? ''}`} id={id} start={start} title={v ? decode(v.title) : ''} artist={v?.channelTitle} onEnded={() => (nextInList ? nav(`/watch/${nextInList.id}?list=${plist!.id}&i=${listPos + 1}`, { replace: true }) : autoplay && next && nav(`/watch/${next.id}`))} />
         {v && (
           <>
             <VideoExtras id={id} description={v.description} />
@@ -209,7 +213,7 @@ export function Watch() {
             <section className="comments">
               <h3>Commentaires</h3>
               <CommentBox videoId={id} />
-              {comments.data && <Comments list={comments.data} />}
+              <CommentsSection videoId={id} />
             </section>
                 </div>
               ) : null,
@@ -219,6 +223,27 @@ export function Watch() {
       </div>
       {pz.has('side') && (
       <aside className="watch-side">
+        {plist && (
+          <div className="watch-queue">
+            <div className="section-head">
+              <h3>{plist.name}</h3>
+              <span className="muted">
+                {listPos + 1} / {plist.tracks.length}
+              </span>
+            </div>
+            <div className="queue-list">
+              {plist.tracks.map((t, i) => (
+                <Link key={t.id + i} to={`/watch/${t.id}?list=${plist.id}&i=${i}`} replace className={`queue-item ${i === listPos ? 'on' : ''}`}>
+                  <img src={t.thumbnail || `https://i.ytimg.com/vi/${t.id}/mqdefault.jpg`} alt="" loading="lazy" />
+                  <span className="sm-text">
+                    <strong>{t.title}</strong>
+                    <small>{t.artist}</small>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="section-head">
           <h3>Plus de cette chaîne</h3>
           <label className="toggle">
