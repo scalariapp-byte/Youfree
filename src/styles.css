@@ -1389,22 +1389,3 @@ body:has(.music-bar) .mini-video { bottom: calc(var(--tab) + 96px + env(safe-are
 .queue-item .sm-text strong { font-size: .85rem; font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; }
 .mic-btn.on { color: #fff; background: var(--accent); animation: mic-pulse 1s ease-in-out infinite; }
 @keyframes mic-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } }
-/* Temps d'écran et profil enfant */
-.wb-lock { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 24px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
-.wb-card { width: min(380px, 100%); display: flex; flex-direction: column; align-items: stretch; gap: 12px; text-align: center; padding: 26px 22px; border-radius: 22px; background: var(--surface); border: .5px solid var(--border); box-shadow: 0 24px 60px rgba(0,0,0,.35); }
-.wb-card h2 { margin: 0; }
-.wb-card p { margin: 0; }
-.wb-ico { font-size: 44px; line-height: 1; }
-.kid-lock { display: grid; place-items: center; min-height: 70vh; }
-.pin-form { display: flex; flex-direction: column; gap: 8px; }
-.pin-form input { text-align: center; font-size: 1.3rem; letter-spacing: .4em; }
-.pin-form .err, .pane .err { color: #ff453a; }
-.wb-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-.wb-stats div { display: flex; flex-direction: column; padding: 10px; border-radius: 12px; background: var(--surface-2); text-align: center; }
-.wb-stats strong { font-size: 1.1rem; }
-.wb-stats small { color: var(--muted); }
-.wb-chart { display: flex; align-items: flex-end; gap: 8px; height: 130px; padding: 8px 4px 0; }
-.wb-col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.wb-col small { color: var(--muted); font-size: .72rem; }
-.wb-bar { flex: none; width: 100%; max-width: 30px; margin-top: auto; min-height: 3px; border-radius: 6px 6px 3px 3px; background: var(--accent); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
-.wb-bar-shorts { background: #ff3b30; width: 100%; }

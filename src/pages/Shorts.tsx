@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon'
 import { decode, compact, ago } from '../lib/format'
 import { CommentsSection } from '../components/Comments'
 import { CommentBox } from '../components/GoogleAccount'
-import { getSettings, recordShort, toggleLike, useLiked, useBlocked, useSettings } from '../lib/storage'
+import { recordShort, toggleLike, useLiked, useBlocked, useSettings } from '../lib/storage'
 import { applyFilters, getComments, getShorts, getVideos, searchPlus, type SearchCursor, type Video } from '../lib/youtube'
 import { SHORTS_OPTS, type SearchOpts } from '../lib/searchPlus'
 import { FilterButton, FiltersSheet } from '../components/SearchFilters'
@@ -29,7 +29,6 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
   const { shortsSide } = useSettings()
   const zone = useZone('shorts')
   const [sheet, setSheet] = useState<'' | 'info' | 'comments' | 'menu'>('')
-  const { kidMode } = getSettings()
   const need = sheet === 'info' || sheet === 'comments'
   const info = useAsync(() => (need ? Promise.all([getVideos([v.id]).then((r) => r[0]), getComments(v.id)]) : Promise.resolve(undefined)), [need, v.id])
   const st = toStored(v)
@@ -54,7 +53,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
           </p>
         </div>
         <div className="short-actions">
-          {zone.keys.filter((k) => !(kidMode && k === 'comments')).map((k) =>
+          {zone.keys.map((k) =>
             k === 'like' ? (
               <button key={k} className={liked ? 'on' : ''} onClick={() => toggleLike(st)} aria-label="J’aime">
                 <Icon name="like" size={24} fill={liked} />
@@ -110,9 +109,9 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
             )}
             {!info.data[0]?.description && <p className="muted">Pas de description.</p>}
             <TagChips text={`${info.data[0]?.title || v.title} ${info.data[0]?.description ?? ''}`} onPick={(t) => (setSheet(''), nav(`/shorts?q=${encodeURIComponent(t)}`))} />
-            {!kidMode && <button className="btn ghost" onClick={() => setSheet('comments')}>
+            <button className="btn ghost" onClick={() => setSheet('comments')}>
               <Icon name="comment" size={18} /> Voir les commentaires ({info.data[1].length})
-            </button>}
+            </button>
           </div>
         )}
       </Sheet>

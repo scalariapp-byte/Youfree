@@ -20,8 +20,6 @@ import { ZoneEditor } from '../components/ZoneEditor'
 import { SB_CATEGORIES, SB_DEFAULT } from '../lib/extras'
 import { RobotCheck } from '../components/RobotCheck'
 import { ZONES, useZone, type Zone } from '../lib/layout'
-import { fmtDur, lastWeek, today, enableKid, checkPin } from '../lib/wellbeing'
-import { PinPrompt } from '../components/Wellbeing'
 import { autoBackup } from '../lib/device'
 import { NotifPanel } from '../components/NotifPanel'
 
@@ -186,7 +184,7 @@ const QUICK_KEYS: Record<string, string> = {
 }
 const COLORS: Record<string, string> = {
   interests: '#ff2d55', content: '#30b0c7', shorts: '#ff3b30', notifs: '#ff453a', home: '#5e5ce6',
-  look: '#1c1c1e', wellbeing: '#5856d6', kids: '#ffcc00', play: '#34c759', music: '#af52de', google: '#0a84ff', data: '#007aff', help: '#8e8e93',
+  look: '#1c1c1e', play: '#34c759', music: '#af52de', google: '#0a84ff', data: '#007aff', help: '#8e8e93',
 }
 const KEYWORDS: Record<string, string> = {
   interests: 'centres d interet themes gouts recommandations accueil pour toi',
@@ -199,32 +197,12 @@ const KEYWORDS: Record<string, string> = {
   music: 'musique audio qualite robot verification jeton telechargement bloque',
   google: 'compte google gmail connexion j aime commentaires',
   data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
-  wellbeing: 'temps d ecran limite pause minuteur coucher dormir bien etre addiction shorts duree',
-  kids: 'enfant parental controle code pin verrouiller famille',
   help: 'mise a jour version aide diagnostic rapport bug',
 }
 
-type Pane = 'wellbeing' | 'kids' | 'shorts' | 'notifs' | 'interests' | 'content' | 'home' | 'look' | 'play' | 'music' | 'data' | 'help' | 'google' | null
+type Pane = 'shorts' | 'notifs' | 'interests' | 'content' | 'home' | 'look' | 'play' | 'music' | 'data' | 'help' | 'google' | null
 
-/** En profil enfant, les réglages demandent le code parent. */
 export function Settings() {
-  const { kidMode, kidPin } = useSettings()
-  const [open, setOpen] = useState(false)
-  if (kidMode && kidPin && !open)
-    return (
-      <div className="page kid-lock">
-        <div className="wb-card">
-          <div className="wb-ico">🧒</div>
-          <h2>Profil enfant</h2>
-          <p className="muted">Les réglages sont protégés par le code parent.</p>
-          <PinPrompt label="Déverrouiller" onOk={() => setOpen(true)} />
-        </div>
-      </div>
-    )
-  return <SettingsInner />
-}
-
-function SettingsInner() {
   const s = useSettings()
   const subs = useLocalSubs()
   const blocked = useBlocked()
@@ -270,13 +248,6 @@ function SettingsInner() {
         ['content', 'search', 'Langue, sujets exclus et chaînes cachées', `${LANGS.find((l) => l.code === s.lang)?.label ?? ''} · ${blocked.length} masquée(s)`],
         ['shorts', 'shorts', 'Shorts', s.showShorts ? 'Activés · boutons et côté' : 'Désactivés'],
         ['notifs', 'bell', 'Notifications', s.notificationsOn ? `${s.notifyChannels.length} chaîne(s)` : 'Désactivées'],
-      ],
-    ],
-    [
-      'Bien-être',
-      [
-        ['wellbeing', 'clock', 'Temps d’écran', `${fmtDur(today().total)} aujourd’hui${s.dailyLimit ? ` · limite ${s.dailyLimit} min` : ''}`],
-        ['kids', 'user', 'Profil enfant', s.kidMode ? 'Activé · verrouillé par code' : 'Désactivé'],
       ],
     ],
     [
@@ -423,8 +394,6 @@ function SettingsInner() {
             </>
           )}
 
-          {pane === 'wellbeing' && <WellbeingPane />}
-          {pane === 'kids' && <KidsPane />}
           {pane === 'notifs' && <NotifPanel />}
           {pane === 'google' && <GooglePane />}
 
@@ -659,94 +628,3 @@ function SettingsInner() {
   )
 }
 
-const LIMITS: [number, string][] = [[0, 'Aucune'], [30, '30 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h'], [180, '3 h']]
-
-function WellbeingPane() {
-  const s = useSettings()
-  const week = lastWeek()
-  const max = Math.max(60, ...week.map((d) => d.total))
-  const t = today()
-  return (
-    <>
-      <div className="wb-stats">
-        <div>
-          <strong>{fmtDur(t.total)}</strong>
-          <small>aujourd’hui</small>
-        </div>
-        <div>
-          <strong>{fmtDur(t.shorts)}</strong>
-          <small>de Shorts</small>
-        </div>
-        <div>
-          <strong>{fmtDur(week.reduce((a, d) => a + d.total, 0) / 7)}</strong>
-          <small>moyenne / jour</small>
-        </div>
-      </div>
-      <div className="wb-chart" aria-label="Temps d’écran des 7 derniers jours">
-        {week.map((d, i) => (
-          <div key={i} className="wb-col" title={fmtDur(d.total)}>
-            <span className="wb-bar" style={{ height: `${(d.total / max) * 100}%` }}>
-              <span className="wb-bar-shorts" style={{ height: `${d.total ? (d.shorts / d.total) * 100 : 0}%` }} />
-            </span>
-            <small>{d.label}</small>
-          </div>
-        ))}
-      </div>
-      <p className="muted small-hint"><span style={{ color: '#ff3b30' }}>■</span> Shorts · <span style={{ color: 'var(--accent)' }}>■</span> reste</p>
-      <label>Limite par jour</label>
-      <Choice value={s.dailyLimit} set={(v) => saveSettings({ dailyLimit: v })} options={LIMITS} />
-      <label>Limite de Shorts par jour</label>
-      <Choice value={s.shortsLimit} set={(v) => saveSettings({ shortsLimit: v })} options={[[0, 'Aucune'], [10, '10 min'], [20, '20 min'], [30, '30 min'], [60, '1 h']]} />
-      <label>Rappel de pause</label>
-      <Choice value={s.breakEvery} set={(v) => saveSettings({ breakEvery: v })} options={[[0, 'Non'], [15, '15 min'], [30, '30 min'], [45, '45 min'], [60, '1 h']]} />
-      <label>Heure du coucher (jusqu’à 6 h)</label>
-      <div className="row-btns">
-        <input type="time" value={s.bedtime} onChange={(e) => saveSettings({ bedtime: e.target.value })} />
-        {s.bedtime && (
-          <button className="link" onClick={() => saveSettings({ bedtime: '' })}>
-            Désactiver
-          </button>
-        )}
-      </div>
-      <p className="muted small-hint">Quand une limite est atteinte, la lecture s’arrête. « Encore 10 minutes » reste possible, sauf en profil enfant (code parent).</p>
-    </>
-  )
-}
-
-function KidsPane() {
-  const s = useSettings()
-  const [pin, setPin] = useState('')
-  const [pin2, setPin2] = useState('')
-  const [msg, setMsg] = useState('')
-  if (s.kidMode)
-    return (
-      <>
-        <p>Le profil enfant est activé : contenus pour adultes, vidéos IA, putaclics et commentaires masqués ; réglages et limites protégés par le code.</p>
-        <button
-          className="btn ghost"
-          onClick={async () => {
-            const p = prompt('Code parent pour désactiver')
-            if (p == null) return
-            if (await checkPin(p)) saveSettings({ kidMode: false, kidPin: '' })
-            else setMsg('Code incorrect')
-          }}
-        >
-          Désactiver le profil enfant
-        </button>
-        {msg && <p className="err">{msg}</p>}
-      </>
-    )
-  return (
-    <>
-      <p>Pour un enfant : masque les contenus pour adultes (violence, horreur, 18+…), les vidéos IA, les putaclics et les commentaires. Les réglages et les « encore 10 minutes » demandent le code.</p>
-      <p className="muted small-hint">Conseil : règle d’abord une limite dans « Temps d’écran ».</p>
-      <label>Code parent (4 à 8 chiffres)</label>
-      <input type="password" inputMode="numeric" maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} placeholder="Code" />
-      <input type="password" inputMode="numeric" maxLength={8} value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} placeholder="Confirmer le code" />
-      <button className="btn" disabled={pin.length < 4 || pin !== pin2} onClick={() => enableKid(pin).then(() => history.back())}>
-        Activer le profil enfant
-      </button>
-      {pin2.length >= 4 && pin !== pin2 && <p className="err">Les deux codes sont différents</p>}
-    </>
-  )
-}
