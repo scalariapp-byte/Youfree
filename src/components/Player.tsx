@@ -76,7 +76,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
           triedQ.current = []
           readyFor.current = ''
           // Client à faible qualité directe (IOS) : HLS, qui marche sans jeton.
-          if (r.hls && !bare && (!r.qualities.length || r.qualities[0].height < 480)) {
+          if (r.hls && (!r.qualities.length || r.qualities[0].height < 480)) {
             setAudioSrc('')
             setS({ ...r, audio: undefined, qualities: [], video: r.hls })
             setSrc(r.hls)
@@ -169,9 +169,9 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     getStreams(id).then(
       (r) => {
         if (!ok) return
-        // HLS si les flux directs plafonnent sous 480p (cas du client IOS).
+        // HLS si les flux directs plafonnent sous 480p (cas du client IOS), Shorts compris : sinon ils restent en 240p.
         const low = !r.qualities.length || r.qualities[0].height < 480
-        if (r.hls && low && !bare) {
+        if (r.hls && low) {
           // Le lecteur ne lit que la piste par défaut du HLS : si une version dans ta langue existe,
           // on la joue à part (piste audio HLS seule, sans jeton anti-robot).
           r = { ...r, audio: undefined, qualities: [], video: r.hls }
