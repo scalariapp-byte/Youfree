@@ -409,7 +409,6 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
         preload="auto"
         playsInline
         controls={!bare && !mini}
-        onClick={bare ? (e) => (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause()) : undefined}
         loop={loop || looping}
         style={{ objectFit: bare ? 'cover' : settings.fit }}
         onLoadedMetadata={(e) => ((e.currentTarget.playbackRate = settings.speed), localStorage.setItem('youfree:speedNow', String(settings.speed)), mark('métadonnées'))}
@@ -432,6 +431,18 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
         {cc && <track key={cc.key} kind="subtitles" src={cc.src} srcLang={cc.lang} label="Sous-titres" default />}
       </video>
       {gest}
+      {bare && !mini && (
+        <ShortControls
+          inactive={!!paused}
+          api={{
+            paused: () => !!v.current?.paused,
+            time: () => v.current?.currentTime ?? 0,
+            dur: () => v.current?.duration || 0,
+            toggle: () => v.current && (v.current.paused ? v.current.play().catch(() => {}) : v.current.pause()),
+            seek: (t) => void (v.current && (v.current.currentTime = t)),
+          }}
+        />
+      )}
       {s.audio && audioSrc && (
         <audio
           ref={audioRef}
@@ -726,15 +737,119 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
     return (
       <div className="player bare-embed">
         <div className="embed-crop" ref={host} />
-        <div
-          className="embed-tap"
-          onClick={() => {
-            const p = yt.current
-            if (!p?.getPlayerState) return
-            p.getPlayerState() === 1 ? p.pauseVideo() : p.playVideo()
+        <ShortControls
+          api={{
+            paused: () => yt.current?.getPlayerState?.() === 2,
+            time: () => yt.current?.getCurrentTime?.() ?? 0,
+            dur: () => yt.current?.getDuration?.() ?? 0,
+            toggle: () => {
+              const p = yt.current
+              if (!p?.getPlayerState) return
+              p.getPlayerState() === 1 ? p.pauseVideo() : p.playVideo()
+            },
+            seek: (t) => yt.current?.seekTo?.(t, true),
           }}
         />
       </div>
     )
   return <div className="player" ref={host} />
+}
+
+interface ShortApi {
+  paused(): boolean
+  time(): number
+  dur(): number
+  toggle(): void
+  seek(t: number): void
+}
+const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+
+/**
+ * Commandes des Shorts : un toucher met en pause (grand bouton ▶ visible tant que c'est en pause),
+ * double toucher à gauche / à droite : −5 s / +5 s, barre de progression à glisser pour avancer ou reculer.
+ */
+function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean }) {
+  const apiRef = useRef(api)
+  apiRef.current = api
+  const [st, setSt] = useState({ p: false, t: 0, d: 0 })
+  const [drag, setDrag] = useState<number | null>(null)
+  const [hud, setHud] = useState<{ text: string; side: 'l' | 'r'; key: number } | null>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const tap = useRef<{ t: number; side: string; timer?: number }>({ t: 0, side: '' })
+  useEffect(() => {
+    const tick = () => {
+      const a = apiRef.current
+      setSt((o) => {
+        const n = { p: a.paused(), t: a.time(), d: a.dur() }
+        return o.p === n.p && Math.abs(o.t - n.t) < 0.2 && o.d === n.d ? o : n
+      })
+    }
+    tick()
+    const i = setInterval(tick, 250)
+    return () => clearInterval(i)
+  }, [])
+  useEffect(() => {
+    if (!hud) return
+    const t = setTimeout(() => setHud(null), 650)
+    return () => clearTimeout(t)
+  }, [hud])
+  const frac = (x: number) => {
+    const r = bar.current!.getBoundingClientRect()
+    return Math.min(1, Math.max(0, (x - r.left) / r.width))
+  }
+  const onTap = (e: React.MouseEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const side = e.clientX < r.left + r.width * 0.35 ? 'l' : e.clientX > r.left + r.width * 0.65 ? 'r' : 'c'
+    const now = Date.now()
+    const prev = tap.current
+    if (side !== 'c' && prev.side === side && now - prev.t < 300) {
+      clearTimeout(prev.timer)
+      const a = apiRef.current
+      const d = a.dur() || Infinity
+      a.seek(Math.max(0, Math.min(d - 0.3, a.time() + (side === 'r' ? 5 : -5))))
+      setHud({ text: side === 'r' ? '+5 s ▶▶' : '◀◀ −5 s', side, key: now })
+      tap.current = { t: now, side } // les touchers suivants continuent de sauter
+      return
+    }
+    clearTimeout(prev.timer)
+    // Attend un éventuel 2e toucher (côtés) avant de mettre en pause.
+    tap.current = { t: now, side, timer: window.setTimeout(() => apiRef.current.toggle(), side === 'c' ? 0 : 260) }
+  }
+  const shown = drag ?? (st.d ? st.t / st.d : 0)
+  return (
+    <>
+      <div className="short-tap" onClick={onTap} />
+      {st.p && !inactive && drag === null && (
+        <div className="short-paused" aria-hidden="true">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+        </div>
+      )}
+      {hud && (
+        <div key={hud.key} className={`gest-hud ${hud.side}`}>
+          {hud.text}
+        </div>
+      )}
+      {st.d > 0 && !inactive && (
+        <div
+          className={`short-seek ${drag !== null || st.p ? 'big' : ''}`}
+          ref={bar}
+          onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), setDrag(frac(e.clientX)))}
+          onPointerMove={(e) => drag !== null && setDrag(frac(e.clientX))}
+          onPointerUp={(e) => {
+            if (drag === null) return
+            apiRef.current.seek(frac(e.clientX) * st.d)
+            setSt((o) => ({ ...o, t: frac(e.clientX) * st.d }))
+            setDrag(null)
+          }}
+          onPointerCancel={() => setDrag(null)}
+        >
+          {drag !== null && <span className="short-seek-time">{mmss(drag * st.d)} / {mmss(st.d)}</span>}
+          <span className="short-seek-track">
+            <span className="short-seek-fill" style={{ width: `${shown * 100}%` }} />
+            <span className="short-seek-knob" style={{ left: `${shown * 100}%` }} />
+          </span>
+        </div>
+      )}
+    </>
+  )
 }
