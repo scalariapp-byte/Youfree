@@ -102,6 +102,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
               {info.data[0]?.publishedAt && <span>{ago(info.data[0].publishedAt)}</span>}
               {(info.data[0]?.channelTitle || v.channelTitle) && <span>@{info.data[0]?.channelTitle || v.channelTitle}</span>}
             </div>
+            <PlayQuality id={v.id} />
             {info.data[0]?.description && (
               <p className="desc-text">
                 <Tr text={info.data[0].description} />
@@ -118,6 +119,25 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
       <VideoMenu video={st} open={sheet === 'menu'} onClose={() => setSheet('')} />
     </div>
   )
+}
+
+/** Qualité réellement lue (pour comprendre une image floue : vidéo d'origine, réseau ou lecteur YouTube). */
+function PlayQuality({ id }: { id: string }) {
+  const [txt, setTxt] = useState('')
+  useEffect(() => {
+    const read = () => {
+      const slide = document.querySelector(`.short-slide[data-id="${id}"]`)
+      const el = slide?.querySelector('video')
+      if (el?.videoHeight) {
+        const h = Math.min(el.videoWidth, el.videoHeight)
+        setTxt(`Lecture : ${h}p · ${el.dataset.source || 'direct'}${h < 480 ? ' — basse qualité (réseau lent ou vidéo envoyée en basse définition)' : ''}`)
+      } else if (slide?.querySelector('iframe')) setTxt('Lecture : lecteur YouTube (qualité choisie par YouTube)')
+    }
+    read()
+    const t = setInterval(read, 2000)
+    return () => clearInterval(t)
+  }, [id])
+  return txt ? <p className="muted small-hint play-q">{txt}</p> : null
 }
 
 const SEEN = 'youfree:seenShorts'

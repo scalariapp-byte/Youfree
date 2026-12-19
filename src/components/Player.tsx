@@ -55,7 +55,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   /** Avant d'abandonner : 1) format image+son tout-en-un, 2) autre client YouTube, 3) repli. */
   const onFail = (why: string) => {
     const cur = s
-    if (cur && rescue.current === 0) {
+    if (cur && rescue.current === 0 && !(cur.hls && src === cur.hls)) {
       rescue.current = 1
       const prog = cur.formats.filter((f) => f.audio && f.video).sort((a, b) => b.height - a.height)[0]
       if (prog) {
@@ -378,6 +378,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
         ref={videoRef}
         src={src}
         poster={`https://i.ytimg.com/vi/${id}/${bare ? 'oar2' : 'hqdefault'}.jpg`}
+        data-source={src && src === s.hls ? 'HLS' : s.client}
         autoPlay={!paused}
         preload="auto"
         playsInline
