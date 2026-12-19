@@ -457,6 +457,16 @@ export async function musicArtist(id: string): Promise<ArtistInfo> {
   }
 }
 
+/** Page d'un #hashtag (vidéos et Shorts qui le portent), avec pages suivantes. */
+export async function hashtag(tag: string, pageToken?: string) {
+  if (pageToken && continuations.has(pageToken)) {
+    const r = await resume(pageToken)
+    return { videos: toVideos(r.videos ?? r.contents), next: remember(r) }
+  }
+  const f: any = await (await yt()).getHashtag(tag.replace(/^#/, ''))
+  return { videos: toVideos(f.videos), next: remember(f) }
+}
+
 /** Autres chaînes d'une chaîne : celles qu'elle met en avant, complétées par des chaînes proches. */
 export async function otherChannels(id: string): Promise<{ id: string; title: string; thumbnail: string; subs: string }[]> {
   const c: any = await rawChannel(id)

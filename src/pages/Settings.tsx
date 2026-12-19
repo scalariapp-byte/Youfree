@@ -190,7 +190,7 @@ const KEYWORDS: Record<string, string> = {
   notifs: 'notifications alertes nouvelles videos chaines',
   home: 'personnaliser disposition emplacement deplacer retirer masquer cacher boutons accueil onglets ordre sections dock barre',
   look: 'theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
-  play: 'video qualite vitesse sous-titres traduction lecture automatique arriere-plan',
+  play: 'video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia',
   music: 'musique audio qualite',
   google: 'compte google gmail connexion j aime commentaires',
   data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
@@ -514,6 +514,9 @@ export function Settings() {
               <Choice value={s.speed} set={(v) => saveSettings({ speed: v })} options={[[0.75, '0,75×'], [1, '1×'], [1.25, '1,25×'], [1.5, '1,5×'], [2, '2×']]} />
               <label>Image</label>
               <Choice value={s.fit} set={(v) => saveSettings({ fit: v })} options={[['contain', 'Ajuster'], ['cover', 'Remplir']]} />
+              <label>Langue de la vidéo (doublages)</label>
+              <p className="muted small-hint">Quand le créateur a ajouté une version française (comme MrBeast), elle est choisie automatiquement. Les autres langues sont dans ⚙ du lecteur → Langue audio.</p>
+              <Toggle on={!!s.autoDubAI} set={(v) => saveSettings({ autoDubAI: v })} label="Doublage automatique (IA) si pas de VF" hint="Utilise la traduction vocale générée par YouTube quand il n’existe pas de version française humaine" />
               <Toggle on={s.autoNext} set={(v) => saveSettings({ autoNext: v })} label="Enchaîner la vidéo suivante" />
               <Toggle on={s.captions} set={(v) => saveSettings({ captions: v })} label="Sous-titres" hint="Lecteur YouTube intégré" />
               <Toggle on={s.translateTitles} set={(v) => saveSettings({ translateTitles: v })} label="Traduire titres et descriptions" hint="Sauf titres de musique et textes déjà dans ta langue" />

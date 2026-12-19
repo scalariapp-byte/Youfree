@@ -14,20 +14,49 @@ export interface Fmt {
   aiDub?: boolean
   original?: boolean
   dubbed?: boolean
+  /** Nom de la piste donné par YouTube (« Français », « Anglais (original) »…). */
+  name?: string
 }
 
 /**
  * Choix de la piste audio : la version dans ta langue si le créateur l'a fournie (jamais un doublage
  * automatique par IA), sinon la version originale.
  */
-export function pickAudio(formats: Fmt[], lang: string): Fmt | undefined {
+export function pickAudio(formats: Fmt[], lang: string, allowAI = !!getSettings().autoDubAI): Fmt | undefined {
   const all = formats.filter((f) => f.audio && !f.video)
   const human = all.filter((f) => !f.aiDub)
   const pool = human.length ? human : all
-  const mine = pool.filter((f) => f.lang && f.lang.toLowerCase().startsWith(lang))
+  const inLang = (l: Fmt[]) => l.filter((f) => f.lang && f.lang.toLowerCase().startsWith(lang))
+  const mine = inLang(pool)
+  // Pas de version humaine dans ta langue : doublage automatique seulement si tu l'as autorisé.
+  const ai = !mine.length && allowAI ? inLang(all.filter((f) => f.aiDub)) : []
   const orig = pool.filter((f) => f.original)
-  const list = mine.length ? mine : orig.length ? orig : pool
-  return [...list].sort((a, b) => (/mp4/.test(b.mime) ? 1 : 0) - (/mp4/.test(a.mime) ? 1 : 0) || b.bitrate - a.bitrate)[0]
+  const list = mine.length ? mine : ai.length ? ai : orig.length ? orig : pool
+  return bestOf(list)
+}
+const bestOf = (list: Fmt[]) => [...list].sort((a, b) => (/mp4/.test(b.mime) ? 1 : 0) - (/mp4/.test(a.mime) ? 1 : 0) || b.bitrate - a.bitrate)[0]
+
+const LANG_NAMES: Record<string, string> = {
+  fr: 'Français', en: 'Anglais', es: 'Espagnol', de: 'Allemand', it: 'Italien', pt: 'Portugais', ar: 'Arabe', ru: 'Russe', ja: 'Japonais', ko: 'Coréen',
+  zh: 'Chinois', hi: 'Hindi', tr: 'Turc', nl: 'Néerlandais', pl: 'Polonais', id: 'Indonésien', th: 'Thaï', vi: 'Vietnamien', uk: 'Ukrainien', bn: 'Bengali',
+}
+
+/** Langues audio disponibles pour une vidéo (une entrée par langue, doublages IA signalés). */
+export function audioChoices(formats: Fmt[]) {
+  const groups = new Map<string, Fmt[]>()
+  for (const f of formats.filter((x) => x.audio && !x.video)) {
+    const k = `${f.lang ?? '?'}|${f.aiDub ? 'ia' : ''}`
+    groups.set(k, [...(groups.get(k) ?? []), f])
+  }
+  return [...groups.values()]
+    .map((l) => {
+      const f = bestOf(l)
+      const code = (f.lang ?? '').split(/[-_]/)[0].toLowerCase()
+      const base = f.name?.replace(/\s*\((original|doublage.*|dubbed.*|auto.*)\)\s*/gi, '').trim() || LANG_NAMES[code] || f.lang || 'Piste'
+      const label = `${base}${f.original ? ' (original)' : ''}${f.aiDub ? ' · IA' : ''}`
+      return { url: f.url, mime: f.mime, label, lang: code, ai: !!f.aiDub, original: !!f.original }
+    })
+    .sort((a, b) => Number(b.original) - Number(a.original) || Number(a.ai) - Number(b.ai) || a.label.localeCompare(b.label))
 }
 export interface Streams {
   video: string
@@ -74,6 +103,7 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
             aiDub: !!f.is_auto_dubbed || /auto-?dub|automatique|doublage auto|ai-generated|générée? par l'ia/i.test(name),
             original: !!f.is_original || /original/i.test(name),
             dubbed: !!f.is_dubbed,
+            name: name || undefined,
           }
         })
       const hls: string | undefined = sd.hls_manifest_url && canHls() ? sd.hls_manifest_url : undefined

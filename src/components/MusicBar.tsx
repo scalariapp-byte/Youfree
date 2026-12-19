@@ -3,6 +3,7 @@ import { getQueue, next, playAt, prev, seek, stopMusic, toggle, useMusic } from 
 import { duration } from '../lib/format'
 import { AddToPlaylist } from './AddToPlaylist'
 import { Icon } from './Icon'
+import { OfflineBtn } from './OfflineBtn'
 
 /** Mini-lecteur musique, au-dessus de la barre d'onglets, sur toutes les pages. */
 export function MusicBar() {
@@ -26,6 +27,9 @@ export function MusicBar() {
         <button className="btn ghost small" onClick={() => setAdd(true)}>
           <Icon name="plus" size={16} /> Ajouter à une playlist
         </button>
+        <div className="np-dl">
+          <OfflineBtn t={m.track} /> <span className="muted">Écouter hors ligne</span>
+        </div>
         <AddToPlaylist track={m.track} open={add} onClose={() => setAdd(false)} />
         <input className="np-seek" type="range" min={0} max={m.duration || 1} step={0.5} value={m.time} onChange={(e) => seek(Number(e.target.value))} />
         <div className="np-times">

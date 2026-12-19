@@ -128,6 +128,18 @@ export function Diagnostic() {
         }
         return lines.join('\n')
       })
+      await step('Téléchargement musique (hors ligne)', async () => {
+        const l = await import('../lib/innertube')
+        const t = (await l.musicSearch('stromae papaoutai'))[0]
+        if (!t) throw new Error('recherche musique vide')
+        const off = await import('../lib/offline')
+        const had = off.isOffline(t.id)
+        const t0 = performance.now()
+        await off.saveOffline(t)
+        const size = off.offlineSize()
+        if (!had) await off.removeOffline(t.id)
+        return `titre=${t.title} enregistré et lisible en ${Math.round(performance.now() - t0)} ms (total hors ligne ${Math.round(size / 1e6)} Mo)`
+      })
       await step('Flux vidéo (lecture sans pub, téléchargement)', async () => {
         const { getStreams, downloadOptions } = await import('../lib/stream')
         const st = await getStreams('jNQXAC9IVRw')

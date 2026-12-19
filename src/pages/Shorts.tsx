@@ -24,11 +24,13 @@ import { getStreams } from '../lib/stream'
 import { canUseLocal } from '../lib/nativeFetch'
 
 function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: boolean }) {
+  const nav = useNavigate()
   const liked = useLiked().some((x) => x.id === v.id)
   const { shortsSide } = useSettings()
   const zone = useZone('shorts')
-  const [sheet, setSheet] = useState<'' | 'info' | 'menu'>('')
-  const info = useAsync(() => (sheet === 'info' ? Promise.all([getVideos([v.id]).then((r) => r[0]), getComments(v.id)]) : Promise.resolve(undefined)), [sheet, v.id])
+  const [sheet, setSheet] = useState<'' | 'info' | 'comments' | 'menu'>('')
+  const need = sheet === 'info' || sheet === 'comments'
+  const info = useAsync(() => (need ? Promise.all([getVideos([v.id]).then((r) => r[0]), getComments(v.id)]) : Promise.resolve(undefined)), [need, v.id])
   const st = toStored(v)
   return (
     <div className="short-slide" data-id={v.id}>
@@ -57,8 +59,13 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
                 <Icon name="like" size={24} fill={liked} />
                 <span>{v.likes ? compact(v.likes) : 'J’aime'}</span>
               </button>
-            ) : k === 'details' ? (
-              <button key={k} onClick={() => setSheet('info')} aria-label="Commentaires">
+            ) : k === 'desc' ? (
+              <button key={k} onClick={() => setSheet('info')} aria-label="Description">
+                <Icon name="menu" size={24} />
+                <span>Infos</span>
+              </button>
+            ) : k === 'comments' ? (
+              <button key={k} onClick={() => setSheet('comments')} aria-label="Commentaires">
                 <Icon name="comment" size={24} />
                 <span>Avis</span>
               </button>
@@ -71,7 +78,13 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
           )}
         </div>
       </div>
-      <Sheet open={sheet === 'info'} onClose={() => setSheet('')} title="Détails">
+      <Sheet open={sheet === 'comments'} onClose={() => setSheet('')} title="Commentaires">
+        <div className="info-sheet">
+          <CommentBox videoId={v.id} />
+          {!info.data ? <span className="spinner" /> : info.data[1].length ? <Comments list={info.data[1]} /> : <p className="muted">Aucun commentaire.</p>}
+        </div>
+      </Sheet>
+      <Sheet open={sheet === 'info'} onClose={() => setSheet('')} title="Description">
         {!info.data ? (
           <span className="spinner" />
         ) : (
@@ -94,9 +107,11 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
                 <Tr text={info.data[0].description} />
               </p>
             )}
-            <h4>Commentaires</h4>
-            <CommentBox videoId={v.id} />
-            <Comments list={info.data[1]} />
+            {!info.data[0]?.description && <p className="muted">Pas de description.</p>}
+            <TagChips text={`${info.data[0]?.title || v.title} ${info.data[0]?.description ?? ''}`} onPick={(t) => (setSheet(''), nav(`/shorts?q=${encodeURIComponent(t)}`))} />
+            <button className="btn ghost" onClick={() => setSheet('comments')}>
+              <Icon name="comment" size={18} /> Voir les commentaires ({info.data[1].length})
+            </button>
           </div>
         )}
       </Sheet>
@@ -123,14 +138,34 @@ const markSeen = (id: string) => {
   }
 }
 
+/** Hashtags d'une vidéo, cliquables. */
+function TagChips({ text, onPick }: { text: string; onPick: (t: string) => void }) {
+  const tags = [...new Set(text.match(/#[\p{L}\p{N}_]+/gu) ?? [])].filter((t) => !/^#shorts?$/i.test(t)).slice(0, 12)
+  if (!tags.length) return null
+  return (
+    <div className="tag-chips">
+      {tags.map((t) => (
+        <button key={t} className="chip" onClick={() => onPick(t)}>
+          {t}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function Shorts() {
   const [params] = useSearchParams()
   const nav = useNavigate()
   const { state } = useLocation() as { state?: { list?: Video[] } }
   const startId = params.get('v')
   const cat: string | undefined = undefined
-  const [q, setQ] = useState('')
-  const [grid, setGrid] = useState(false)
+  const [q, setQ] = useState(() => params.get('q') ?? '')
+  const [grid, setGrid] = useState(() => !!params.get('q'))
+  // Lien « #hashtag » touché ailleurs dans l'appli : nouvelle recherche de Shorts.
+  const pq = params.get('q')
+  useEffect(() => {
+    if (pq) (setQ(pq), setGrid(true))
+  }, [pq])
   const [sopts, setSopts] = useState<SearchOpts>(() => {
     try {
       return { ...SHORTS_OPTS, ...JSON.parse(localStorage.getItem('youfree:shortsOpts') || '{}'), kind: 'shorts' }

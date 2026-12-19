@@ -2,7 +2,7 @@ import { saveSettings, useSettings, getSettings } from './storage'
 
 /** Zones personnalisables : chaque élément peut être déplacé (ordre) ou retiré (masqué). */
 export const ZONES = {
-  shorts: { label: 'Boutons des Shorts', items: [['like', 'J’aime'], ['details', 'Avis et commentaires'], ['more', 'Plus (⋮)']] },
+  shorts: { label: 'Boutons des Shorts', items: [['like', 'J’aime'], ['desc', 'Description (Infos)'], ['comments', 'Commentaires (Avis)'], ['more', 'Plus (⋮)']] },
   watch: {
     label: 'Boutons sous une vidéo',
     items: [['subscribe', 'S’abonner'], ['likes', 'Nombre de J’aime'], ['like', 'J’aime'], ['download', 'Télécharger'], ['later', 'Plus tard'], ['share', 'Partager']],
@@ -32,7 +32,9 @@ export interface ZoneState {
 const legacyHidden = (zone: Zone): string[] => {
   if (zone !== 'shorts') return []
   const sb = getSettings().shortsButtons as Record<string, boolean> | undefined
-  return sb ? Object.keys(sb).filter((k) => sb[k] === false) : []
+  if (!sb) return []
+  const h = Object.keys(sb).filter((k) => sb[k] === false)
+  return h.includes('details') ? [...h, 'desc', 'comments'] : h
 }
 
 export function arrange(zone: Zone, st: ZoneState | undefined) {

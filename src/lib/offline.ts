@@ -72,31 +72,99 @@ export async function offlineUrl(id: string): Promise<string | null> {
 }
 
 const CHUNK = 1 << 20
+export let lastOfflineError = ''
+
+/** Un morceau, réessayé 3 fois (réseau mobile instable). */
+async function chunk(url: string, from: number, to: number) {
+  let err: unknown
+  for (let i = 0; i < 3; i++) {
+    try {
+      return await range(url, from, to)
+    } catch (e) {
+      err = e
+      await new Promise((r) => setTimeout(r, 600 * (i + 1)))
+    }
+  }
+  throw err
+}
+
+/** Télécharge une piste entière ; s'arrête quand un morceau revient plus court (taille inconnue). */
+async function fetchWhole(url: string, onPct: (p: number) => void) {
+  const first = await chunk(url, 0, CHUNK - 1)
+  if (!first.bytes.length) throw new Error('réponse vide')
+  // Le serveur a renvoyé le fichier entier d'un coup (pas de découpage).
+  if (first.status === 200) return [first.bytes]
+  const parts: Uint8Array[] = [first.bytes]
+  let done = first.bytes.length
+  const known = first.total > first.bytes.length
+  const total = known ? first.total : Infinity
+  while (done < total && (known || parts[parts.length - 1].length >= CHUNK)) {
+    const r = await chunk(url, done, (known ? Math.min(done + CHUNK, total) : done + CHUNK) - 1)
+    if (!r.bytes.length) break
+    parts.push(r.bytes)
+    done += r.bytes.length
+    if (known) onPct(Math.round((done / total) * 100))
+  }
+  if (known && done < total) throw new Error(`incomplet (${done}/${total})`)
+  return parts
+}
+
+/** Vérifie que le téléphone sait lire le fichier avant de le ranger. */
+function playable(blob: Blob) {
+  return new Promise<boolean>((ok) => {
+    const el = new Audio()
+    const u = URL.createObjectURL(blob)
+    const end = (v: boolean) => (URL.revokeObjectURL(u), ok(v))
+    el.onloadedmetadata = () => end(true)
+    el.onerror = () => end(false)
+    setTimeout(() => end(true), 6000)
+    el.src = u
+  })
+}
+
 /** Télécharge un titre (audio seul, ~130 kbit/s) pour l'écouter hors ligne. */
 export async function saveOffline(t: PlaylistTrack) {
   if (saved[t.id] || progress[t.id] !== undefined) return
   if (!isNative()) throw new Error('Téléchargement possible seulement dans l’appli Android')
   progress = { ...progress, [t.id]: 0 }
   emit()
+  const errors: string[] = []
   try {
-    const s = await getStreams(t.id)
-    const f = s.formats
-      .filter((x) => x.audio && !x.video && !x.aiDub)
-      .sort((x, y) => Number(!!y.original) - Number(!!x.original) || (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))[0]
-    if (!f) throw new Error('aucune piste audio')
-    const first = await range(f.url, 0, CHUNK - 1)
-    const parts: Uint8Array[] = [first.bytes]
-    let done = first.bytes.length
-    for (let from = CHUNK; from < first.total; from += CHUNK) {
-      const r = await range(f.url, from, Math.min(from + CHUNK, first.total) - 1)
-      parts.push(r.bytes)
-      done += r.bytes.length
-      progress = { ...progress, [t.id]: Math.round((done / first.total) * 100) }
-      emit()
+    const { getStreamsOther } = await import('./stream')
+    const tried = new Set<string>()
+    // Toutes les pistes audio du premier client, puis celles d'un autre client si besoin.
+    for (let round = 0; round < 2; round++) {
+      const s = round === 0 ? await getStreams(t.id) : await getStreamsOther(t.id, (await getStreams(t.id)).client).catch((e) => (errors.push((e as Error).message), null))
+      if (!s) break
+      const cands = s.formats
+        .filter((x) => x.audio && !x.video && !x.aiDub && !tried.has(x.url))
+        .sort((x, y) => Number(!!y.original) - Number(!!x.original) || (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))
+      // Dernier recours : format vidéo+son (plus lourd mais lisible partout).
+      cands.push(...s.formats.filter((x) => x.audio && x.video && !tried.has(x.url)).sort((a, b) => a.height - b.height).slice(0, 1))
+      for (const f of cands.slice(0, 3)) {
+        tried.add(f.url)
+        try {
+          const parts = await fetchWhole(f.url, (pct) => ((progress = { ...progress, [t.id]: pct }), emit()))
+          const blob = new Blob(parts as BlobPart[], { type: f.mime.split(';')[0] })
+          if (!(await playable(blob))) throw new Error(`fichier illisible (${f.mime.split(';')[0]})`)
+          await tx('readwrite', (st) => st.put({ id: t.id, blob, track: t, size: blob.size, at: Date.now() } satisfies Saved))
+          saved = { ...saved, [t.id]: { track: t, size: blob.size } }
+          lastOfflineError = ''
+          return
+        } catch (e) {
+          errors.push(`${s.client} ${f.mime.split(';')[0]} ${Math.round(f.bitrate / 1000)}k : ${(e as Error).message}`)
+          progress = { ...progress, [t.id]: 0 }
+          emit()
+        }
+      }
     }
-    const blob = new Blob(parts as BlobPart[], { type: f.mime.split(';')[0] })
-    await tx('readwrite', (st) => st.put({ id: t.id, blob, track: t, size: blob.size, at: Date.now() } satisfies Saved))
-    saved = { ...saved, [t.id]: { track: t, size: blob.size } }
+    lastOfflineError = errors.join(' · ') || 'aucune piste audio'
+    try {
+      ;(await import('./log')).log('hors ligne', `${t.id} échec : ${lastOfflineError}`)
+    } catch {
+      /* journal indisponible */
+    }
+    throw new Error(`Téléchargement impossible : ${lastOfflineError}`)
   } finally {
     const { [t.id]: _drop, ...rest } = progress
     void _drop
@@ -109,13 +177,15 @@ export async function saveOffline(t: PlaylistTrack) {
 export async function saveAllOffline(list: PlaylistTrack[]) {
   const todo = list.filter((t) => !saved[t.id])
   let i = 0
+  let fails = 0
   const worker = async () => {
     while (i < todo.length) {
       const t = todo[i++]
-      await saveOffline(t).catch(() => {})
+      await saveOffline(t).catch(() => fails++)
     }
   }
   await Promise.all([worker(), worker()])
+  if (fails) window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `${fails} titre(s) non téléchargé(s) : ${lastOfflineError}` }))
 }
 
 export async function removeOffline(id: string) {

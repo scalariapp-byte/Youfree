@@ -19,7 +19,7 @@ import { Avatar } from '../components/Layout'
 
 function Linkified({ text }: { text: string }) {
   // Liens cliquables + horodatages (ex. 12:34) qui relancent la vidéo au bon moment.
-  const parts = text.split(/(https?:\/\/[^\s]+|\b\d{1,2}:\d{2}(?::\d{2})?\b)/g)
+  const parts = text.split(/(https?:\/\/[^\s]+|\b\d{1,2}:\d{2}(?::\d{2})?\b|#[\p{L}\p{N}_]+)/gu)
   const [, setParams] = useSearchParams()
   return (
     <>
@@ -29,6 +29,12 @@ function Linkified({ text }: { text: string }) {
             <a key={i} href={p} target="_blank" rel="noreferrer noopener">
               {p}
             </a>
+          )
+        if (/^#[\p{L}\p{N}_]+$/u.test(p))
+          return (
+            <Link key={i} to={`/search?q=${encodeURIComponent(p)}`} className="hashtag">
+              {p}
+            </Link>
           )
         if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(p)) {
           const sec = p.split(':').reduce((a, x) => a * 60 + Number(x), 0)

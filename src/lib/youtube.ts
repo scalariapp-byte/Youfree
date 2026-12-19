@@ -105,6 +105,8 @@ export const search = async (q: string, token?: string, filter: SearchFilter = '
  * puis recherches associées. Renvoie toujours une suite tant qu'il reste des idées.
  */
 export interface SearchCursor {
+  /** Phase « page du hashtag » (avant la recherche classique). */
+  tag?: boolean
   token?: string
   variant: number
   queries: string[]
@@ -114,7 +116,9 @@ export interface SearchCursor {
 export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts, cursor?: SearchCursor): Promise<{ videos: Video[]; cursor?: SearchCursor }> {
   const { ytFilters, localFilter } = await import('./searchPlus')
   const l = await local()
-  const c: SearchCursor = cursor ? { ...cursor } : { variant: 0, queries: [q], qi: 0, seen: [] }
+  // Recherche « #mot » : d'abord la vraie page du hashtag, puis la recherche classique.
+  const tags = q.match(/#[\p{L}\p{N}_]+/gu) ?? []
+  const c: SearchCursor = cursor ? { ...cursor } : { tag: tags.length > 0, variant: 0, queries: [q], qi: 0, seen: [] }
   const seen = new Set(c.seen)
   const watched = new Set([...getHistoryIds(), ...seenShortIds()])
   const lang = getSettings().lang
@@ -123,10 +127,23 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
   for (let tries = 0; tries < 4 && out.length < 8; tries++) {
     const query = c.queries[c.qi] ?? q
     let r: { videos: Video[]; next?: string }
+    const inTag = !!c.tag
     try {
-      r = await l.searchRaw(query, ytFilters(o, c.variant), c.token)
+      r = inTag ? await l.hashtag(tags[0] ?? q, c.token) : await l.searchRaw(query, ytFilters(o, c.variant), c.token)
     } catch {
       r = { videos: [] }
+    }
+    if (inTag) {
+      // Une vidéo du hashtag qui ne contient pas les autres mots de la recherche est quand même gardée.
+      const fresh = applyFilters(r.videos).filter((v) => !seen.has(v.id))
+      fresh.forEach((v) => seen.add(v.id))
+      out.push(...localFilter(fresh, o, { seen: watched, mine: (v) => langScore(`${v.title} ${v.channelTitle}`, lang) > 0 }))
+      if (r.next) c.token = r.next
+      else {
+        c.tag = false
+        c.token = undefined
+      }
+      continue
     }
     const fresh = applyFilters(r.videos).filter((v) => !seen.has(v.id))
     fresh.forEach((v) => seen.add(v.id))

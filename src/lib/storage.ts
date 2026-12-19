@@ -16,6 +16,8 @@ export interface Settings {
   myChannel?: LocalChannel | null
   /** Masquer les vidéos générées par IA. */
   hideAI?: boolean
+  /** Doublage automatique (IA) de YouTube quand il n'existe pas de version humaine dans ma langue. */
+  autoDubAI?: boolean
   /** Masquer les titres putaclic. */
   hideClickbait?: boolean
   /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */

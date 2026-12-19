@@ -13,7 +13,7 @@ export async function range(url: string, from: number, to: number) {
   const out = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
   const cr = (r.headers['Content-Range'] ?? r.headers['content-range'] ?? '') as string
-  return { bytes: out, total: Number(cr.split('/')[1]) || out.length }
+  return { bytes: out, total: Number(cr.split('/')[1]) || out.length, status: r.status }
 }
 
 /** Renvoie une URL blob: lisible par <audio>, téléchargée en morceaux parallèles. */

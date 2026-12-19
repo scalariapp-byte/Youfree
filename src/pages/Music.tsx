@@ -7,30 +7,12 @@ import { Icon } from '../components/Icon'
 import { playTracks, useMusic } from '../lib/music'
 import { AddToPlaylist } from '../components/AddToPlaylist'
 import { createPlaylist, deletePlaylist, renamePlaylist, toggleInPlaylist, usePlaylists } from '../lib/storage'
-import { removeOffline, saveAllOffline, saveOffline, useOffline } from '../lib/offline'
+import { saveAllOffline, useOffline } from '../lib/offline'
+import { OfflineBtn } from '../components/OfflineBtn'
 import { Sheet } from '../components/Sheet'
 import type { Track } from '../lib/innertube'
 
 const music = () => import('../lib/innertube')
-
-/** Bouton hors ligne d'un titre : télécharger, progression, ou enregistré (toucher pour retirer). */
-function OfflineBtn({ t }: { t: Track }) {
-  const off = useOffline()
-  const p = off.progress[t.id]
-  const [err, setErr] = useState('')
-  if (p !== undefined) return <span className="dl-pct">{p}%</span>
-  if (off.saved[t.id])
-    return (
-      <button className="icon-btn small on" onClick={() => confirm('Retirer ce titre du téléphone ?') && removeOffline(t.id)} aria-label="Enregistré hors ligne">
-        <Icon name="check" size={18} />
-      </button>
-    )
-  return (
-    <button className="icon-btn small" title={err} onClick={() => saveOffline(t).catch((e) => (setErr(e.message), alert(e.message)))} aria-label="Télécharger pour écouter hors ligne">
-      <Icon name="download" size={18} />
-    </button>
-  )
-}
 
 function TrackRow({ t, list, i, onAdd, onRemove }: { t: Track; list: Track[]; i: number; onAdd?: (t: Track) => void; onRemove?: () => void }) {
   const m = useMusic()
@@ -221,6 +203,7 @@ export function Music() {
                       +
                     </button>
                   </small>
+                  <OfflineBtn t={t} />
                 </div>
               ))}
             </div>

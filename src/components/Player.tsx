@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { clearNowPlaying, nowPlayingOwner, setNowPlaying } from '../lib/background'
 import { pauseMusic } from '../lib/music'
 import { canUseLocal } from '../lib/nativeFetch'
-import { getStreams, getStreamsOther, type Streams } from '../lib/stream'
+import { audioChoices, getStreams, getStreamsOther, pickAudio, type Streams } from '../lib/stream'
 import { audioBlobUrl, streamAudioUrl } from '../lib/blobAudio'
 import { log } from '../lib/log'
 import { netCap } from '../lib/net'
@@ -123,6 +123,31 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
     else allMedia.add(el)
     ;(v as { current: HTMLVideoElement | null }).current = el
   }, [])
+  /** Branche une piste audio (URL directe, ou téléchargée par le téléphone si les URL directes sont refusées). */
+  const attachTrack = (r: Streams, url: string, alive: () => boolean) => {
+    const fmt = r.formats.find((f) => f.url === url)
+    if (localStorage.getItem('youfree:audioBlob') === '1' && fmt) {
+      // Son progressif : démarre dès le premier morceau ; sinon piste entière en mémoire.
+      const live = streamAudioUrl(fmt.url, fmt.mime, () => alive() && audioBlobUrl(fmt.url, fmt.mime).then(setAudioSrc, () => setAudioSrc(url)))
+      if (live) setAudioSrc(live)
+      else audioBlobUrl(fmt.url, fmt.mime).then((u) => alive() && setAudioSrc(u), () => alive() && setAudioSrc(url))
+    } else setAudioSrc(url)
+  }
+  const pickTrack = (url: string) => {
+    if (!s || url === s.audio) return
+    pos.current = v.current?.currentTime ?? pos.current
+    triedA.current = []
+    readyFor.current = ''
+    const next = { ...s, audio: url }
+    setS(next)
+    attachTrack(next, url, () => true)
+  }
+  // Image qui porte déjà son propre son (HLS, format tout-en-un) + piste séparée choisie : on coupe le son de l'image.
+  const ownSound = !!s && !s.qualities.some((q) => q.url === src)
+  const muteVideo = !!(s?.audio && audioSrc && ownSound)
+  useEffect(() => {
+    if (v.current) v.current.muted = muteVideo
+  }, [muteVideo, src])
   useEffect(() => {
     let ok = true
     getStreams(id).then(
@@ -130,19 +155,15 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
         if (!ok) return
         // HLS si les flux directs plafonnent sous 480p (cas du client IOS).
         const low = !r.qualities.length || r.qualities[0].height < 480
-        if (r.hls && low && !bare) r = { ...r, audio: undefined, qualities: [], video: r.hls }
+        if (r.hls && low && !bare) {
+          // HLS ne porte que la piste d'origine : si une version dans ta langue existe, on la joue à part.
+          const dub = pickAudio(r.formats, getSettings().lang)
+          r = { ...r, audio: dub && !dub.original ? dub.url : undefined, qualities: [], video: r.hls }
+        }
         mark('flux')
         log(bare ? 'short' : 'vidéo', `${id} flux ok client=${r.client} qualités=${r.qualities.map((q) => q.height).join(',') || 'hls'} audio=${r.audio ? 'séparé' : 'aucun'} mode=${localStorage.getItem('youfree:audioBlob') === '1' ? 'blob' : 'direct'}`)
         setS(r)
-        if (r.audio) {
-          const fmt = r.formats.find((f) => f.url === r.audio)
-          if (localStorage.getItem('youfree:audioBlob') === '1' && fmt) {
-            // Son progressif : démarre dès le premier morceau ; sinon piste entière en mémoire.
-            const live = streamAudioUrl(fmt.url, fmt.mime, () => ok && audioBlobUrl(fmt.url, fmt.mime).then(setAudioSrc, () => setAudioSrc(r.audio!)))
-            if (live) setAudioSrc(live)
-            else audioBlobUrl(fmt.url, fmt.mime).then((u) => ok && setAudioSrc(u), () => ok && setAudioSrc(r.audio!))
-          } else setAudioSrc(r.audio)
-        }
+        if (r.audio) attachTrack(r, r.audio, () => ok)
         // Shorts : 1080p max (écran de téléphone) ; vidéos : qualité préférée.
         // Qualité de départ limitée par la connexion (mauvais réseau : 144p-480p).
         const cap = Math.min(bare ? Math.min(settings.quality, 1080) : settings.quality, netCap())
@@ -253,6 +274,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
       if (video.currentTime > 5) updatePosition(id, video.currentTime)
     }
   }, [s, src, audioSrc, id, start, bare, title, artist])
+  const tracks = s ? audioChoices(s.formats) : []
   if (!s) return <div className="player loading-player" />
   return (
     <div className="player" ref={box}>
@@ -305,6 +327,12 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
             // URL directe refusée : on télécharge la piste par la couche native.
             const fmt = s.formats.find((f) => f.url === s.audio)
             log(bare ? 'short' : 'vidéo', `${id} son refusé (${audioSrc.startsWith('blob:') ? 'blob' : 'direct'}) code=${a.current?.error?.code} ${fmt?.mime ?? ''}`)
+            if (ownSound && triedA.current.length >= 1) {
+              // Doublage injouable : on revient au son d'origine de la vidéo.
+              setS({ ...s, audio: undefined })
+              setAudioSrc('')
+              return
+            }
             if (!fmt) return onFail('piste audio refusée')
             localStorage.setItem('youfree:audioBlob', '1')
             // Essaie les autres pistes audio (téléchargées par le téléphone) avant le repli.
@@ -355,6 +383,25 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
               ))}
             </div>
           </label>
+          {tracks.length > 1 && (
+            <label>
+              Langue audio
+              <div className="opts">
+                {ownSound && (
+                  <button className={!s.audio ? 'on' : ''} onClick={() => (setS({ ...s, audio: undefined }), setAudioSrc(''))}>
+                    Son d’origine
+                  </button>
+                )}
+                {tracks
+                  .filter((t) => !(ownSound && t.original))
+                  .map((t) => (
+                    <button key={t.url} className={s.audio === t.url ? 'on' : ''} onClick={() => pickTrack(t.url)}>
+                      {t.label}
+                    </button>
+                  ))}
+              </div>
+            </label>
+          )}
           {s.qualities.length > 1 && (
             <label>
               Qualité

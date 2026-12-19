@@ -1306,3 +1306,10 @@ button.ms-row:active, button.ms-row.on { background: var(--surface-2); }
   width: max(calc(100cqw + 146px), calc((100cqh + 260px) * 9 / 16));
   transform: translate(-50%, -50%);
 }
+.album { position: relative; }
+.album > .icon-btn.small, .album > .dl-pct { position: absolute; top: 6px; right: 6px; background: rgb(0 0 0 / .6); color: #fff; border-radius: 50%; width: 32px; height: 32px; display: grid; place-items: center; font-size: .7rem; }
+.album > .icon-btn.small.on { background: var(--accent); }
+.np-dl { display: flex; align-items: center; gap: 8px; justify-content: center; margin: 6px 0; }
+.hashtag { color: var(--accent); }
+.tag-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.tag-chips .chip { height: 30px; color: var(--accent); }
