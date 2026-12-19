@@ -174,6 +174,22 @@ const TAB_LIST: [string, string][] = [
   ['/library', 'Bibliothèque'],
 ]
 
+/** Écran principal : une grille de tuiles, tout visible sans défiler. */
+const TILES: [Pane, string, string][] = [
+  ['quick', 'check', 'L’essentiel'],
+  ['interests', 'like', 'Mes goûts'],
+  ['content', 'block', 'Filtres et langue'],
+  ['shorts', 'shorts', 'Shorts'],
+  ['play', 'play', 'Vidéos'],
+  ['music', 'music', 'Musique'],
+  ['look', 'moon', 'Apparence'],
+  ['home', 'home', 'Personnaliser'],
+  ['notifs', 'bell', 'Notifications'],
+  ['data', 'download', 'Mes données'],
+  ['help', 'chart', 'Aide et MAJ'],
+  ['reset', 'refresh', 'Réinitialiser'],
+]
+
 const SECTION_LABELS: Record<string, string> = { continue: 'Reprendre', shorts: 'Shorts', subs: 'Nouveautés des abonnements', popular: 'Pour toi / Populaire' }
 
 /** Sur téléphone, la fenêtre de réglage couvre tout l'écran (hors de la page). */
@@ -185,7 +201,7 @@ const QUICK_KEYS: Record<string, string> = {
 }
 const COLORS: Record<string, string> = {
   interests: '#ff2d55', content: '#30b0c7', shorts: '#ff3b30', notifs: '#ff453a', home: '#5e5ce6',
-  look: '#1c1c1e', play: '#34c759', music: '#af52de', google: '#0a84ff', data: '#007aff', help: '#8e8e93',
+  quick: '#ff9500', reset: '#ff3b30', look: '#1c1c1e', play: '#34c759', music: '#af52de', google: '#0a84ff', data: '#007aff', help: '#8e8e93',
 }
 const KEYWORDS: Record<string, string> = {
   interests: 'centres d interet themes gouts recommandations accueil pour toi',
@@ -198,10 +214,12 @@ const KEYWORDS: Record<string, string> = {
   music: 'musique audio qualite robot verification jeton telechargement bloque',
   google: 'compte google gmail connexion j aime commentaires',
   data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
+  quick: 'essentiel raccourcis rapide interrupteurs mode sombre',
+  reset: 'reinitialiser remettre a zero effacer tout premiere ouverture recommencer',
   help: 'mise a jour version aide diagnostic rapport bug',
 }
 
-type Pane = 'shorts' | 'notifs' | 'interests' | 'content' | 'home' | 'look' | 'play' | 'music' | 'data' | 'help' | 'google' | null
+type Pane = 'quick' | 'reset' | 'shorts' | 'notifs' | 'interests' | 'content' | 'home' | 'look' | 'play' | 'music' | 'data' | 'help' | 'google' | null
 
 export function Settings() {
   const s = useSettings()
@@ -275,7 +293,8 @@ export function Settings() {
         ['data', 'download', 'Mes données', `${subs.length} abonnements · importer, exporter`],
       ],
     ],
-    ['Aide', [['help', 'chart', 'Mises à jour et aide', `Version ${import.meta.env.VITE_BUILD ?? 'dev'}`]]],
+    ['Aide', [['help', 'chart', 'Mises à jour et aide', `Version ${import.meta.env.VITE_BUILD ?? 'dev'}`], ['reset', 'refresh', 'Réinitialiser l’appli', 'Revenir comme à la première ouverture']]],
+    ['Raccourcis', [['quick', 'check', 'L’essentiel', 'Mode sombre, filtres, notifications…']]],
   ]
   const MENU = GROUPS.flatMap((g) => g[1])
   const title = MENU.find((m) => m[0] === pane)?.[2]
@@ -332,7 +351,19 @@ export function Settings() {
             <Icon name="fwd" size={16} />
           </button>
         )}
-        {quickShown.length > 0 && (
+        {!nq && (
+          <div className="ms-tiles">
+            {TILES.map(([k, icon, label]) => (
+              <button key={k} className={`ms-tile ${pane === k ? 'on' : ''}`} onClick={() => setPane(k)}>
+                <span className="ms-ico" style={{ background: COLORS[k as string] }}>
+                  <Icon name={icon} size={18} />
+                </span>
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {nq && quickShown.length > 0 && (
           <div className="settings-group">
             <h4>L’essentiel</h4>
             <div className="ms-list">
@@ -351,7 +382,7 @@ export function Settings() {
             </div>
           </div>
         )}
-        {groupsShown.map(([group, items]) => (
+        {nq && groupsShown.map(([group, items]) => (
           <div key={group} className="settings-group">
             <h4>{group}</h4>
             <div className="ms-list">
@@ -371,11 +402,6 @@ export function Settings() {
           </div>
         ))}
         {nq && !quickShown.length && !groupsShown.length && <p className="muted end-note">Aucun réglage pour « {q} ».</p>}
-        {!nq && (
-          <button className="btn ghost export-btn" onClick={() => exportData().then(setMsg, (e) => setMsg((e as Error).message))}>
-            <Icon name="download" size={18} /> Exporter mes données
-          </button>
-        )}
       </aside>
 
       {pane && portal(
@@ -397,6 +423,23 @@ export function Settings() {
             </>
           )}
 
+          {pane === 'quick' && (
+            <div className="ms-list">
+              {quick.filter((t) => qz.has(QUICK_KEYS[t[2]] ?? '')).map(([icon, color, label, on, set, hint]) => (
+                <div key={label} className="ms-row">
+                  <span className="ms-ico" style={{ background: color }}>
+                    <Icon name={icon} size={16} />
+                  </span>
+                  <span className="sm-text">
+                    <strong>{label}</strong>
+                    {hint && <small>{hint}</small>}
+                  </span>
+                  <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+                </div>
+              ))}
+            </div>
+          )}
+          {pane === 'reset' && <ResetPane />}
           {pane === 'notifs' && <NotifPanel />}
           {pane === 'google' && <GooglePane />}
 
@@ -680,6 +723,47 @@ function UninstallButton() {
           {note && <p className="err">{note}</p>}
         </div>
       </Sheet>
+    </>
+  )
+}
+
+/** Remet l'appli comme à la première ouverture : écran d'accueil, réglages, historique, tout. */
+function ResetPane() {
+  const [files, setFiles] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const reset = async () => {
+    if (!confirm('Tout effacer et revenir comme à la première ouverture ? Pense à « Exporter mes données » avant si tu veux garder abonnements et playlists.')) return
+    setBusy(true)
+    try {
+      if (files && isNative()) await (await import('../lib/device')).deleteDownloads()
+    } catch {
+      /* fichiers : on continue quand même */
+    }
+    try {
+      localStorage.clear()
+      sessionStorage.clear()
+      const dbs = (await indexedDB.databases?.()) ?? []
+      await Promise.all(dbs.map((d) => d.name && new Promise((r) => {
+        const q = indexedDB.deleteDatabase(d.name!)
+        q.onsuccess = q.onerror = q.onblocked = () => r(null)
+      })))
+      if (typeof caches !== 'undefined') await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
+    } finally {
+      location.replace(location.pathname + '#/')
+      location.reload()
+    }
+  }
+  return (
+    <>
+      <p>L’appli redevient comme au premier lancement : écran de bienvenue, centres d’intérêt à choisir, réglages par défaut.</p>
+      <p className="muted small-hint">Sont effacés : abonnements, historique, J’aime, Plus tard, playlists, musique hors ligne, chaînes masquées, compte Google connecté, disposition personnalisée et tous les réglages.</p>
+      {isNative() && <Toggle on={files} set={setFiles} label="Supprimer aussi les vidéos téléchargées" hint="Fichiers du dossier Youtmusic (sinon ils restent dans le téléphone)" />}
+      <button className="btn danger" disabled={busy} onClick={reset}>
+        <Icon name="refresh" size={18} /> {busy ? 'Réinitialisation…' : 'Réinitialiser l’appli'}
+      </button>
+      <button className="btn ghost" onClick={() => exportData().then((m) => alert(m), (e) => alert((e as Error).message))}>
+        <Icon name="download" size={18} /> Exporter mes données d’abord
+      </button>
     </>
   )
 }

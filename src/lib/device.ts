@@ -11,6 +11,9 @@ const Device = registerPlugin<{
   uninstall(): Promise<void>
 }>('Device')
 
+/** Supprime les vidéos, musiques et exports enregistrés par l'appli. */
+export const deleteDownloads = () => Device.deleteFiles()
+
 /** Vidéos, musiques et exports enregistrés par l'appli dans les dossiers du téléphone. */
 export const filesInfo = () => (native() ? Device.filesInfo() : Promise.resolve({ count: 0, bytes: 0 }))
 

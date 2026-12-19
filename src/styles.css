@@ -1397,3 +1397,17 @@ body:has(.music-bar) .mini-video { bottom: calc(var(--tab) + 96px + env(safe-are
 .uninstall .err { color: #ff453a; }
 .no-topbar .topbar { display: none; }
 .no-topbar .content { padding-top: calc(env(safe-area-inset-top) + 8px); }
+/* Réglages : grille de tuiles, tout tient sur un écran */
+.ms-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ms-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 10px 4px;
+  border-radius: 14px; border: .5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: .8rem; font-weight: 500; text-align: center; line-height: 1.15;
+}
+.ms-tile .ms-ico { width: 34px; height: 34px; border-radius: 9px; }
+.ms-tile:active, .ms-tile.on { background: var(--surface-2); }
+.mac-settings .page-title { margin: 0 0 8px; }
+.mac-settings .ms-search { margin-bottom: 10px; }
+.mac-settings .ms-account { padding: 8px 12px; margin-bottom: 10px; }
+.mac-settings .ms-account img, .mac-settings .ms-avatar { width: 38px; height: 38px; }
+:root[data-theme='oled'] .ms-tile { background: #000; border-color: rgb(255 255 255 / .12); }
+@media (max-height: 700px) { .ms-tile { min-height: 64px; padding: 6px 4px; } .ms-tile .ms-ico { width: 28px; height: 28px; } }
