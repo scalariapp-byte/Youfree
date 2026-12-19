@@ -1395,3 +1395,5 @@ body:has(.music-bar) .mini-video { bottom: calc(var(--tab) + 96px + env(safe-are
 .btn.danger { background: #ff3b30; color: #fff; border-color: transparent; }
 .danger-text { color: #ff453a; }
 .uninstall .err { color: #ff453a; }
+.no-topbar .topbar { display: none; }
+.no-topbar .content { padding-top: calc(env(safe-area-inset-top) + 8px); }

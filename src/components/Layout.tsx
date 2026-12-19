@@ -193,8 +193,9 @@ export function Layout({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Réglages : pas de barre du haut (recherche vidéo, bouton Réglages) ; la page a sa propre recherche.
   return (
-    <div className={`app ${immersive ? 'immersive' : ''}`}>
+    <div className={`app ${immersive ? 'immersive' : ''} ${pathname === '/settings' ? 'no-topbar' : ''}`}>
       <header className={`topbar ${searching ? 'searching' : ''}`}>
         {searching ? (
           <>
