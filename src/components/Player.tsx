@@ -10,6 +10,9 @@ import { audioChoices, getStreams, getStreamsOther, type Streams } from '../lib/
 import { audioBlobUrl, streamAudioUrl } from '../lib/blobAudio'
 import { log } from '../lib/log'
 import { netCap } from '../lib/net'
+import { localFetch } from '../lib/nativeFetch'
+import { SB_CATEGORIES, emitTime, skipCats, sponsorSegments, type Segment } from '../lib/extras'
+import { useGestures } from './PlayerGestures'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare global {
@@ -93,6 +96,10 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
   }
   const [src, setSrc] = useState('')
   const [panel, setPanel] = useState(false)
+  // Sous-titres (fichier VTT en mémoire) et passages SponsorBlock.
+  const [cc, setCc] = useState<{ key: string; src: string; lang: string } | null>(null)
+  const [segs, setSegs] = useState<Segment[]>([])
+  const skipped = useRef(new Set<number>())
   const [audioSrc, setAudioSrc] = useState('')
   const [hlsTracks, setHlsTracks] = useState<{ url: string; label: string; original: boolean; ai: boolean; lang: string; mime: string }[]>([])
   const readyFor = useRef('')
@@ -300,6 +307,69 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
       if (video.currentTime > 5) updatePosition(id, video.currentTime)
     }
   }, [s, src, audioSrc, id, start, bare, title, artist])
+  // SponsorBlock : récupéré dès le montage (n'attend pas les flux).
+  useEffect(() => {
+    let ok = true
+    skipped.current = new Set()
+    sponsorSegments(id).then((l) => ok && setSegs(l), () => {})
+    return () => void (ok = false)
+  }, [id])
+  // Saut demandé par la page (chapitre, horodatage).
+  useEffect(() => {
+    const f = (e: Event) => {
+      const t = (e as CustomEvent<number>).detail
+      if (v.current) (v.current.currentTime = t), v.current.play().catch(() => {})
+    }
+    window.addEventListener('youfree:seek', f)
+    return () => window.removeEventListener('youfree:seek', f)
+  }, [])
+  /** Charge une piste de sous-titres (éventuellement traduite par YouTube) en fichier VTT local. */
+  const loadCaption = async (key: string, url: string, lang: string, tlang?: string) => {
+    if (!key) return setCc(null)
+    try {
+      const u = new URL(url)
+      u.searchParams.set('fmt', 'vtt')
+      if (tlang) u.searchParams.set('tlang', tlang)
+      const r = await localFetch(u.toString())
+      const text = await r.text()
+      if (!r.ok || !text.startsWith('WEBVTT')) throw new Error(`HTTP ${r.status}`)
+      setCc({ key, src: URL.createObjectURL(new Blob([text], { type: 'text/vtt' })), lang: tlang ?? lang })
+    } catch (e) {
+      log('vidéo', `${id} sous-titres KO : ${(e as Error).message}`)
+      window.dispatchEvent(new CustomEvent('youfree:toast', { detail: 'Sous-titres indisponibles pour cette vidéo' }))
+    }
+  }
+  // Sous-titres activés : ta langue (créateur, puis automatiques), sinon traduction automatique.
+  useEffect(() => {
+    if (!s?.captions?.length || cc || !getSettings().captions || bare) return
+    const lang = getSettings().lang
+    const list = s.captions
+    const mine = list.find((c) => c.lang.startsWith(lang) && !c.auto) ?? list.find((c) => c.lang.startsWith(lang))
+    if (mine) loadCaption(`${mine.lang}${mine.auto ? '-a' : ''}`, mine.url, mine.lang)
+    else loadCaption(`tr-${lang}`, (list.find((c) => !c.auto) ?? list[0]).url, list[0].lang, lang)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s?.captions])
+  useEffect(() => () => void (cc && URL.revokeObjectURL(cc.src)), [cc])
+  const onTime = (el: HTMLVideoElement) => {
+    const t = el.currentTime
+    emitTime(id, t, el.duration || 0)
+    const cats = skipCats()
+    segs.forEach((g, i) => {
+      if (!cats.includes(g.category) || t < g.start || t >= g.end - 0.3) return
+      if (g.action === 'mute') {
+        el.muted = true
+        return
+      }
+      if (skipped.current.has(i)) return
+      skipped.current.add(i)
+      el.currentTime = g.end
+      const label = SB_CATEGORIES.find((c) => c[0] === g.category)?.[1] ?? 'Passage'
+      window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `${label} sauté (${Math.round(g.end - g.start)} s)` }))
+    })
+    // Fin d'un passage « couper le son » : on remet le son (sauf si une piste séparée joue).
+    if (el.muted && !muteVideo && !segs.some((g) => g.action === 'mute' && cats.includes(g.category) && t >= g.start && t < g.end)) el.muted = false
+  }
+  const gest = useGestures(v, box, bare, !!s)
   const tracks = !s ? [] : src === s.hls && s.hls ? hlsTracks : audioChoices(s.formats)
   if (!s) return <div className="player loading-player" />
   return (
@@ -315,7 +385,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
         onClick={bare ? (e) => (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause()) : undefined}
         loop={loop || looping}
         style={{ objectFit: bare ? 'cover' : settings.fit }}
-        onLoadedMetadata={(e) => ((e.currentTarget.playbackRate = settings.speed), mark('métadonnées'))}
+        onLoadedMetadata={(e) => ((e.currentTarget.playbackRate = settings.speed), localStorage.setItem('youfree:speedNow', String(settings.speed)), mark('métadonnées'))}
+        onTimeUpdate={(e) => onTime(e.currentTarget)}
         onPlaying={() => (mark('première image'), log(bare ? 'short' : 'vidéo', `${id} image ok, son ${a.current ? (a.current.paused ? 'EN PAUSE' : 'joue') : 'absent'}`))}
         onEnded={() => (updatePosition(id, 0), onEnded?.())}
         onError={() => {
@@ -330,7 +401,10 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
             setSrc(rest[0].url)
           } else onFail('lecture refusée par le serveur vidéo')
         }}
-      />
+      >
+        {cc && <track key={cc.key} kind="subtitles" src={cc.src} srcLang={cc.lang} label="Sous-titres" default />}
+      </video>
+      {gest}
       {s.audio && audioSrc && (
         <audio
           ref={audioRef}
@@ -399,11 +473,43 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
       )}
       {panel && (
         <div className="player-panel" onClick={(e) => e.stopPropagation()}>
+          {!!s.captions?.length && (
+            <label>
+              Sous-titres
+              <div className="opts">
+                <button className={!cc ? 'on' : ''} onClick={() => (setCc(null), saveSettings({ captions: false }))}>
+                  Non
+                </button>
+                {s.captions.map((c) => {
+                  const key = `${c.lang}${c.auto ? '-a' : ''}`
+                  return (
+                    <button key={key} className={cc?.key === key ? 'on' : ''} onClick={() => (loadCaption(key, c.url, c.lang), saveSettings({ captions: true }))}>
+                      {c.name}
+                      {c.auto ? ' (auto)' : ''}
+                    </button>
+                  )
+                })}
+                {!s.captions.some((c) => c.lang.startsWith(settings.lang)) && (
+                  <button className={cc?.key === `tr-${settings.lang}` ? 'on' : ''} onClick={() => (loadCaption(`tr-${settings.lang}`, s.captions![0].url, s.captions![0].lang, settings.lang), saveSettings({ captions: true }))}>
+                    Traduits en français
+                  </button>
+                )}
+              </div>
+            </label>
+          )}
+          {segs.length > 0 && (
+            <label>
+              SponsorBlock
+              <span className="muted small-hint">
+                {segs.length} passage(s) repéré(s) : {[...new Set(segs.map((g) => SB_CATEGORIES.find((c) => c[0] === g.category)?.[1]))].join(', ')}
+              </span>
+            </label>
+          )}
           <label>
             Vitesse
             <div className="opts">
               {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((r) => (
-                <button key={r} className={settings.speed === r ? 'on' : ''} onClick={() => (saveSettings({ speed: r }), v.current && (v.current.playbackRate = r))}>
+                <button key={r} className={settings.speed === r ? 'on' : ''} onClick={() => (saveSettings({ speed: r }), localStorage.setItem('youfree:speedNow', String(r)), v.current && (v.current.playbackRate = r))}>
                   {r}×
                 </button>
               ))}
@@ -538,10 +644,31 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
         const t = player?.getCurrentTime?.()
         if (typeof t === 'number' && t > 5) updatePosition(id, t)
       }, 5000)
+      // Temps publié chaque seconde (chapitres) + sauts SponsorBlock.
+      tick = window.setInterval(() => {
+        const t = player?.getCurrentTime?.()
+        if (typeof t !== 'number') return
+        emitTime(id, t, player?.getDuration?.() || 0)
+        const cats = skipCats()
+        segsE.forEach((g, i) => {
+          if (g.action !== 'skip' || !cats.includes(g.category) || t < g.start || t >= g.end - 0.3 || doneE.has(i)) return
+          doneE.add(i)
+          player.seekTo?.(g.end, true)
+          window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `${SB_CATEGORIES.find((c) => c[0] === g.category)?.[1] ?? 'Passage'} sauté` }))
+        })
+      }, 1000)
     })
+    let tick: number | undefined
+    let segsE: Segment[] = []
+    const doneE = new Set<number>()
+    sponsorSegments(id).then((l) => (segsE = l), () => {})
+    const onSeek = (e: Event) => player?.seekTo?.((e as CustomEvent<number>).detail, true)
+    window.addEventListener('youfree:seek', onSeek)
     return () => {
       cancelled = true
       clearInterval(timer)
+      clearInterval(tick)
+      window.removeEventListener('youfree:seek', onSeek)
       try {
         const t = player?.getCurrentTime?.()
         if (typeof t === 'number' && t > 5) updatePosition(id, t)

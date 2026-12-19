@@ -20,6 +20,11 @@ export interface Settings {
   autoDubAI?: boolean
   /** Vérification « je ne suis pas un robot » automatique (jeton YouTube). */
   antiBot?: boolean
+  /** SponsorBlock : sauter les passages sponsorisés (et autres catégories choisies). */
+  sponsorBlock?: boolean
+  sbCategories?: import('./extras').SbCategory[]
+  /** Afficher le nombre de « Je n'aime pas » (Return YouTube Dislike). */
+  showDislikes?: boolean
   /** Masquer les titres putaclic. */
   hideClickbait?: boolean
   /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */

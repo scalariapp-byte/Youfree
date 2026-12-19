@@ -97,7 +97,7 @@ export async function verifyHuman(force = false): Promise<boolean> {
  * Flux d'une vidéo par un client « navigateur », avec jeton anti-robot.
  * Renvoie null si la vérification a échoué récemment (on n'attend pas pour rien).
  */
-export async function potStreams(id: string): Promise<{ formats: any[]; hls?: string; client: string } | null> {
+export async function potStreams(id: string): Promise<{ formats: any[]; hls?: string; client: string; captions: any[] } | null> {
   if (getSettings().antiBot === false) return null
   if (failedAt && Date.now() - failedAt < 10 * 60_000) return null
   let s
@@ -139,7 +139,8 @@ export async function potStreams(id: string): Promise<{ formats: any[]; hls?: st
           return null
         }
       }
-      return { formats, hls: sd.hls_manifest_url, client: `${client}+jeton` }
+      const captions = (info.captions?.caption_tracks ?? []).map((c: any) => ({ url: c.base_url, lang: c.language_code ?? '', name: c.name?.text ?? c.name?.toString?.() ?? c.language_code ?? '', auto: c.kind === 'asr' }))
+      return { formats, hls: sd.hls_manifest_url, client: `${client}+jeton`, captions }
     } catch (e) {
       last = e as Error
     }

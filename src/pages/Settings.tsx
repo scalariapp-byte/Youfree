@@ -17,6 +17,7 @@ import { GooglePane } from '../components/GoogleAccount'
 import { useAccount } from '../lib/google'
 import { DragList } from '../components/DragList'
 import { ZoneEditor } from '../components/ZoneEditor'
+import { SB_CATEGORIES, SB_DEFAULT } from '../lib/extras'
 import { RobotCheck } from '../components/RobotCheck'
 import { ZONES, useZone, type Zone } from '../lib/layout'
 import { NotifPanel } from '../components/NotifPanel'
@@ -191,7 +192,7 @@ const KEYWORDS: Record<string, string> = {
   notifs: 'notifications alertes nouvelles videos chaines',
   home: 'personnaliser disposition emplacement deplacer retirer masquer cacher boutons accueil onglets ordre sections dock barre',
   look: 'theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
-  play: 'video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia',
+  play: 'video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia sponsorblock sponsor sauter intro gestes sous-titres',
   music: 'musique audio qualite robot verification jeton telechargement bloque',
   google: 'compte google gmail connexion j aime commentaires',
   data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
@@ -515,6 +516,21 @@ export function Settings() {
               <Choice value={s.speed} set={(v) => saveSettings({ speed: v })} options={[[0.75, '0,75×'], [1, '1×'], [1.25, '1,25×'], [1.5, '1,5×'], [2, '2×']]} />
               <label>Image</label>
               <Choice value={s.fit} set={(v) => saveSettings({ fit: v })} options={[['contain', 'Ajuster'], ['cover', 'Remplir']]} />
+              <label>SponsorBlock (sauter les passages inutiles)</label>
+              <Toggle on={s.sponsorBlock !== false} set={(v) => saveSettings({ sponsorBlock: v })} label="Sauter automatiquement" hint="Passages repérés par la communauté SponsorBlock" />
+              {s.sponsorBlock !== false && (
+                <div className="filter-opts sb-cats">
+                  {SB_CATEGORIES.map(([k, l, color]) => {
+                    const on = (s.sbCategories ?? SB_DEFAULT).includes(k)
+                    return (
+                      <button key={k} className={`chip ${on ? 'on' : ''}`} onClick={() => saveSettings({ sbCategories: on ? (s.sbCategories ?? SB_DEFAULT).filter((x) => x !== k) : [...(s.sbCategories ?? SB_DEFAULT), k] })}>
+                        <i className="sb-dot" style={{ background: color }} /> {l}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              <p className="muted small-hint">Gestes : double toucher à gauche/droite = −10 s/+10 s · glisser à gauche = luminosité, à droite = volume · appui long = 2× · pincer = remplir l’écran.</p>
               <label>Langue de la vidéo (doublages)</label>
               <p className="muted small-hint">Quand le créateur a ajouté une version française (comme MrBeast), elle est choisie automatiquement. Les autres langues sont dans ⚙ du lecteur → Langue audio.</p>
               <Toggle on={!!s.autoDubAI} set={(v) => saveSettings({ autoDubAI: v })} label="Doublage automatique (IA) si pas de VF" hint="Utilise la traduction vocale générée par YouTube quand il n’existe pas de version française humaine" />

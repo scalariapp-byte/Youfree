@@ -1,3 +1,5 @@
+import { VideoExtras } from '../components/VideoExtras'
+import { dislikes, seekTo } from '../lib/extras'
 import { useZone } from '../lib/layout'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -20,7 +22,6 @@ import { Avatar } from '../components/Layout'
 function Linkified({ text }: { text: string }) {
   // Liens cliquables + horodatages (ex. 12:34) qui relancent la vidéo au bon moment.
   const parts = text.split(/(https?:\/\/[^\s]+|\b\d{1,2}:\d{2}(?::\d{2})?\b|#[\p{L}\p{N}_]+)/gu)
-  const [, setParams] = useSearchParams()
   return (
     <>
       {parts.map((p, i) => {
@@ -39,7 +40,7 @@ function Linkified({ text }: { text: string }) {
         if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(p)) {
           const sec = p.split(':').reduce((a, x) => a * 60 + Number(x), 0)
           return (
-            <a key={i} href="#" onClick={(e) => (e.preventDefault(), setParams({ t: String(sec) }))}>
+            <a key={i} href="#" onClick={(e) => (e.preventDefault(), seekTo(sec), window.scrollTo({ top: 0, behavior: 'smooth' }))}>
               {p}
             </a>
           )
@@ -75,6 +76,7 @@ export function Watch() {
     [v?.channelId, id],
   )
   const comments = useAsync(() => getComments(id), [id], `cm:${id}`)
+  const dis = useAsync(() => (wz.has('dislikes') ? dislikes(id) : Promise.resolve(null)), [id])
 
   useEffect(() => {
     if (v) recordWatch(toStored(v))
@@ -103,6 +105,7 @@ export function Watch() {
         <Player key={`${id}-${tParam ?? ''}`} id={id} start={start} title={v ? decode(v.title) : ''} artist={v?.channelTitle} onEnded={() => autoplay && next && nav(`/watch/${next.id}`)} />
         {v && (
           <>
+            <VideoExtras id={id} description={v.description} />
             <h1 className="watch-title">
               <Tr text={decode(v.title)} />
             </h1>
@@ -129,6 +132,14 @@ export function Watch() {
                   if (k === 'likes') return v.likes > 0 ? (
                     <span key={k} className="pill">
                       <Icon name="like" size={18} /> {compact(v.likes)}
+                    </span>
+                  ) : null
+                  if (k === 'dislikes') return dis.data ? (
+                    <span key={k} className="pill" title="Estimation Return YouTube Dislike">
+                      <span className="flip">
+                        <Icon name="like" size={18} />
+                      </span>{' '}
+                      {compact(dis.data.dislikes)}
                     </span>
                   ) : null
                   if (k === 'like') return (

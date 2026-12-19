@@ -58,6 +58,20 @@ export function audioChoices(formats: Fmt[]) {
     })
     .sort((a, b) => Number(b.original) - Number(a.original) || Number(a.ai) - Number(b.ai) || a.label.localeCompare(b.label))
 }
+export interface Caption {
+  url: string
+  lang: string
+  name: string
+  auto: boolean
+}
+const toCaptions = (info: any): Caption[] =>
+  (info?.captions?.caption_tracks ?? []).map((c: any) => ({
+    url: c.base_url,
+    lang: c.language_code ?? '',
+    name: c.name?.text ?? c.name?.toString?.() ?? c.language_code ?? '',
+    auto: c.kind === 'asr',
+  }))
+
 export interface Streams {
   video: string
   audio?: string
@@ -69,6 +83,8 @@ export interface Streams {
   hls?: string
   /** Adresse HLS brute (même si le lecteur ne sait pas la lire : utile pour télécharger). */
   hlsRaw?: string
+  /** Sous-titres proposés par YouTube (créateur ou automatiques). */
+  captions?: Caption[]
   /** Durée de chaque tentative de récupération des flux (diagnostic de lenteur). */
   timings: string[]
 }
@@ -92,17 +108,20 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
   for (let client of order) {
     try {
       let sd: any
+      let captions: Caption[] = []
       if (client === 'POT') {
         const { potStreams } = await import('./potoken')
         const r = await potStreams(id).catch((e) => (errors.push(`jeton : ${(e as Error).message}`), null))
         lap('réponse jeton')
         if (!r) continue
         sd = { formats: r.formats, adaptive_formats: [], hls_manifest_url: r.hls }
+        captions = r.captions
         client = r.client
       } else {
         const info: any = await yt.getBasicInfo(id, { client: client as (typeof CLIENTS)[number] })
         lap(`réponse ${client}`)
         sd = info.streaming_data
+        captions = toCaptions(info)
         if (sd && !skip) localStorage.setItem('youfree:client', client)
         if (!sd) throw new Error(info.playability_status?.reason || info.playability_status?.status || 'pas de flux')
       }
@@ -137,11 +156,11 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
       const qualities = [...byH.values()].sort((a, b) => b.height - a.height).map((f) => ({ height: f.height, url: f.url }))
       if (audio && qualities.length) {
         const pick = qualities.find((q) => q.height <= 720) ?? qualities[qualities.length - 1]
-        return { video: pick.url, audio: audio.url, height: pick.height, qualities, formats, client, hls, hlsRaw, timings }
+        return { video: pick.url, audio: audio.url, height: pick.height, qualities, formats, client, hls, hlsRaw, captions, timings }
       }
       const prog = formats.filter((f) => f.audio && f.video).sort((a, b) => b.height - a.height)[0]
       if (!prog && !hls) throw new Error('aucun format lisible')
-      return { video: prog?.url ?? hls!, height: prog?.height ?? 720, qualities: prog ? [{ height: prog.height, url: prog.url }] : [], formats, client, hls, hlsRaw, timings }
+      return { video: prog?.url ?? hls!, height: prog?.height ?? 720, qualities: prog ? [{ height: prog.height, url: prog.url }] : [], formats, client, hls, hlsRaw, captions, timings }
     } catch (e) {
       errors.push(`${client}: ${(e as Error).message}`)
       lap(`échec ${client}`)
