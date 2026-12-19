@@ -86,14 +86,26 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
   const t0 = performance.now()
   const lap = (label: string) => timings.push(`${label} : ${Math.round(performance.now() - t0)} ms`)
   const best = localStorage.getItem('youfree:client')
-  const order = (best ? [best, ...CLIENTS.filter((c) => c !== best)] : [...CLIENTS]).filter((c) => c !== skip)
-  for (const client of order as (typeof CLIENTS)[number][]) {
+  const order: string[] = (best && best !== 'POT' ? [best, ...CLIENTS.filter((c) => c !== best)] : [...CLIENTS]).filter((c) => c !== skip)
+  // Avec le jeton « je ne suis pas un robot » : flux complets (toutes qualités, pistes audio sans 403).
+  if (skip !== 'POT' && !skip?.includes('jeton')) order.unshift('POT')
+  for (let client of order) {
     try {
-      const info: any = await yt.getBasicInfo(id, { client })
-      lap(`réponse ${client}`)
-      const sd = info.streaming_data
-      if (sd && !skip) localStorage.setItem('youfree:client', client)
-      if (!sd) throw new Error(info.playability_status?.reason || info.playability_status?.status || 'pas de flux')
+      let sd: any
+      if (client === 'POT') {
+        const { potStreams } = await import('./potoken')
+        const r = await potStreams(id).catch((e) => (errors.push(`jeton : ${(e as Error).message}`), null))
+        lap('réponse jeton')
+        if (!r) continue
+        sd = { formats: r.formats, adaptive_formats: [], hls_manifest_url: r.hls }
+        client = r.client
+      } else {
+        const info: any = await yt.getBasicInfo(id, { client: client as (typeof CLIENTS)[number] })
+        lap(`réponse ${client}`)
+        sd = info.streaming_data
+        if (sd && !skip) localStorage.setItem('youfree:client', client)
+        if (!sd) throw new Error(info.playability_status?.reason || info.playability_status?.status || 'pas de flux')
+      }
       const formats: Fmt[] = [...(sd.formats ?? []), ...(sd.adaptive_formats ?? [])]
         .filter((f: any) => f.url)
         .filter((f: any) => !f.is_descriptive)

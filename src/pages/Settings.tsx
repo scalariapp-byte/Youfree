@@ -17,6 +17,7 @@ import { GooglePane } from '../components/GoogleAccount'
 import { useAccount } from '../lib/google'
 import { DragList } from '../components/DragList'
 import { ZoneEditor } from '../components/ZoneEditor'
+import { RobotCheck } from '../components/RobotCheck'
 import { ZONES, useZone, type Zone } from '../lib/layout'
 import { NotifPanel } from '../components/NotifPanel'
 
@@ -191,7 +192,7 @@ const KEYWORDS: Record<string, string> = {
   home: 'personnaliser disposition emplacement deplacer retirer masquer cacher boutons accueil onglets ordre sections dock barre',
   look: 'theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
   play: 'video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia',
-  music: 'musique audio qualite',
+  music: 'musique audio qualite robot verification jeton telechargement bloque',
   google: 'compte google gmail connexion j aime commentaires',
   data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
   help: 'mise a jour version aide diagnostic rapport bug',
@@ -526,6 +527,8 @@ export function Settings() {
 
           {pane === 'music' && (
             <>
+              <RobotCheck />
+              <Toggle on={s.antiBot !== false} set={(v) => saveSettings({ antiBot: v })} label="Vérification automatique" hint="Refait la vérification toute seule quand YouTube la redemande" />
               <label>Qualité audio</label>
               <Choice value={s.audioQuality} set={(v) => saveSettings({ audioQuality: v })} options={[['high', 'Haute'], ['low', 'Économie de données']]} />
             </>

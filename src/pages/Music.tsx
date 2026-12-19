@@ -9,6 +9,7 @@ import { AddToPlaylist } from '../components/AddToPlaylist'
 import { createPlaylist, deletePlaylist, renamePlaylist, toggleInPlaylist, usePlaylists } from '../lib/storage'
 import { saveAllOffline, useOffline } from '../lib/offline'
 import { OfflineBtn } from '../components/OfflineBtn'
+import { RobotCheck } from '../components/RobotCheck'
 import { Sheet } from '../components/Sheet'
 import type { Track } from '../lib/innertube'
 
@@ -140,6 +141,7 @@ export function Music() {
         )
       ) : (
         <>
+        <RobotCheck compact />
         {mz.keys.map((k) => (
           <Fragment key={k}>
             {k === 'playlists' ? (

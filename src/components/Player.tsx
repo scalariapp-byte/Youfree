@@ -65,12 +65,20 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, paused, 
     }
     if (cur && rescue.current <= 1) {
       rescue.current = 2
+      if (cur.client.includes('jeton')) import('../lib/potoken').then((m) => m.markPotBad(why))
       log(bare ? 'short' : 'vidéo', `${id} ${why} → essai d'un autre client que ${cur.client}`)
       getStreamsOther(id, cur.client).then(
         (r) => {
           triedA.current = []
           triedQ.current = []
           readyFor.current = ''
+          // Client à faible qualité directe (IOS) : HLS, qui marche sans jeton.
+          if (r.hls && !bare && (!r.qualities.length || r.qualities[0].height < 480)) {
+            setAudioSrc('')
+            setS({ ...r, audio: undefined, qualities: [], video: r.hls })
+            setSrc(r.hls)
+            return
+          }
           setS(r)
           setSrc((r.qualities.find((q) => q.height <= 1080) ?? r.qualities[r.qualities.length - 1])?.url ?? r.video)
           const fmt = r.formats.find((f) => f.url === r.audio)

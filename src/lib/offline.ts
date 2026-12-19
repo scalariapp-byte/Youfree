@@ -131,29 +131,33 @@ export async function saveOffline(t: PlaylistTrack) {
   const errors: string[] = []
   try {
     const { getStreamsOther } = await import('./stream')
-    // 1. Flux HLS : le seul que YouTube sert sans jeton anti-robot (les pistes audio directes renvoient 403).
-    const s0 = await getStreams(t.id)
-    if (s0.hlsRaw) {
+    const viaHls = async (hlsUrl?: string) => {
+      if (!hlsUrl) return false
       try {
         const { downloadHlsAudio } = await import('./hls')
         const { getSettings } = await import('./storage')
-        const blob = await downloadHlsAudio(s0.hlsRaw, getSettings().lang, false, (pct) => ((progress = { ...progress, [t.id]: pct }), emit()))
+        const blob = await downloadHlsAudio(hlsUrl, getSettings().lang, false, (pct) => ((progress = { ...progress, [t.id]: pct }), emit()))
         if (!(await playable(blob))) throw new Error(`fichier illisible (${blob.type})`)
         await tx('readwrite', (st) => st.put({ id: t.id, blob, track: t, size: blob.size, at: Date.now() } satisfies Saved))
         saved = { ...saved, [t.id]: { track: t, size: blob.size } }
         lastOfflineError = ''
-        return
+        return true
       } catch (e) {
         errors.push(`HLS : ${(e as Error).message}`)
         progress = { ...progress, [t.id]: 0 }
         emit()
+        return false
       }
     }
+    // Flux HLS : servi sans jeton anti-robot (les pistes audio directes sans jeton renvoient 403).
+    const s0 = await getStreams(t.id)
+    if (!s0.client.includes('jeton') && (await viaHls(s0.hlsRaw))) return
     const tried = new Set<string>()
     // Toutes les pistes audio du premier client, puis celles d'un autre client si besoin.
     for (let round = 0; round < 2; round++) {
       const s = round === 0 ? await getStreams(t.id) : await getStreamsOther(t.id, (await getStreams(t.id)).client).catch((e) => (errors.push((e as Error).message), null))
       if (!s) break
+      if (round === 1 && (await viaHls(s.hlsRaw))) return
       const cands = s.formats
         .filter((x) => x.audio && !x.video && !x.aiDub && !tried.has(x.url))
         .sort((x, y) => Number(!!y.original) - Number(!!x.original) || (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))

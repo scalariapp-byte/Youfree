@@ -1313,3 +1313,12 @@ button.ms-row:active, button.ms-row.on { background: var(--surface-2); }
 .hashtag { color: var(--accent); }
 .tag-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .tag-chips .chip { height: 30px; color: var(--accent); }
+/* Je ne suis pas un robot */
+.robot-check { border: .5px solid var(--border); background: var(--surface); border-radius: 12px; padding: 12px; margin: 0 0 14px; }
+.robot-row { display: flex; align-items: center; gap: 12px; }
+.robot-row .btn { flex: none; height: 36px; }
+.robot-box { flex: none; width: 28px; height: 28px; border-radius: 6px; border: 2px solid var(--muted); display: grid; place-items: center; font-weight: 700; color: #fff; }
+.robot-check.ok .robot-box { background: #34c759; border-color: #34c759; }
+.robot-check.error { border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.robot-check.error small { color: var(--danger); }
+.spinner.small { width: 16px; height: 16px; border-width: 2px; }

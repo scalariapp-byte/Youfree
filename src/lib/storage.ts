@@ -18,6 +18,8 @@ export interface Settings {
   hideAI?: boolean
   /** Doublage automatique (IA) de YouTube quand il n'existe pas de version humaine dans ma langue. */
   autoDubAI?: boolean
+  /** Vérification « je ne suis pas un robot » automatique (jeton YouTube). */
+  antiBot?: boolean
   /** Masquer les titres putaclic. */
   hideClickbait?: boolean
   /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */

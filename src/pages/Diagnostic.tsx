@@ -106,6 +106,20 @@ export function Diagnostic() {
         const v = await local.playlistVideos('UU4QobU6STFB0P71PMvOGN5A')
         return `${c.title} | ${c.subscribers} abonnés | ${v.videos.length} vidéos`
       })
+      await step('Je ne suis pas un robot (jeton YouTube)', async () => {
+        const { verifyHuman, botState, potStreams } = await import('../lib/potoken')
+        const ok = await verifyHuman(true)
+        if (!ok) throw new Error(botState().message)
+        const r = await potStreams('jNQXAC9IVRw')
+        const st = await import('../lib/stream').then((m) => m.getStreamsOther('jNQXAC9IVRw', 'aucun'))
+        const aud = st.formats.find((f) => f.audio && !f.video)
+        let big = 'pas de piste audio'
+        if (aud) {
+          const { range } = await import('../lib/blobAudio')
+          big = await range(aud.url, 0, (1 << 20) - 1).then((x) => `1 Mo de son reçu (HTTP ${x.status}, ${x.bytes.length} octets)`, (e) => `son refusé : ${(e as Error).message}`)
+        }
+        return `vérification ok · ${r?.client ?? '?'} : ${r?.formats.length ?? 0} formats · flux utilisé : ${st.client}, qualités ${st.qualities.map((q) => q.height).join(',')}\n${big}`
+      })
       await step('Musique (lecture directe)', async () => {
         const l = await import('../lib/innertube')
         const t = (await l.musicSearch('stromae'))[0]
