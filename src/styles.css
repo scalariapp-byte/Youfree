@@ -1414,7 +1414,8 @@ body:has(.music-bar) .mini-video { bottom: calc(var(--tab) + 96px + env(safe-are
 /* Shorts : pause visible, double toucher ±5 s, barre de progression à glisser */
 .short-tap { position: absolute; inset: 0; z-index: 3; }
 .short-paused { position: absolute; left: 50%; top: 50%; z-index: 4; transform: translate(-50%, -50%); width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; padding-left: 5px; color: #fff; background: rgb(0 0 0 / .45); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); pointer-events: none; animation: hudIn .15s ease-out; }
-.short-seek { position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; height: 26px; display: flex; align-items: flex-end; padding: 0 10px 6px; touch-action: none; cursor: pointer; }
+.short-seek { position: absolute; left: 0; right: 0; bottom: 0; z-index: 11; height: 24px; display: flex; align-items: flex-end; padding: 0 10px 6px; touch-action: pan-y; cursor: pointer; }
+.short-tap { touch-action: pan-y; }
 .short-seek-track { position: relative; flex: 1; height: 3px; border-radius: 3px; background: rgb(255 255 255 / .3); transition: height .15s; }
 .short-seek-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: #fff; }
 .short-seek-knob { position: absolute; top: 50%; width: 0; height: 0; border-radius: 50%; background: #fff; transform: translate(-50%, -50%); transition: width .15s, height .15s; }

@@ -785,6 +785,7 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
   const [drag, setDrag] = useState<number | null>(null)
   const [hud, setHud] = useState<{ text: string; side: 'l' | 'r'; key: number } | null>(null)
   const bar = useRef<HTMLDivElement>(null)
+  const press = useRef<{ x: number; y: number; id: number } | null>(null)
   const tap = useRef<{ t: number; side: string; timer?: number }>({ t: 0, side: '' })
   useEffect(() => {
     const tick = () => {
@@ -843,15 +844,26 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
         <div
           className={`short-seek ${drag !== null || st.p ? 'big' : ''}`}
           ref={bar}
-          onPointerDown={(e) => (e.currentTarget.setPointerCapture(e.pointerId), setDrag(frac(e.clientX)))}
-          onPointerMove={(e) => drag !== null && setDrag(frac(e.clientX))}
+          // Glisser à l'horizontale = avancer / reculer ; à la verticale = Short suivant (défilement normal).
+          onPointerDown={(e) => (press.current = { x: e.clientX, y: e.clientY, id: e.pointerId })}
+          onPointerMove={(e) => {
+            const p0 = press.current
+            if (drag !== null) return setDrag(frac(e.clientX))
+            if (!p0) return
+            const dx = Math.abs(e.clientX - p0.x)
+            const dy = Math.abs(e.clientY - p0.y)
+            if (dy > 8 && dy > dx) press.current = null
+            else if (dx > 8) (e.currentTarget.setPointerCapture(e.pointerId), setDrag(frac(e.clientX)))
+          }}
           onPointerUp={(e) => {
-            if (drag === null) return
+            const tapped = press.current && drag === null
+            press.current = null
+            if (drag === null && !tapped) return
             apiRef.current.seek(frac(e.clientX) * st.d)
             setSt((o) => ({ ...o, t: frac(e.clientX) * st.d }))
             setDrag(null)
           }}
-          onPointerCancel={() => setDrag(null)}
+          onPointerCancel={() => ((press.current = null), setDrag(null))}
         >
           {drag !== null && <span className="short-seek-time">{mmss(drag * st.d)} / {mmss(st.d)}</span>}
           <span className="short-seek-track">
