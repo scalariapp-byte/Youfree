@@ -12,6 +12,7 @@ import { log } from '../lib/log'
 import { netCap } from '../lib/net'
 import { localFetch } from '../lib/nativeFetch'
 import { SB_CATEGORIES, emitTime, skipCats, sponsorSegments, type Segment } from '../lib/extras'
+import { tlog } from '../lib/tapdiag'
 import { useGestures } from './PlayerGestures'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -451,6 +452,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
         <ShortControls
           inactive={!!paused}
           api={{
+            el: () => v.current,
             paused: () => !!v.current?.paused,
             time: () => v.current?.currentTime ?? 0,
             dur: () => v.current?.duration || 0,
@@ -757,6 +759,7 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
         <ShortControls
           api={{
             paused: () => yt.current?.getPlayerState?.() === 2,
+            pause: () => yt.current?.pauseVideo?.(),
             time: () => yt.current?.getCurrentTime?.() ?? 0,
             dur: () => yt.current?.getDuration?.() ?? 0,
             toggle: () => {
@@ -773,6 +776,9 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
 }
 
 interface ShortApi {
+  /** Élément vidéo (lecteur direct) : permet de bloquer une relance non demandée. */
+  el?: () => HTMLMediaElement | null
+  pause?: () => void
   paused(): boolean
   time(): number
   dur(): number
@@ -794,6 +800,48 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
   const bar = useRef<HTMLDivElement>(null)
   const press = useRef<{ x: number; y: number; id: number } | null>(null)
   const tap = useRef<{ t: number; side: string; timer?: number }>({ t: 0, side: '' })
+  // Pause voulue par l'utilisateur : toute relance qu'il n'a pas demandée est annulée.
+  const userPaused = useRef(false)
+  const inactiveRef = useRef(inactive)
+  inactiveRef.current = inactive
+  const down = useRef<{ x: number; y: number; t: number } | null>(null)
+  useEffect(() => {
+    userPaused.current = false
+  }, [inactive])
+  useEffect(() => {
+    const el = apiRef.current.el?.()
+    if (el) {
+      const onPlay = () => {
+        if (!userPaused.current || inactiveRef.current) return
+        tlog('relance bloquée : la vidéo a redémarré toute seule, remise en pause')
+        el.pause()
+      }
+      el.addEventListener('play', onPlay)
+      return () => el.removeEventListener('play', onPlay)
+    }
+    // Lecteur YouTube intégré : on vérifie l'état régulièrement.
+    const i = setInterval(() => {
+      const a = apiRef.current
+      if (userPaused.current && !inactiveRef.current && !a.paused()) {
+        tlog('relance bloquée (lecteur YouTube), remise en pause')
+        if (a.pause) a.pause()
+        else a.toggle()
+      }
+    }, 300)
+    return () => clearInterval(i)
+  }, [])
+  const doToggle = (why: string) => {
+    const a = apiRef.current
+    const wasPaused = a.paused()
+    userPaused.current = !wasPaused
+    tlog(`commande : ${wasPaused ? 'lecture' : 'pause'} (${why}, lecteur ${a.el?.() ? 'direct' : 'YouTube'})`)
+    a.toggle()
+    window.setTimeout(() => {
+      const now = a.paused()
+      tlog(`état après 0,3 s : ${now ? 'en pause' : 'en lecture'}`)
+      if (now === wasPaused) tlog('commande ignorée par le lecteur')
+    }, 300)
+  }
   useEffect(() => {
     const tick = () => {
       const a = apiRef.current
@@ -815,15 +863,18 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
     const r = bar.current!.getBoundingClientRect()
     return Math.min(1, Math.max(0, (x - r.left) / r.width))
   }
-  const onTap = (e: React.MouseEvent<HTMLDivElement>) => {
+  const onTap = (e: { clientX: number; currentTarget: HTMLElement }) => {
     const r = e.currentTarget.getBoundingClientRect()
     const side = e.clientX < r.left + r.width * 0.25 ? 'l' : e.clientX > r.left + r.width * 0.75 ? 'r' : 'c'
     const now = Date.now()
     const prev = tap.current
+    tlog(`toucher reçu (${side === 'l' ? 'gauche' : side === 'r' ? 'droite' : 'centre'})`)
     // Un toucher = pause / lecture tout de suite. Le double toucher sur les bords (option) avance ou recule.
     if (!getSettings().shortsDoubleTap) {
+      // Le même toucher reçu deux fois (certains téléphones) : ignoré.
+      if (now - prev.t < 350) return tlog('doublon ignoré')
       tap.current = { t: now, side }
-      apiRef.current.toggle()
+      doToggle('toucher')
       return
     }
     if (side !== 'c' && prev.side === side && now - prev.t < 280) {
@@ -837,12 +888,25 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
     }
     clearTimeout(prev.timer)
     // Attend un éventuel 2e toucher (côtés) avant de mettre en pause.
-    tap.current = { t: now, side, timer: window.setTimeout(() => apiRef.current.toggle(), side === 'c' ? 0 : 240) }
+    tap.current = { t: now, side, timer: window.setTimeout(() => doToggle('toucher'), side === 'c' ? 0 : 240) }
   }
   const shown = drag ?? (st.d ? st.t / st.d : 0)
   return (
     <>
-      <div className="short-tap" onClick={onTap} />
+      <div
+        className="short-tap"
+        // Toucher détecté au doigt levé (pas au « clic », parfois perdu ou doublé dans la WebView).
+        onPointerDown={(e) => (down.current = { x: e.clientX, y: e.clientY, t: Date.now() })}
+        onPointerUp={(e) => {
+          const d = down.current
+          down.current = null
+          if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 || Date.now() - d.t > 700) return
+          onTap(e)
+        }}
+        onPointerCancel={() => (down.current = null)}
+        // Secours : si le doigt levé n'est pas arrivé, le clic fait le travail (doublon filtré).
+        onClick={(e) => !getSettings().shortsDoubleTap && onTap(e)}
+      />
       {st.p && !inactive && drag === null && st.d > 0 && (
         <span className="short-time">
           {mmss(st.t)} / {mmss(st.d)}

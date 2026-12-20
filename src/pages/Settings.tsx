@@ -419,6 +419,9 @@ export function Settings() {
               <ZoneEditor zone="shorts" />
               <Toggle on={!!s.shortsDoubleTap} set={(v) => saveSettings({ shortsDoubleTap: v })} label="Double toucher pour avancer / reculer" hint="Désactivé : un toucher met simplement en pause (avancer avec la barre du bas)" />
               <Toggle on={s.shortsBackground} set={(v) => saveSettings({ shortsBackground: v })} label="Shorts en arrière-plan" hint="Continuer le son des Shorts quand tu quittes l’appli" />
+              <a href="#/diagnostic" className="btn ghost">
+                ⏯ Tester la pause des Shorts (diagnostic)
+              </a>
               <label>Côté des boutons</label>
               <Choice value={s.shortsSide} set={(v) => saveSettings({ shortsSide: v })} options={[['right', 'Droite'], ['left', 'Gauche']]} />
             </>

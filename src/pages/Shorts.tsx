@@ -19,6 +19,7 @@ import { isSlow } from '../lib/net'
 import { Sheet } from '../components/Sheet'
 import { VideoMenu } from '../components/VideoActions'
 import { setImmersive } from '../lib/device'
+import { tapDiagOn, tapEntries } from '../lib/tapdiag'
 import { MusicFinder } from '../components/MusicFinder'
 import { toStored, Tr } from '../components/VideoCard'
 import { Player } from '../components/Player'
@@ -177,6 +178,31 @@ function TagChips({ text, onPick }: { text: string; onPick: (t: string) => void 
           {t}
         </button>
       ))}
+    </div>
+  )
+}
+
+/** Pendant le test de la pause : les derniers événements, en direct, en haut de l'écran. */
+function TapDiagPanel() {
+  const nav = useNavigate()
+  const [, force] = useState(0)
+  useEffect(() => {
+    const f = () => force((n) => n + 1)
+    window.addEventListener('youfree:tapdiag', f)
+    return () => window.removeEventListener('youfree:tapdiag', f)
+  }, [])
+  if (!tapDiagOn()) return null
+  return (
+    <div className="tapdiag-panel">
+      <div className="tapdiag-head">
+        <b>Test de la pause</b> · touche la vidéo 3-4 fois
+        <button onClick={() => nav('/diagnostic')}>Voir le résultat</button>
+      </div>
+      {tapEntries()
+        .slice(-7)
+        .map((l, i) => (
+          <div key={i}>{l}</div>
+        ))}
     </div>
   )
 }
@@ -347,6 +373,7 @@ export function Shorts() {
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
         </button>
       </div>
+      <TapDiagPanel />
       <button className="shorts-fs-exit" onClick={() => shortsFullscreen(false)} aria-label="Quitter le plein écran">
         ✕
       </button>

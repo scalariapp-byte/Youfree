@@ -6,6 +6,8 @@ import { localFetch, canUseLocal, isNative } from '../lib/nativeFetch'
 import { getHistory, getSettings } from '../lib/storage'
 import { netCap } from '../lib/net'
 import { getLog } from '../lib/log'
+import { useNavigate } from 'react-router-dom'
+import { startTapDiag, stopTapDiag, tapDiagOn, tapEntries, tapVerdict } from '../lib/tapdiag'
 
 interface Step {
   name: string
@@ -207,6 +209,7 @@ export function Diagnostic() {
           </button>
         )}
       </div>
+      <TapTest />
       {steps.map((s, i) => (
         <section key={i} className={`diag ${s.status}`}>
           <strong>
@@ -290,4 +293,44 @@ async function qualityDiag(step: StepFn, id: string) {
     const lines = getLog().filter((l) => /\[(vidéo|short)\]/.test(l) && /flux ok|HLS|blocage|qualité|refus|repli|tout-en-un|image ok/.test(l)).slice(-15)
     return lines.join('\n') || 'Aucune lecture récente : regarde une vidéo ou un Short puis relance le diagnostic.'
   })
+}
+
+/** Test de la pause des Shorts : ce qui arrive vraiment quand on touche la vidéo. */
+function TapTest() {
+  const nav = useNavigate()
+  const [, force] = useState(0)
+  const lines = tapEntries()
+  const on = tapDiagOn()
+  const report = ['Test de la pause des Shorts', ...tapVerdict(lines), '', ...lines].join('\n')
+  return (
+    <section className="diag ok tap-test">
+      <strong>⏯ Pause des Shorts (test du toucher)</strong>
+      <p className="muted">Lance le test, touche la vidéo 3 ou 4 fois pour la mettre en pause, puis reviens ici et copie le rapport.</p>
+      <div className="row-btns">
+        <button className="btn" onClick={() => (startTapDiag(), nav('/shorts'))}>
+          {on ? 'Recommencer le test' : 'Lancer le test'}
+        </button>
+        {lines.length > 0 && (
+          <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(report)}>
+            Copier le rapport
+          </button>
+        )}
+        {on && (
+          <button className="btn ghost" onClick={() => (stopTapDiag(), force((n) => n + 1))}>
+            Arrêter
+          </button>
+        )}
+      </div>
+      {lines.length > 0 && (
+        <>
+          <ul className="tap-verdict">
+            {tapVerdict(lines).map((v, i) => (
+              <li key={i}>{v}</li>
+            ))}
+          </ul>
+          <pre>{lines.slice(-40).join('\n')}</pre>
+        </>
+      )}
+    </section>
+  )
 }

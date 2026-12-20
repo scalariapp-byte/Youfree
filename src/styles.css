@@ -1508,3 +1508,18 @@ html.shorts-fs .shorts-fs-exit { display: flex; }
 .confirm-box .row .btn { flex: 1; justify-content: center; }
 .btn.danger-fill { background: #ff3b30; color: #fff; }
 .music-time { font-variant-numeric: tabular-nums; opacity: .75; }
+
+/* Test de la pause des Shorts */
+.tapdiag-panel { position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 64px); z-index: 60; padding: 8px 10px; border-radius: 12px; background: rgb(0 0 0 / .78); color: #9f9; font: 11px/1.35 ui-monospace, monospace; pointer-events: none; }
+.tapdiag-panel div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tapdiag-head { display: flex; align-items: center; gap: 6px; color: #fff; font: 12px system-ui; margin-bottom: 4px; }
+.tapdiag-head button { margin-left: auto; pointer-events: auto; border: 0; border-radius: 999px; padding: 4px 10px; background: #0a84ff; color: #fff; font: 600 12px system-ui; }
+.tap-verdict { margin: 8px 0; padding-left: 18px; font-size: 14px; }
+.tap-test pre { max-height: 300px; overflow: auto; }
+
+/* Les commandes des Shorts gardent leur taille : la règle « .player > div » (plein cadre)
+   étirait la barre de progression sur toute la vidéo, chaque toucher faisait avancer / reculer. */
+.player > .short-seek { inset: auto 0 0 0; width: auto; height: 28px; }
+.player > .short-paused { inset: auto; left: 50%; top: 50%; width: 76px; height: 76px; }
+.player > .gest-hud { inset: auto; top: 50%; width: auto; height: auto; }
+.player > .short-tap { inset: 0; width: 100%; height: 100%; }
