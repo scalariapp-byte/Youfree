@@ -29,6 +29,8 @@ export interface Settings {
   miniPlayer?: boolean
   /** Sauvegarde automatique dans le dossier de stockage. */
   autoBackup: 'off' | 'daily' | 'weekly'
+  /** Shorts : double toucher sur les bords = ±5 s (sinon un toucher met juste en pause). */
+  shortsDoubleTap?: boolean
   /** Plein écran : bouton pour tourner l'écran quand on tourne le téléphone (ou rotation automatique). */
   rotateMode: 'button' | 'auto' | 'off'
   rotateSeconds: number

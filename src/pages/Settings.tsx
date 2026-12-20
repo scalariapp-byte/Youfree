@@ -417,6 +417,7 @@ export function Settings() {
             <>
               <Toggle on={s.showShorts} set={(v) => saveSettings({ showShorts: v })} label="Shorts" hint="Onglet et rangées de Shorts" />
               <ZoneEditor zone="shorts" />
+              <Toggle on={!!s.shortsDoubleTap} set={(v) => saveSettings({ shortsDoubleTap: v })} label="Double toucher pour avancer / reculer" hint="Désactivé : un toucher met simplement en pause (avancer avec la barre du bas)" />
               <Toggle on={s.shortsBackground} set={(v) => saveSettings({ shortsBackground: v })} label="Shorts en arrière-plan" hint="Continuer le son des Shorts quand tu quittes l’appli" />
               <label>Côté des boutons</label>
               <Choice value={s.shortsSide} set={(v) => saveSettings({ shortsSide: v })} options={[['right', 'Droite'], ['left', 'Gauche']]} />

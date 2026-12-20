@@ -817,10 +817,16 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
   }
   const onTap = (e: React.MouseEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
-    const side = e.clientX < r.left + r.width * 0.35 ? 'l' : e.clientX > r.left + r.width * 0.65 ? 'r' : 'c'
+    const side = e.clientX < r.left + r.width * 0.25 ? 'l' : e.clientX > r.left + r.width * 0.75 ? 'r' : 'c'
     const now = Date.now()
     const prev = tap.current
-    if (side !== 'c' && prev.side === side && now - prev.t < 300) {
+    // Un toucher = pause / lecture tout de suite. Le double toucher sur les bords (option) avance ou recule.
+    if (!getSettings().shortsDoubleTap) {
+      tap.current = { t: now, side }
+      apiRef.current.toggle()
+      return
+    }
+    if (side !== 'c' && prev.side === side && now - prev.t < 280) {
       clearTimeout(prev.timer)
       const a = apiRef.current
       const d = a.dur() || Infinity
@@ -831,12 +837,17 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
     }
     clearTimeout(prev.timer)
     // Attend un éventuel 2e toucher (côtés) avant de mettre en pause.
-    tap.current = { t: now, side, timer: window.setTimeout(() => apiRef.current.toggle(), side === 'c' ? 0 : 260) }
+    tap.current = { t: now, side, timer: window.setTimeout(() => apiRef.current.toggle(), side === 'c' ? 0 : 240) }
   }
   const shown = drag ?? (st.d ? st.t / st.d : 0)
   return (
     <>
       <div className="short-tap" onClick={onTap} />
+      {st.p && !inactive && drag === null && st.d > 0 && (
+        <span className="short-time">
+          {mmss(st.t)} / {mmss(st.d)}
+        </span>
+      )}
       {st.p && !inactive && drag === null && (
         <div className="short-paused" aria-hidden="true">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>

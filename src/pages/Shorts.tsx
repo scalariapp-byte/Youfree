@@ -18,6 +18,7 @@ import { onlyLang } from '../lib/i18n'
 import { isSlow } from '../lib/net'
 import { Sheet } from '../components/Sheet'
 import { VideoMenu } from '../components/VideoActions'
+import { setImmersive } from '../lib/device'
 import { MusicFinder } from '../components/MusicFinder'
 import { toStored, Tr } from '../components/VideoCard'
 import { Player } from '../components/Player'
@@ -180,6 +181,14 @@ function TagChips({ text, onPick }: { text: string; onPick: (t: string) => void 
   )
 }
 
+/** Shorts en plein écran : barres système, barre du haut et onglets cachés ; on fait toujours défiler. */
+function shortsFullscreen(on: boolean) {
+  document.documentElement.classList.toggle('shorts-fs', on)
+  if (on) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {})
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  setImmersive(on)
+}
+
 export function Shorts() {
   const [params] = useSearchParams()
   const nav = useNavigate()
@@ -189,6 +198,15 @@ export function Shorts() {
   const [q, setQ] = useState(() => params.get('q') ?? '')
   const [grid, setGrid] = useState(() => !!params.get('q'))
   // Lien « #hashtag » touché ailleurs dans l'appli : nouvelle recherche de Shorts.
+  // Sortie du plein écran (geste retour) ou départ de la page : tout réapparaît.
+  useEffect(() => {
+    const f = () => !document.fullscreenElement && document.documentElement.classList.contains('shorts-fs') && shortsFullscreen(false)
+    document.addEventListener('fullscreenchange', f)
+    return () => {
+      document.removeEventListener('fullscreenchange', f)
+      if (document.documentElement.classList.contains('shorts-fs')) shortsFullscreen(false)
+    }
+  }, [])
   const pq = params.get('q')
   useEffect(() => {
     if (pq) (setQ(pq), setGrid(true))
@@ -325,7 +343,13 @@ export function Shorts() {
           )}
         </form>
         {q && <FilterButton dark value={sopts} base={SHORTS_OPTS} onClick={() => setFsheet(true)} />}
+        <button className="icon-btn" onClick={() => shortsFullscreen(true)} aria-label="Plein écran">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+        </button>
       </div>
+      <button className="shorts-fs-exit" onClick={() => shortsFullscreen(false)} aria-label="Quitter le plein écran">
+        ✕
+      </button>
       <FiltersSheet
         open={fsheet}
         onClose={() => setFsheet(false)}

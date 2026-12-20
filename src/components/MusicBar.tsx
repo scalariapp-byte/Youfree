@@ -80,7 +80,9 @@ export function MusicBar() {
       <img src={m.track.thumbnail} alt="" />
       <span className="music-meta" onClick={() => setFull(true)}>
         <strong>{m.track.title}</strong>
-        <small className={m.error ? 'err' : ''}>{m.error || (m.loading ? 'Chargement…' : m.track.artist)}</small>
+        <small className={m.error ? 'err' : ''}>
+          {m.error || (m.loading ? 'Chargement…' : <>{m.duration > 0 && <span className="music-time">{clk(m.time)} / {clk(m.duration)} · </span>}{m.track.artist}</>)}
+        </small>
       </span>
       <button className="icon-btn" onClick={prev} aria-label="Précédent">
         <Icon name="back" />
@@ -97,3 +99,5 @@ export function MusicBar() {
     </div>
   )
 }
+
+const clk = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
