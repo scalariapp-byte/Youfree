@@ -3,7 +3,9 @@
 import { useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { localFetch, canUseLocal, isNative } from '../lib/nativeFetch'
-import { getSettings } from '../lib/storage'
+import { getHistory, getSettings } from '../lib/storage'
+import { netCap } from '../lib/net'
+import { getLog } from '../lib/log'
 
 interface Step {
   name: string
@@ -32,8 +34,10 @@ const typesOf = (nodes: any[] = []) => {
 export function Diagnostic() {
   const [steps, setSteps] = useState<Step[]>([])
   const [running, setRunning] = useState(false)
+  const [vid, setVid] = useState('')
 
   const run = async () => {
+    const testId = vid.match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/)?.[1] ?? (/^[\w-]{11}$/.test(vid.trim()) ? vid.trim() : getHistory()[0]?.id ?? 'aqz-KE-bpKQ')
     setRunning(true)
     const list: Step[] = []
     const push = (s: Step) => {
@@ -172,6 +176,7 @@ export function Diagnostic() {
         if (!had) await off.removeOffline(t.id)
         return `titre=${t.title} enregistré et lisible en ${Math.round(performance.now() - t0)} ms (total hors ligne ${Math.round(size / 1e6)} Mo)`
       })
+      await qualityDiag(step, testId)
       await step('Flux vidéo (lecture sans pub, téléchargement)', async () => {
         const { getStreams, downloadOptions } = await import('../lib/stream')
         const st = await getStreams('jNQXAC9IVRw')
@@ -188,6 +193,10 @@ export function Diagnostic() {
     <div className="page settings">
       <h1>Diagnostic</h1>
       <p className="muted">Teste chaque étape du mode sans clé. Si quelque chose échoue, copie le rapport et envoie-le.</p>
+      <label className="diag-id">
+        Vidéo à tester (lien ou identifiant, sinon la dernière regardée)
+        <input value={vid} onChange={(e) => setVid(e.target.value)} placeholder="https://youtu.be/…" />
+      </label>
       <div className="row-btns">
         <button className="btn" onClick={run} disabled={running}>
           {running ? 'Test en cours…' : 'Lancer le diagnostic'}
@@ -209,4 +218,76 @@ export function Diagnostic() {
       ))}
     </div>
   )
+}
+
+type StepFn = (name: string, fn: () => Promise<string>) => Promise<boolean>
+
+/** Qualité vidéo : connexion, flux disponibles, qualité choisie, débit réel, décodeurs, journal du lecteur. */
+async function qualityDiag(step: StepFn, id: string) {
+  const conn = (navigator as any).connection ?? {}
+  const st = getSettings()
+  const cap = netCap()
+  await step('Qualité vidéo : connexion et réglages', async () =>
+    [
+      `réseau : type=${conn.type ?? '?'} estimation=${conn.effectiveType ?? '?'} débit estimé=${conn.downlink ?? '?'} Mbit/s économie=${st.dataSaver ? 'OUI (360p max)' : 'non'}${conn.saveData ? ' (économie de données Android active)' : ''}`,
+      `plafond selon la connexion : ${cap >= 4320 ? 'aucun' : cap + 'p'}`,
+      `qualité préférée (vidéos) : ${st.quality}p · Shorts : 1080p`,
+      `écran : ${screen.width}×${screen.height} ×${devicePixelRatio}`,
+      cap < 720 ? '⚠ la connexion fait baisser la qualité de départ' : '✓ pas de bridage par la connexion',
+    ].join('\n'),
+  )
+  await step('Qualité vidéo : décodeurs du téléphone', async () => {
+    const codecs: [string, string][] = [
+      ['H.264 1080p', 'video/mp4; codecs="avc1.640028"'],
+      ['VP9', 'video/webm; codecs="vp9"'],
+      ['AV1', 'video/mp4; codecs="av01.0.08M.08"'],
+      ['HLS natif', 'application/vnd.apple.mpegurl'],
+    ]
+    const v = document.createElement('video')
+    return codecs.map(([n, t]) => `${n} : ${(window as any).MediaSource?.isTypeSupported?.(t) || v.canPlayType(t) ? 'oui' : 'non'}`).join(' · ')
+  })
+  let streams: any
+  await step(`Qualité vidéo : flux disponibles (${id})`, async () => {
+    const { getStreams } = await import('../lib/stream')
+    streams = await getStreams(id)
+    const direct = streams.qualities.map((q: any) => q.height)
+    const lines = [`client=${streams.client}`, `flux directs : ${direct.join(', ') || 'aucun'}p`]
+    if (streams.hls) {
+      const { hlsMaster } = await import('../lib/hls')
+      const m = await hlsMaster(streams.hls)
+      const vs = [...new Map(m.variants.map((x: any) => [x.height, x])).values()].sort((a: any, b: any) => b.height - a.height)
+      lines.push(`HLS : ${vs.map((x: any) => `${x.height}p (${(x.bandwidth / 1e6).toFixed(1)} Mbit/s)`).join(', ')}`)
+      lines.push(`pistes audio HLS : ${m.audios.length}`)
+    } else lines.push('HLS : aucun')
+    const best = Math.max(0, ...direct)
+    const useHls = streams.hls && (!direct.length || direct[0] < 480)
+    const want = Math.min(st.quality, cap)
+    lines.push(`→ lecture vidéo : ${useHls ? 'HLS' : 'flux direct'} ${useHls ? '' : `${streams.qualities.find((q: any) => q.height <= want)?.height ?? best}p`}`)
+    if (!useHls && best < 720) lines.push('⚠ YouTube ne donne que de la basse qualité à ce client : fais « Je ne suis pas un robot » (Réglages › Musique) pour débloquer le 1080p')
+    return lines.join('\n')
+  })
+  if (streams)
+    await step('Qualité vidéo : débit réel vers YouTube', async () => {
+      let url = streams.qualities[0]?.url as string | undefined
+      if (!url && streams.hls) {
+        const { hlsMaster } = await import('../lib/hls')
+        const m = await hlsMaster(streams.hls)
+        const top = [...m.variants].sort((a: any, b: any) => b.height - a.height)[0]
+        const pl = await localFetch(top.uri)
+        const seg = (await pl.text()).split(/\r?\n/).find((l) => l && !l.startsWith('#'))
+        url = seg ? new URL(seg, top.uri).toString() : undefined
+      }
+      if (!url) throw new Error('aucune URL à tester')
+      const t0 = performance.now()
+      const r = await localFetch(url, { headers: { Range: 'bytes=0-2097151' } })
+      const n = (await r.arrayBuffer()).byteLength
+      const sec = (performance.now() - t0) / 1000
+      const mbit = (n * 8) / 1e6 / sec
+      const ok = mbit >= 6 ? '1080p' : mbit >= 3 ? '720p' : mbit >= 1.5 ? '480p' : mbit >= 0.8 ? '360p' : '240p'
+      return `HTTP ${r.status} · ${(n / 1e6).toFixed(2)} Mo en ${sec.toFixed(1)} s = ${mbit.toFixed(1)} Mbit/s\n→ suffisant jusqu’à ${ok} sans blocage${mbit < 3 ? '\n⚠ débit faible : la qualité baissera pour éviter les coupures' : ''}`
+    })
+  await step('Qualité vidéo : journal du lecteur (dernières lectures)', async () => {
+    const lines = getLog().filter((l) => /\[(vidéo|short)\]/.test(l) && /flux ok|HLS|blocage|qualité|refus|repli|tout-en-un|image ok/.test(l)).slice(-15)
+    return lines.join('\n') || 'Aucune lecture récente : regarde une vidéo ou un Short puis relance le diagnostic.'
+  })
 }

@@ -1432,3 +1432,4 @@ body:has(.music-bar) .mini-video { bottom: calc(var(--tab) + 96px + env(safe-are
 .zone-chip.off .zone-eye { color: var(--muted); }
 .zone-chip.lifted { transform: scale(1.06); box-shadow: 0 10px 26px rgb(0 0 0 / .35); border-color: var(--accent); z-index: 2; position: relative; }
 .zone-chips.dragging .zone-chip:not(.lifted) { opacity: .8; }
+.diag-id { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; font-size: .85rem; color: var(--muted); } .diag-id input { width: 100%; }

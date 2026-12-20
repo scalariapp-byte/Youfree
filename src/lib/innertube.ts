@@ -288,7 +288,10 @@ export async function video(id: string): Promise<Video> {
   if (!primary) throw new Error('Vidéo introuvable ou indisponible')
   const owner = secondary?.owner?.author
   const likeTxt = findString(primary.menu, /^[\d.,\s\u00a0\u202f]+(k|K|M|Md|B)?$/) || findString(primary.menu, /(like this video along with|avec ([\d\s\u00a0\u202f,]+) autres)/i)
-  const viewsTxt = txt(primary.view_count?.original_view_count) || txt(primary.view_count?.view_count) || txt(primary.view_count?.short_view_count)
+  // Plusieurs champs possibles ; certains valent « 0 » : on garde le plus grand nombre lu.
+  const vc = primary.view_count ?? {}
+  const viewsCands = [txt(vc.original_view_count), txt(vc.view_count), txt(vc.short_view_count), txt(vc.extra_short_view_count)].filter(Boolean)
+  const viewsTxt = viewsCands.sort((x, y) => parseCount(y) - parseCount(x))[0] ?? ''
   return {
     id,
     title: txt(primary.title),

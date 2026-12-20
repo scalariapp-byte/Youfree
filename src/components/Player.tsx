@@ -502,6 +502,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
       {stats && (
         <div className="stats" onClick={() => setStats(false)}>
           <strong>Statistiques de lecture</strong>
+          <LiveQuality video={v} />
           <span>client : {s.client}</span>
           {s.timings.map((t) => (
             <span key={t}>{t}</span>
@@ -859,6 +860,38 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
           </span>
         </div>
       )}
+    </>
+  )
+}
+
+/** Qualité en direct : image réellement décodée, images perdues, réserve chargée. */
+function LiveQuality({ video }: { video: { current: HTMLVideoElement | null } }) {
+  const [txt, setTxt] = useState<string[]>([])
+  useEffect(() => {
+    const read = () => {
+      const el = video.current
+      if (!el) return
+      const q = el.getVideoPlaybackQuality?.()
+      let ahead = 0
+      for (let i = 0; i < el.buffered.length; i++) if (el.buffered.start(i) <= el.currentTime && el.buffered.end(i) >= el.currentTime) ahead = el.buffered.end(i) - el.currentTime
+      const h = Math.min(el.videoWidth, el.videoHeight)
+      const lost = q && q.totalVideoFrames ? (q.droppedVideoFrames / q.totalVideoFrames) * 100 : 0
+      setTxt([
+        `image réelle : ${el.videoWidth}×${el.videoHeight} (${h}p)${h && h < 480 ? ' ⚠ basse' : ''}`,
+        `affichage : ${Math.round(el.clientWidth * devicePixelRatio)}×${Math.round(el.clientHeight * devicePixelRatio)} px`,
+        `réserve chargée : ${ahead.toFixed(1)} s${ahead < 2 && !el.paused ? ' ⚠ réseau juste' : ''}`,
+        `images perdues : ${q?.droppedVideoFrames ?? 0}/${q?.totalVideoFrames ?? 0}${lost > 5 ? ' ⚠ téléphone à la peine' : ''}`,
+      ])
+    }
+    read()
+    const t = setInterval(read, 1000)
+    return () => clearInterval(t)
+  }, [video])
+  return (
+    <>
+      {txt.map((t) => (
+        <span key={t.slice(0, 8)}>{t}</span>
+      ))}
     </>
   )
 }
