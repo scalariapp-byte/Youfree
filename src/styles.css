@@ -1434,3 +1434,14 @@ body:has(.music-bar) .mini-video { bottom: calc(var(--tab) + 96px + env(safe-are
 .zone-chip.lifted { transform: scale(1.06); box-shadow: 0 10px 26px rgb(0 0 0 / .35); border-color: var(--accent); z-index: 2; position: relative; }
 .zone-chips.dragging .zone-chip:not(.lifted) { opacity: .8; }
 .diag-id { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; font-size: .85rem; color: var(--muted); } .diag-id input { width: 100%; }
+/* Vidéo à l'écran : pas de flou d'arrière-plan (bug d'affichage d'Android sur écrans très denses), fonds opaques. */
+html:not([data-videos='0'])[data-videos] *,
+html:not([data-videos='0'])[data-videos] *::before,
+html:not([data-videos='0'])[data-videos] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html:not([data-videos='0'])[data-videos] .tabbar { background: color-mix(in srgb, var(--bg-elev, var(--bg)) 96%, transparent) !important; }
+html:not([data-videos='0'])[data-videos] .topbar { background: var(--bg) !important; }
+html:not([data-videos='0'])[data-videos] .short-actions,
+html:not([data-videos='0'])[data-videos] .shorts-search,
+html:not([data-videos='0'])[data-videos] .shorts-top .icon-btn,
+html:not([data-videos='0'])[data-videos] .dock-tab { background: rgb(20 20 22 / .72) !important; }
+html:not([data-videos='0'])[data-videos] .short-paused, html:not([data-videos='0'])[data-videos] .gest-hud { background: rgb(0 0 0 / .62) !important; }

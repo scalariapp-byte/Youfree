@@ -137,6 +137,13 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     return () => clearTimeout(t)
   }, [sleep])
   const v = useRef<HTMLVideoElement>(null)
+  // Effet « verre dépoli » coupé tant qu'une vidéo est à l'écran : sur les écrans très denses,
+  // le moteur d'Android dessine le flou au mauvais endroit et agrandi (grosses taches sombres).
+  useEffect(() => {
+    const el = document.documentElement
+    el.dataset.videos = String(Number(el.dataset.videos || 0) + 1)
+    return () => void (el.dataset.videos = String(Math.max(0, Number(el.dataset.videos || 1) - 1)))
+  }, [])
   const a = useRef<HTMLAudioElement>(null)
   const box = useRef<HTMLDivElement>(null)
   const pausedRef = useRef(paused)
