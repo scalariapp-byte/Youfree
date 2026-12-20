@@ -1,3 +1,4 @@
+import { prefetchSearch } from '../lib/searchCache'
 import { RotateHelper } from './RotateHelper'
 import { MiniVideo } from './MiniVideo'
 import { listen, voiceAvailable } from '../lib/voice'
@@ -79,13 +80,16 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
     setSel(-1)
     if (!q.trim()) return setSugg([])
     const t = setTimeout(() => suggest(q).then(setSugg, () => setSugg([])), 120)
-    return () => clearTimeout(t)
+    // Recherche lancée en avance : à la validation, les résultats sont déjà là.
+    const p = setTimeout(() => prefetchSearch(q), 450)
+    return () => (clearTimeout(t), clearTimeout(p))
   }, [q])
 
   const [listening, setListening] = useState(false)
   const go = (v: string) => {
     v = v.trim()
     if (!v) return
+    prefetchSearch(v)
     const short = v.match(/shorts\/([\w-]{11})/)
     const m = v.match(/(?:youtu\.be\/|v=|embed\/|live\/)([\w-]{11})/)
     if (!short && !m) addRecent(v)

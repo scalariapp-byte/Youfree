@@ -20,6 +20,7 @@ import { DownloadSheet } from '../components/VideoActions'
 import { CommentBox } from '../components/GoogleAccount'
 import { CommentsSection } from '../components/Comments'
 import { Avatar } from '../components/Layout'
+import { MusicFinder } from '../components/MusicFinder'
 
 function Linkified({ text }: { text: string }) {
   // Liens cliquables + horodatages (ex. 12:34) qui relancent la vidéo au bon moment.
@@ -71,6 +72,7 @@ export function Watch() {
   const setAutoplay = (b: boolean) => saveSettings({ autoNext: b })
   const liked = useLiked()
   const [dl, setDl] = useState(false)
+  const [musicOpen, setMusicOpen] = useState(false)
   const later = useWatchLater()
   const localSubs = useLocalSubs()
   const { google } = useAllSubs()
@@ -188,6 +190,11 @@ export function Watch() {
                       <Icon name="share" size={18} /> Partager
                     </button>
                   )
+                  if (k === 'music') return (
+                    <button key={k} className="pill" onClick={() => setMusicOpen(true)}>
+                      <Icon name="music" size={18} /> Musique
+                    </button>
+                  )
                   if (k === 'cast') return (
                     <button
                       key={k}
@@ -205,6 +212,7 @@ export function Watch() {
                   return null
                 })}
                 <DownloadSheet video={toStored(v)} open={dl} onClose={() => setDl(false)} />
+                <MusicFinder video={{ id: v.id, title: decode(v.title), channelTitle: v.channelTitle, description: v.description }} open={musicOpen} onClose={() => setMusicOpen(false)} />
               </div>
             </div>
             {pz.keys.map((k) =>

@@ -18,6 +18,7 @@ import { onlyLang } from '../lib/i18n'
 import { isSlow } from '../lib/net'
 import { Sheet } from '../components/Sheet'
 import { VideoMenu } from '../components/VideoActions'
+import { MusicFinder } from '../components/MusicFinder'
 import { toStored, Tr } from '../components/VideoCard'
 import { Player } from '../components/Player'
 import { getStreams } from '../lib/stream'
@@ -28,7 +29,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
   const liked = useLiked().some((x) => x.id === v.id)
   const { shortsSide } = useSettings()
   const zone = useZone('shorts')
-  const [sheet, setSheet] = useState<'' | 'info' | 'comments' | 'menu'>('')
+  const [sheet, setSheet] = useState<'' | 'info' | 'comments' | 'menu' | 'music'>('')
   const need = sheet === 'info' || sheet === 'comments'
   const info = useAsync(() => (need ? Promise.all([getVideos([v.id]).then((r) => r[0]), getComments(v.id)]) : Promise.resolve(undefined)), [need, v.id])
   const st = toStored(v)
@@ -68,6 +69,11 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
               <button key={k} onClick={() => setSheet('comments')} aria-label="Commentaires">
                 <Icon name="comment" size={24} />
                 <span>Avis</span>
+              </button>
+            ) : k === 'music' ? (
+              <button key={k} onClick={() => setSheet('music')} aria-label="Quelle est cette musique ?">
+                <Icon name="music" size={24} />
+                <span>Son</span>
               </button>
             ) : (
               <button key={k} onClick={() => setSheet('menu')} aria-label="Plus">
@@ -116,7 +122,8 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
           </div>
         )}
       </Sheet>
-      <VideoMenu video={st} open={sheet === 'menu'} onClose={() => setSheet('')} />
+      <VideoMenu video={st} open={sheet === 'menu'} onClose={() => setSheet('')} short />
+      <MusicFinder video={{ id: v.id, title: decode(v.title), channelTitle: v.channelTitle }} isShort open={sheet === 'music'} onClose={() => setSheet('')} />
     </div>
   )
 }

@@ -84,5 +84,7 @@ export function parseChapters(desc: string): Chapter[] {
 }
 
 /** Le lecteur publie son temps de lecture ; la page peut demander un saut. */
-export const emitTime = (id: string, t: number, d: number) => window.dispatchEvent(new CustomEvent('youfree:time', { detail: { id, t, d } }))
+/** Dernier temps de lecture connu, par vidéo (pour « Quelle est cette musique ? »). */
+export const lastTime: Record<string, number> = {}
+export const emitTime = (id: string, t: number, d: number) => ((lastTime[id] = t), window.dispatchEvent(new CustomEvent('youfree:time', { detail: { id, t, d } })))
 export const seekTo = (t: number) => window.dispatchEvent(new CustomEvent('youfree:seek', { detail: t }))

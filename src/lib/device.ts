@@ -6,6 +6,7 @@ import { exportAll, getSettings, saveSettings } from './storage'
 const Device = registerPlugin<{
   updateWidget(o: { title: string; subtitle: string; route: string }): Promise<void>
   openCast(): Promise<void>
+  recognizeSong(): Promise<void>
   filesInfo(): Promise<{ count: number; bytes: number }>
   deleteFiles(): Promise<{ deleted: number; failed: number }>
   uninstall(): Promise<void>
@@ -106,4 +107,10 @@ export async function autoBackup(force = false): Promise<string | null> {
   const r = await files.saveText({ name, text: exportAll(), folder: s.folderUri || undefined })
   saveSettings({ lastBackup: Date.now() })
   return r.path
+}
+
+/** Ouvre la reconnaissance musicale de Google (ou Shazam) pendant que la vidéo joue. */
+export async function recognizeSong() {
+  if (!native()) throw new Error('Reconnaissance disponible dans l’appli Android')
+  return Device.recognizeSong()
 }

@@ -564,3 +564,78 @@ export async function musicUpNext(id: string): Promise<Track[]> {
   const p: any = await (await yt()).music.getUpNext(id)
   return (p.contents ?? []).map((n: any) => toTrack({ ...n, id: n.video_id, artists: n.artists, thumbnail: n.thumbnail })).filter(Boolean)
 }
+
+// ---- Musique d'une vidéo ou d'un Short (section « Musique » de YouTube, son des Shorts)
+export interface SongHint {
+  title: string
+  artist: string
+  album?: string
+  videoId?: string
+  source: string
+}
+const rText = (t: any): string => (t == null ? '' : typeof t === 'string' ? t : t.simpleText ?? t.content ?? (Array.isArray(t.runs) ? t.runs.map((r: any) => r.text).join('') : ''))
+function walk(o: any, fn: (k: string, v: any, parent: any) => void, depth = 0) {
+  if (!o || typeof o !== 'object' || depth > 60) return
+  for (const [k, v] of Object.entries(o)) {
+    fn(k, v, o)
+    if (v && typeof v === 'object') walk(v, fn, depth + 1)
+  }
+}
+const SONG = /^(song|titre|chanson|canción|cancion|música|musica|lied|brano|track)$/i
+const ARTIST = /^(artist|artiste|artista|künstler|kunstler|interprète|interprete)s?$/i
+const ALBUM = /^(album|álbum)$/i
+
+export async function videoMusic(id: string, isShort = false): Promise<SongHint[]> {
+  const y = await yt()
+  const out: SongHint[] = []
+  const add = (h: SongHint) => {
+    if (!h.title) return
+    const k = (h.title + '|' + h.artist).toLowerCase()
+    if (!out.some((x) => (x.title + '|' + x.artist).toLowerCase() === k)) out.push(h)
+  }
+  const scan = (json: any, source: string) => {
+    walk(json, (k, v) => {
+      // Section « Musique » : une fiche par titre (Titre / Artiste / Album + clip).
+      if (k === 'carouselLockupRenderer') {
+        const h: SongHint = { title: '', artist: '', source }
+        for (const row of v.infoRows ?? []) {
+          const r = row.infoRowRenderer ?? {}
+          const label = rText(r.title).trim()
+          const val = rText(r.defaultMetadata) || rText(r.expandedMetadata)
+          if (SONG.test(label)) h.title = val
+          else if (ARTIST.test(label)) h.artist = val
+          else if (ALBUM.test(label)) h.album = val
+        }
+        walk(v.videoLockup, (kk, vv) => kk === 'videoId' && typeof vv === 'string' && !h.videoId && (h.videoId = vv))
+        if (!h.title) h.title = rText(v.videoLockup?.compactVideoRenderer?.title)
+        add(h)
+      }
+      // Shorts : le son utilisé (« ♪ Titre · Artiste », « son original - … »).
+      if (/sound|music|audio/i.test(k) && v && typeof v === 'object') {
+        const s = rText(v.title ?? v.soundTitle ?? v.text ?? v)
+        if (s && s.length < 140 && !/^(son original|original sound|sonido original|suono originale)/i.test(s)) {
+          const [t, a] = s.replace(/^[♪♫🎵🎶\s]+/, '').split(/\s[·•-]\s/)
+          add({ title: t.trim(), artist: (a ?? '').trim(), source })
+        }
+      }
+      if (typeof v === 'string' && /^[♪♫🎵🎶]\s*\S/.test(v) && v.length < 140) {
+        const [t, a] = v.replace(/^[♪♫🎵🎶\s]+/, '').split(/\s[·•-]\s/)
+        add({ title: t.trim(), artist: (a ?? '').trim(), source })
+      }
+    })
+  }
+  try {
+    const res: any = await y.actions.execute('/next', { videoId: id, parse: false })
+    scan(res.data ?? res, 'YouTube')
+  } catch {
+    /* section indisponible */
+  }
+  if (isShort)
+    try {
+      const res: any = await y.actions.execute('/reel/reel_item_watch', { playerRequest: { videoId: id }, params: 'CAUwAg%3D%3D', parse: false })
+      scan(res.data ?? res, 'Son du Short')
+    } catch {
+      /* pas d'infos de son */
+    }
+  return out.slice(0, 8)
+}

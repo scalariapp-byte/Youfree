@@ -6,6 +6,8 @@ import { ErrorBox } from '../components/ErrorBox'
 import { Infinite } from '../components/Infinite'
 import { FilterButton, FiltersSheet } from '../components/SearchFilters'
 import { searchPlus, splitShorts, type SearchCursor, type Video } from '../lib/youtube'
+import { cachedSearch, shortsOf } from '../lib/searchCache'
+import { Icon } from '../components/Icon'
 import { DEFAULT_OPTS, type SearchOpts } from '../lib/searchPlus'
 
 const KEY = 'youfree:searchOpts'
@@ -17,49 +19,114 @@ const saved = (): SearchOpts => {
   }
 }
 
-export function Search() {
-  const [params] = useSearchParams()
-  const q = params.get('q') ?? ''
-  const [opts, setOpts] = useState<SearchOpts>(saved)
-  const [sheet, setSheet] = useState(false)
+type Page = { videos: Video[]; cursor?: SearchCursor }
+
+/** Une liste de résultats sans fin : 1re page en cache, la page suivante est chargée d'avance. */
+function useStream(q: string, opts: SearchOpts | null) {
   const [items, setItems] = useState<Video[]>([])
-  const [cursor, setCursor] = useState<SearchCursor | undefined>()
   const [done, setDone] = useState(false)
   const [error, setError] = useState<Error | null>(null)
   const gen = useRef(0)
-
-  // Nouvelle recherche (texte ou filtres) : on repart de zéro.
+  const ahead = useRef<Promise<Page> | null>(null)
+  const cur = useRef<SearchCursor | undefined>(undefined)
+  const key = JSON.stringify(opts)
+  const prefetch = (g: number) => {
+    const c = cur.current
+    ahead.current = c && opts ? searchPlus(q, opts, c) : null
+    ahead.current?.catch(() => g === gen.current && (ahead.current = null))
+  }
   useEffect(() => {
     const g = ++gen.current
     setItems([])
-    setCursor(undefined)
     setDone(false)
     setError(null)
-    if (!q) return
-    searchPlus(q, opts).then(
-      (r) => g === gen.current && (setItems(r.videos), setCursor(r.cursor), setDone(!r.cursor)),
+    ahead.current = null
+    cur.current = undefined
+    if (!q || !opts) return setDone(true)
+    cachedSearch(q, opts).then(
+      (r) => {
+        if (g !== gen.current) return
+        setItems(r.videos)
+        cur.current = r.cursor
+        setDone(!r.cursor)
+        prefetch(g)
+      },
       (e) => g === gen.current && setError(e),
     )
-  }, [q, opts])
-
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, key])
   const more = async () => {
     const g = gen.current
-    const r = await searchPlus(q, opts, cursor)
+    if (!cur.current || !opts) return
+    const r = await (ahead.current ?? searchPlus(q, opts, cur.current))
     if (g !== gen.current) return
     setItems((old) => {
       const ids = new Set(old.map((v) => v.id))
       return [...old, ...r.videos.filter((v) => !ids.has(v.id))]
     })
-    setCursor(r.cursor)
+    cur.current = r.cursor
     setDone(!r.cursor)
+    prefetch(g)
   }
+  return { items, done, error, more }
+}
+
+/** Rangée de Shorts qui se remplit sans fin quand on la fait défiler vers la droite. */
+function ShortsShelf({ list, done, more }: { list: Video[]; done: boolean; more: () => Promise<unknown> }) {
+  const busy = useRef(false)
+  const pull = () => {
+    if (busy.current || done) return
+    busy.current = true
+    more().finally(() => (busy.current = false))
+  }
+  // Peu de Shorts au départ : on remplit tout de suite au moins deux écrans.
+  useEffect(() => {
+    if (!done && list.length > 0 && list.length < 20) pull()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.length, done])
+  if (list.length === 0) return null
+  return (
+    <section className="shorts-shelf">
+      <h3>
+        <Icon name="shorts" size={18} /> Shorts <small>{list.length}{done ? '' : '+'}</small>
+      </h3>
+      <div
+        className="shorts-row"
+        onScroll={(e) => {
+          const el = e.currentTarget
+          if (el.scrollLeft + el.clientWidth > el.scrollWidth - el.clientWidth * 1.5) pull()
+        }}
+      >
+        {list.map((v) => (
+          <ShortCard key={v.id} video={v} list={list} />
+        ))}
+        {!done && <div className="shorts-row-more" aria-hidden />}
+      </div>
+    </section>
+  )
+}
+
+export function Search() {
+  const [params] = useSearchParams()
+  const q = params.get('q') ?? ''
+  const [opts, setOpts] = useState<SearchOpts>(saved)
+  const [sheet, setSheet] = useState(false)
+  const main = useStream(q, opts)
+  // Recherche de Shorts en parallèle (mode Vidéos ou Tout) : beaucoup plus de Shorts.
+  const shortsOpts = opts.kind === 'shorts' ? null : shortsOf(opts)
+  const shorts = useStream(q, shortsOpts)
+  const { items, done, error, more } = main
   const apply = (o: SearchOpts) => {
     setOpts(o)
     localStorage.setItem(KEY, JSON.stringify(o))
   }
   const split = splitShorts(items)
+  const shelf = (() => {
+    const ids = new Set<string>()
+    return [...split.shorts, ...shorts.items].filter((v) => !ids.has(v.id) && (ids.add(v.id), true))
+  })()
   const sz = useZone('search')
-  const loading = !error && !done && items.length === 0
+  const loading = !error && !done && items.length === 0 && shelf.length === 0
 
   return (
     <div className="page">
@@ -101,12 +168,16 @@ export function Search() {
         <Skeletons />
       ) : (
         <>
-          {split.shorts.length > 0 && (
-            <div className="shorts-grid search-shorts">
-              {(opts.kind === 'all' ? split.shorts.slice(0, 8) : split.shorts).map((v) => (
-                <ShortCard key={v.id} video={v} list={split.shorts} />
-              ))}
-            </div>
+          {opts.kind === 'shorts' ? (
+            split.shorts.length > 0 && (
+              <div className="shorts-grid search-shorts">
+                {split.shorts.map((v) => (
+                  <ShortCard key={v.id} video={v} list={split.shorts} />
+                ))}
+              </div>
+            )
+          ) : (
+            <ShortsShelf list={shelf} done={shorts.done} more={shorts.more} />
           )}
           {split.videos.length > 0 && (
             <VideoGrid>
@@ -115,7 +186,7 @@ export function Search() {
               ))}
             </VideoGrid>
           )}
-          {done && items.length === 0 && <p className="muted">Aucun résultat avec ces filtres.</p>}
+          {done && items.length === 0 && shelf.length === 0 && <p className="muted">Aucun résultat avec ces filtres.</p>}
           {done && items.length > 0 && <p className="muted end-note">Fin des résultats.</p>}
           <Infinite hasMore={!done} onMore={more} />
         </>

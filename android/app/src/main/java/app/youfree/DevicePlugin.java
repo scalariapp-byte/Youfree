@@ -187,4 +187,26 @@ public class DevicePlugin extends Plugin {
         }
         call.reject("Diffusion d'écran indisponible sur ce téléphone");
     }
+
+    /** Reconnaissance de musique de Google (« Quel est ce titre ? »), le son continue de jouer. */
+    @PluginMethod
+    public void recognizeSong(PluginCall call) {
+        Intent[] intents = {
+            new Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH"),
+            new Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH").setPackage("com.google.android.googlequicksearchbox"),
+            new Intent(Intent.ACTION_VIEW, Uri.parse("shazam://recognize")),
+        };
+        for (Intent it : intents) {
+            try {
+                getActivity().startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                call.resolve();
+                return;
+            } catch (ActivityNotFoundException ignored) {
+                /* essaie le suivant */
+            } catch (SecurityException ignored) {
+                /* idem */
+            }
+        }
+        call.reject("Aucune appli de reconnaissance musicale (Google ou Shazam) sur ce téléphone");
+    }
 }

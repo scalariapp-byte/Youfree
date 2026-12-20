@@ -1454,3 +1454,25 @@ html:not([data-videos='0'])[data-videos] .short-paused, html:not([data-videos='0
 .rotate-pop button i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #0a84ff; transform-origin: left; animation: rotateBar linear forwards; }
 @keyframes rotateBar { to { transform: scaleX(0); } }
 @keyframes hudIn2 { from { opacity: 0; transform: scale(.85); } }
+
+/* Quelle est cette musique ? */
+.mf { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 12px; }
+.mf-at { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; opacity: 0.75; }
+.mf-empty { margin: 8px 0; opacity: 0.75; font-size: 14px; }
+.mf-row { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 14px; background: var(--surface-2, rgba(127, 127, 127, 0.12)); }
+.mf-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mf-txt b, .mf-txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mf-txt span { font-size: 13px; opacity: 0.8; }
+.mf-txt small { font-size: 11px; opacity: 0.55; }
+.mf-row .pill { flex: none; padding: 6px 10px; font-size: 13px; }
+.mf-listen { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 14px; border: 1px dashed currentColor; background: none; color: inherit; font: inherit; opacity: 0.85; }
+
+/* Rangée de Shorts sans fin dans la recherche */
+.shorts-shelf { margin: 4px 0 18px; }
+.shorts-shelf h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 16px; }
+.shorts-shelf h3 small { font-weight: 400; opacity: 0.6; font-size: 12px; }
+.shorts-row { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding-bottom: 6px; scrollbar-width: none; }
+.shorts-row::-webkit-scrollbar { display: none; }
+.shorts-row .short-card { flex: 0 0 clamp(120px, 34vw, 180px); scroll-snap-align: start; }
+.shorts-row-more { flex: 0 0 clamp(120px, 34vw, 180px); aspect-ratio: 9/16; border-radius: var(--radius); background: linear-gradient(90deg, var(--surface-2) 25%, rgba(127, 127, 127, 0.25) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
