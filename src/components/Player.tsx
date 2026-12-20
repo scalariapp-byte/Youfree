@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { clearNowPlaying, nowPlayingOwner, setNowPlaying } from '../lib/background'
 import { pauseMusic } from '../lib/music'
 import { canUseLocal } from '../lib/nativeFetch'
-import { audioChoices, getStreams, getStreamsOther, type Streams } from '../lib/stream'
+import { audioChoices, getVideoStreams, getStreamsOther, type Streams } from '../lib/stream'
 import { audioBlobUrl, streamAudioUrl } from '../lib/blobAudio'
 import { log } from '../lib/log'
 import { netCap } from '../lib/net'
@@ -179,7 +179,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   }, [muteVideo, src])
   useEffect(() => {
     let ok = true
-    getStreams(id).then(
+    getVideoStreams(id).then(
       (r) => {
         if (!ok) return
         // HLS si les flux directs plafonnent sous 480p (cas du client IOS), Shorts compris : sinon ils restent en 240p.

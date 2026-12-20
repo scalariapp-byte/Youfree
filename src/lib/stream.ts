@@ -94,7 +94,7 @@ export const canHls = () => !!document.createElement('video').canPlayType('appli
 const CLIENTS = ['ANDROID_VR', 'IOS', 'ANDROID'] as const
 const cache = new Map<string, Promise<Streams>>()
 /** Après la vérification anti-robot : les flux déjà récupérés (petites qualités) sont oubliés. */
-export const clearStreamCache = () => cache.clear()
+export const clearStreamCache = () => (cache.clear(), videoCache.clear())
 export let lastStreamError = ''
 
 async function fetchStreams(id: string, skip?: string): Promise<Streams> {
@@ -185,6 +185,34 @@ export function getStreams(id: string): Promise<Streams> {
 
 /** Nouvelle récupération avec un autre client (pistes différentes), sans cache. */
 export const getStreamsOther = (id: string, skip: string) => fetchStreams(id, skip)
+
+/**
+ * Flux pour regarder une vidéo. Le client à jeton (MWEB/WEB) ne reçoit souvent de YouTube
+ * qu'un format 360p tout-en-un, sans HLS : dans ce cas on demande aussi le client IOS,
+ * dont le flux HLS va jusqu'au 1080p (la musique garde le client à jeton, qui marche bien).
+ */
+const videoCache = new Map<string, Promise<Streams>>()
+export function getVideoStreams(id: string): Promise<Streams> {
+  if (!videoCache.has(id)) {
+    const p = getStreams(id).then(async (r) => {
+      const top = r.qualities[0]?.height ?? 0
+      if (r.hls || top >= 480) return r
+      try {
+        const o = await fetchStreams(id, r.client.includes('jeton') ? r.client : 'POT')
+        const oTop = o.qualities[0]?.height ?? 0
+        if (o.hls || oTop > top) return { ...o, captions: o.captions?.length ? o.captions : r.captions, timings: [...r.timings, `meilleure qualité via ${o.client}`, ...o.timings] }
+      } catch {
+        /* on garde le premier résultat */
+      }
+      return r
+    })
+    videoCache.set(id, p)
+    p.catch(() => videoCache.delete(id))
+    if (videoCache.size > 80) videoCache.delete(videoCache.keys().next().value!)
+    setTimeout(() => videoCache.delete(id), 4 * 3600_000)
+  }
+  return videoCache.get(id)!
+}
 
 /** Options de téléchargement : meilleure vidéo par hauteur (jusqu'à 4K) + piste audio compatible. */
 export function downloadOptions(s: Streams) {

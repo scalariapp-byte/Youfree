@@ -248,8 +248,8 @@ async function qualityDiag(step: StepFn, id: string) {
   })
   let streams: any
   await step(`Qualité vidéo : flux disponibles (${id})`, async () => {
-    const { getStreams } = await import('../lib/stream')
-    streams = await getStreams(id)
+    const { getVideoStreams } = await import('../lib/stream')
+    streams = await getVideoStreams(id)
     const direct = streams.qualities.map((q: any) => q.height)
     const lines = [`client=${streams.client}`, `flux directs : ${direct.join(', ') || 'aucun'}p`]
     if (streams.hls) {
