@@ -1445,3 +1445,12 @@ html:not([data-videos='0'])[data-videos] .shorts-search,
 html:not([data-videos='0'])[data-videos] .shorts-top .icon-btn,
 html:not([data-videos='0'])[data-videos] .dock-tab { background: rgb(20 20 22 / .72) !important; }
 html:not([data-videos='0'])[data-videos] .short-paused, html:not([data-videos='0'])[data-videos] .gest-hud { background: rgb(0 0 0 / .62) !important; }
+/* Bouton « tourner l'écran » en plein écran (couche du dessus, au-dessus de la vidéo) */
+.rotate-pop { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; z-index: 2147483647; }
+.rotate-pop:not(.show) { display: none; }
+.rotate-pop.br { right: 22px; bottom: 22px; } .rotate-pop.bl { left: 22px; bottom: 22px; }
+.rotate-pop.tr { right: 22px; top: 22px; } .rotate-pop.tl { left: 22px; top: 22px; }
+.rotate-pop button { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 16px; border: 1px solid rgb(255 255 255 / .25); background: rgb(20 20 22 / .82); color: #fff; font: 600 .95rem system-ui, sans-serif; animation: hudIn2 .2s ease-out; }
+.rotate-pop button i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #0a84ff; transform-origin: left; animation: rotateBar linear forwards; }
+@keyframes rotateBar { to { transform: scaleX(0); } }
+@keyframes hudIn2 { from { opacity: 0; transform: scale(.85); } }

@@ -1,3 +1,4 @@
+import { RotateHelper } from './RotateHelper'
 import { MiniVideo } from './MiniVideo'
 import { listen, voiceAvailable } from '../lib/voice'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -252,6 +253,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <UpdateBanner />
       </div>
       <MiniVideo />
+      <RotateHelper />
       <MusicBar />
       <ShareSheet />
       <Toast />

@@ -29,6 +29,10 @@ export interface Settings {
   miniPlayer?: boolean
   /** Sauvegarde automatique dans le dossier de stockage. */
   autoBackup: 'off' | 'daily' | 'weekly'
+  /** Plein écran : bouton pour tourner l'écran quand on tourne le téléphone (ou rotation automatique). */
+  rotateMode: 'button' | 'auto' | 'off'
+  rotateSeconds: number
+  rotatePos: 'tl' | 'tr' | 'bl' | 'br'
   lastBackup: number
   /** Masquer les titres putaclic. */
   hideClickbait?: boolean
@@ -130,6 +134,9 @@ const DEFAULT_SETTINGS: Settings = {
   player: 'direct',
   invidiousInstance: 'https://yewtu.be',
   autoBackup: 'off',
+  rotateMode: 'button',
+  rotateSeconds: 3,
+  rotatePos: 'br',
   lastBackup: 0,
 }
 

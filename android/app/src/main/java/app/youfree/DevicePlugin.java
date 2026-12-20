@@ -13,6 +13,12 @@ import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.content.pm.ActivityInfo;
+import android.view.Window;
+import android.view.WindowManager;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.JSObject;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -116,6 +122,39 @@ public class DevicePlugin extends Plugin {
                 call.reject("Désinstallation impossible : " + e2.getMessage());
             }
         }
+    }
+
+    /** Plein écran total : barres d'état et de navigation cachées, vidéo jusque sous l'encoche. */
+    @PluginMethod
+    public void setImmersive(PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", true));
+        getActivity().runOnUiThread(() -> {
+            Window w = getActivity().getWindow();
+            WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+            if (Build.VERSION.SDK_INT >= 28) {
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.layoutInDisplayCutoutMode = on ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+                w.setAttributes(lp);
+            }
+            if (on) {
+                c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsetsCompat.Type.systemBars());
+            } else c.show(WindowInsetsCompat.Type.systemBars());
+            call.resolve();
+        });
+    }
+
+    /** Orientation de l'écran : landscape, portrait, ou auto (suit le réglage de rotation du téléphone). */
+    @PluginMethod
+    public void setOrientation(PluginCall call) {
+        String mode = call.getString("mode", "auto");
+        final int o = "landscape".equals(mode) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            : "portrait".equals(mode) ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        getActivity().runOnUiThread(() -> {
+            getActivity().setRequestedOrientation(o);
+            call.resolve();
+        });
     }
 
     @PluginMethod

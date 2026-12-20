@@ -9,7 +9,18 @@ const Device = registerPlugin<{
   filesInfo(): Promise<{ count: number; bytes: number }>
   deleteFiles(): Promise<{ deleted: number; failed: number }>
   uninstall(): Promise<void>
+  setImmersive(o: { on: boolean }): Promise<void>
+  setOrientation(o: { mode: 'landscape' | 'portrait' | 'auto' }): Promise<void>
 }>('Device')
+
+/** Plein écran total (barres système cachées) et orientation de l'écran. */
+export const setImmersive = (on: boolean) => (native() ? Device.setImmersive({ on }).catch(() => {}) : Promise.resolve())
+export async function setOrientation(mode: 'landscape' | 'portrait' | 'auto') {
+  if (native()) return Device.setOrientation({ mode }).catch(() => {})
+  const o = screen.orientation as ScreenOrientation & { lock?: (m: string) => Promise<void> }
+  if (mode === 'auto') o.unlock?.()
+  else await o.lock?.(mode).catch(() => {})
+}
 
 /** Supprime les vidéos, musiques et exports enregistrés par l'appli. */
 export const deleteDownloads = () => Device.deleteFiles()

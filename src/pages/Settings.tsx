@@ -210,7 +210,7 @@ const KEYWORDS: Record<string, string> = {
   notifs: 'notifications alertes nouvelles videos chaines',
   home: 'personnaliser disposition emplacement deplacer retirer masquer cacher boutons accueil onglets ordre sections dock barre',
   look: 'theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
-  play: 'video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia sponsorblock sponsor sauter intro gestes sous-titres',
+  play: 'plein ecran rotation paysage portrait tourner bouton orientation video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia sponsorblock sponsor sauter intro gestes sous-titres',
   music: 'musique audio qualite robot verification jeton telechargement bloque',
   google: 'compte google gmail connexion j aime commentaires',
   data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
@@ -551,6 +551,23 @@ export function Settings() {
 
           {pane === 'play' && (
             <>
+              <label>Plein écran : tourner l’écran</label>
+              <Choice value={s.rotateMode} set={(v) => saveSettings({ rotateMode: v })} options={[['button', 'Bouton'], ['auto', 'Automatique'], ['off', 'Jamais']]} />
+              <p className="muted small-hint">
+                {s.rotateMode === 'button'
+                  ? 'En plein écran, quand tu tournes le téléphone, un bouton « Paysage » (ou « Portrait ») apparaît quelques secondes, même si la rotation auto du téléphone est coupée.'
+                  : s.rotateMode === 'auto'
+                    ? 'En plein écran, l’écran suit le téléphone, même si la rotation auto est coupée.'
+                    : 'L’écran suit seulement le réglage de rotation du téléphone.'}
+              </p>
+              {s.rotateMode === 'button' && (
+                <>
+                  <label>Durée d’affichage du bouton</label>
+                  <Choice value={s.rotateSeconds} set={(v) => saveSettings({ rotateSeconds: v })} options={[[2, '2 s'], [3, '3 s'], [5, '5 s'], [8, '8 s']]} />
+                  <label>Place du bouton</label>
+                  <Choice value={s.rotatePos} set={(v) => saveSettings({ rotatePos: v })} options={[['tl', '↖ Haut gauche'], ['tr', '↗ Haut droite'], ['bl', '↙ Bas gauche'], ['br', '↘ Bas droite']]} />
+                </>
+              )}
               <label>Lecteur</label>
               <Choice
                 value={s.player}

@@ -366,7 +366,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     return () => window.removeEventListener('youfree:seek', f)
   }, [])
   /** Charge une piste de sous-titres (éventuellement traduite par YouTube) en fichier VTT local. */
-  const loadCaption = async (key: string, url: string, lang: string, tlang?: string) => {
+  const loadCaption = async (key: string, url: string, lang: string, tlang?: string, silent = false) => {
     if (!key) return setCc(null)
     try {
       const u = new URL(url)
@@ -378,17 +378,17 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
       setCc({ key, src: URL.createObjectURL(new Blob([text], { type: 'text/vtt' })), lang: tlang ?? lang })
     } catch (e) {
       log('vidéo', `${id} sous-titres KO : ${(e as Error).message}`)
-      window.dispatchEvent(new CustomEvent('youfree:toast', { detail: 'Sous-titres indisponibles pour cette vidéo' }))
+      if (!silent) window.dispatchEvent(new CustomEvent('youfree:toast', { detail: 'Sous-titres indisponibles pour cette vidéo' }))
     }
   }
   // Sous-titres activés : ta langue (créateur, puis automatiques), sinon traduction automatique.
   useEffect(() => {
-    if (!s?.captions?.length || cc || !getSettings().captions || bare) return
+    if (!s?.captions?.length || cc || !getSettings().captions || bare || mini) return
     const lang = getSettings().lang
     const list = s.captions
     const mine = list.find((c) => c.lang.startsWith(lang) && !c.auto) ?? list.find((c) => c.lang.startsWith(lang))
-    if (mine) loadCaption(`${mine.lang}${mine.auto ? '-a' : ''}`, mine.url, mine.lang)
-    else loadCaption(`tr-${lang}`, (list.find((c) => !c.auto) ?? list[0]).url, list[0].lang, lang)
+    if (mine) loadCaption(`${mine.lang}${mine.auto ? '-a' : ''}`, mine.url, mine.lang, undefined, true)
+    else loadCaption(`tr-${lang}`, (list.find((c) => !c.auto) ?? list[0]).url, list[0].lang, lang, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s?.captions])
   useEffect(() => () => void (cc && URL.revokeObjectURL(cc.src)), [cc])
