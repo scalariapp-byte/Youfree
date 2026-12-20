@@ -53,6 +53,9 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   const [s, setS] = useState<Streams | null>(null)
   const rescue = useRef(0)
   const hlsPinned = useRef(false)
+  const lastDrop = useRef(0)
+  // Shorts carrés ou horizontaux : affichés en entier (bandes noires), comme sur YouTube, au lieu d'être zoomés.
+  const [wide, setWide] = useState(false)
   /** Avant d'abandonner : 1) format image+son tout-en-un, 2) autre client YouTube, 3) repli. */
   const onFail = (why: string) => {
     const cur = s
@@ -293,20 +296,26 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     on.forEach(([e, f]) => video.addEventListener(e, f))
     // Synchro fréquente : le son reprend en moins d'une demi-seconde s'il décroche.
     const fast = setInterval(() => (sync(), video.currentTime > 0 && (pos.current = video.currentTime)), 400)
-    // Image bloquée plus de 2,5 s : on passe à la qualité inférieure.
+    // Image bloquée plus de 4 s en pleine lecture : on passe à la qualité inférieure.
+    // Pas pendant le démarrage (chargement normal), au plus une fois toutes les 15 s,
+    // et jamais sous 480p (sauf connexion vraiment lente) : sinon l'image devient illisible.
     let stallTimer: number | undefined
+    let started = false
+    const floor = netCap() < 480 ? 0 : 480
     const onWaiting = () => {
       clearTimeout(stallTimer)
+      if (!started || Date.now() - lastDrop.current < 15000) return
       stallTimer = window.setTimeout(() => {
         const cur = s.qualities.findIndex((q) => q.url === video.currentSrc || q.url === src)
         const lower = s.qualities[cur + 1]
-        if (lower && video.readyState < 3) {
+        if (lower && lower.height >= floor && video.readyState < 3) {
+          lastDrop.current = Date.now()
           log(bare ? 'short' : 'vidéo', `${id} blocage, passage en ${lower.height}p`)
           setSrc(lower.url)
         }
-      }, 2500)
+      }, 4000)
     }
-    const onFlow = () => clearTimeout(stallTimer)
+    const onFlow = () => ((started = true), clearTimeout(stallTimer))
     const onEnd = () => loop && ((video.currentTime = 0), video.play().catch(() => {}))
     video.addEventListener('waiting', onWaiting)
     video.addEventListener('playing', onFlow)
@@ -410,8 +419,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
         playsInline
         controls={!bare && !mini}
         loop={loop || looping}
-        style={{ objectFit: bare ? 'cover' : settings.fit }}
-        onLoadedMetadata={(e) => ((e.currentTarget.playbackRate = settings.speed), localStorage.setItem('youfree:speedNow', String(settings.speed)), mark('métadonnées'))}
+        style={{ objectFit: bare ? (wide ? 'contain' : 'cover') : settings.fit }}
+        onLoadedMetadata={(e) => (bare && setWide(e.currentTarget.videoWidth / (e.currentTarget.videoHeight || 1) > 0.7), (e.currentTarget.playbackRate = settings.speed), localStorage.setItem('youfree:speedNow', String(settings.speed)), mark('métadonnées'))}
         onTimeUpdate={(e) => onTime(e.currentTarget)}
         onPlaying={() => (mark('première image'), log(bare ? 'short' : 'vidéo', `${id} image ok, son ${a.current ? (a.current.paused ? 'EN PAUSE' : 'joue') : 'absent'}`))}
         onEnded={() => (updatePosition(id, 0), onEnded?.())}
