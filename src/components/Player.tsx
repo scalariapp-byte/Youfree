@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getSettings, useSettings, updatePosition, saveSettings } from '../lib/storage'
 import { Icon } from './Icon'
 import { clearNowPlaying, nowPlayingOwner, setNowPlaying } from '../lib/background'
-import { pauseMusic } from '../lib/music'
+import { musicPlaying, pauseMusic } from '../lib/music'
 import { canUseLocal } from '../lib/nativeFetch'
 import { audioChoices, getVideoStreams, getStreamsOther, type Streams } from '../lib/stream'
 import { audioBlobUrl, streamAudioUrl } from '../lib/blobAudio'
@@ -246,6 +246,40 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
+  // Shorts : pause quand on quitte l'appli (la musique, elle, continue), reprise au retour.
+  // Boucle : on repart au début juste avant la fin (sinon l'image reste figée quelques secondes
+  // sur la dernière image pendant que le flux HLS « attend » une suite qui n'existe pas).
+  useEffect(() => {
+    const video = v.current
+    if (!video || !s) return
+    let wasPlaying = false
+    const onVis = () => {
+      if (!bare || getSettings().shortsBackground) return
+      if (document.hidden) {
+        wasPlaying = !video.paused
+        video.pause()
+        a.current?.pause()
+      } else if (wasPlaying && !pausedRef.current && !musicPlaying()) video.play().catch(() => {})
+    }
+    document.addEventListener('visibilitychange', onVis)
+    let lastT = -1
+    let still = 0
+    const watch = setInterval(() => {
+      if (!(loop || looping) || video.paused || !video.duration || !isFinite(video.duration)) return
+      const left = video.duration - video.currentTime
+      still = Math.abs(video.currentTime - lastT) < 0.01 ? still + 1 : 0
+      lastT = video.currentTime
+      if (left < 0.3 || (left < 1.5 && still >= 3)) {
+        log(bare ? 'short' : 'vidéo', `${id} boucle relancée (fin ${left.toFixed(2)} s, bloquée ${still})`)
+        video.currentTime = 0
+        if (a.current) a.current.currentTime = 0
+        video.play().catch(() => {})
+        still = 0
+      }
+    }, 250)
+    return () => (document.removeEventListener('visibilitychange', onVis), clearInterval(watch))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s, bare, loop, looping])
   useEffect(() => {
     const video = v.current
     const audio = a.current
@@ -721,11 +755,20 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
     sponsorSegments(id).then((l) => (segsE = l), () => {})
     const onSeek = (e: Event) => player?.seekTo?.((e as CustomEvent<number>).detail, true)
     window.addEventListener('youfree:seek', onSeek)
+    // Shorts (lecteur YouTube) : pause quand on quitte l'appli, reprise au retour.
+    let wasOn = false
+    const onVis = () => {
+      if (!bare || getSettings().shortsBackground || !player?.getPlayerState) return
+      if (document.hidden) ((wasOn = player.getPlayerState() === 1), player.pauseVideo?.())
+      else if (wasOn && !musicPlaying()) player.playVideo?.()
+    }
+    document.addEventListener('visibilitychange', onVis)
     return () => {
       cancelled = true
       clearInterval(timer)
       clearInterval(tick)
       window.removeEventListener('youfree:seek', onSeek)
+      document.removeEventListener('visibilitychange', onVis)
       try {
         const t = player?.getCurrentTime?.()
         if (typeof t === 'number' && t > 5) updatePosition(id, t)

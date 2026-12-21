@@ -331,7 +331,12 @@ export function Settings() {
   return (
     <div className={`page settings mac-settings ${pane ? 'has-pane' : ''}`}>
       <aside className="ms-side">
-        <h1 className="page-title">Réglages</h1>
+        <div className="ms-title">
+          <button className="ms-home-back" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} aria-label="Retour">
+            <Icon name="back" size={22} />
+          </button>
+          <h1 className="page-title">Réglages</h1>
+        </div>
         <label className="ms-search">
           <Icon name="search" size={16} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" enterKeyHint="search" />

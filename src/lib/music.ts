@@ -163,6 +163,7 @@ function tryPlay(url: string): Promise<boolean> {
 export const playTracks = (list: Track[], start = 0) => ((queue = list.slice()), load(start))
 export const next = () => load(index + 1)
 export const prev = () => (state.time > 3 ? seek(0) : load(index - 1))
+export const musicPlaying = () => state.playing
 export const getQueue = () => ({ queue, index })
 export const playAt = (i: number) => load(i)
 const embedPlaying = () => yt?.getPlayerState?.() === 1

@@ -1,11 +1,41 @@
-// Premier lancement : 4 étapes animées pour régler ses préférences.
+// Premier lancement : toutes les options, étape par étape (langue, goûts, apparence, lecture, Shorts, filtres, données, compte).
 import { useState } from 'react'
 import { LANGS } from '../lib/i18n'
 import { saveSettings, useSettings } from '../lib/storage'
 import { InterestPicker } from '../components/InterestPicker'
 import { Icon } from '../components/Icon'
+import { GoogleConnect } from '../components/GoogleAccount'
 
-const STEPS = 4
+const STEPS = 10
+const ACCENTS = ['#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#19c3ae']
+
+/** Une ligne interrupteur. */
+function Sw({ on, set, label, hint }: { on: boolean; set: (v: boolean) => void; label: string; hint?: string }) {
+  return (
+    <div className="pref">
+      <span>
+        <strong>{label}</strong>
+        {hint && <small>{hint}</small>}
+      </span>
+      <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+    </div>
+  )
+}
+/** Une ligne à choix. */
+function Pick<T extends string | number>({ label, value, set, options }: { label: string; value: T; set: (v: T) => void; options: [T, string][] }) {
+  return (
+    <div className="pref col">
+      <strong>{label}</strong>
+      <div className="segmented">
+        {options.map(([v, l]) => (
+          <button key={String(v)} className={value === v ? 'on' : ''} onClick={() => set(v)}>
+            {l}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export function Welcome() {
   const s = useSettings()
@@ -22,6 +52,11 @@ export function Welcome() {
         <span />
         <span />
       </div>
+      {step > 0 && step < STEPS - 1 && (
+        <button className="welcome-skip" onClick={finish}>
+          Passer
+        </button>
+      )}
       <div className="welcome-dots">
         {Array.from({ length: STEPS }, (_, i) => (
           <i key={i} className={i === step ? 'on' : i < step ? 'done' : ''} />
@@ -86,26 +121,98 @@ export function Welcome() {
 
         {step === 3 && (
           <>
-            <h2>Dernières préférences</h2>
-            <div className="pref">
-              <span>
-                <strong>Shorts</strong>
-                <small>Onglet dédié et rangées sur l’accueil</small>
-              </span>
-              <button className={`switch ${s.showShorts ? 'on' : ''}`} onClick={() => saveSettings({ showShorts: !s.showShorts })} aria-label="Shorts" />
-            </div>
-            <div className="pref">
-              <span>
-                <strong>Thème</strong>
-              </span>
-              <div className="segmented">
-                {(['dark', 'light'] as const).map((t) => (
-                  <button key={t} className={s.theme === t ? 'on' : ''} onClick={() => saveSettings({ theme: t })}>
-                    {t === 'dark' ? 'Sombre' : 'Clair'}
-                  </button>
-                ))}
+            <h2>Apparence</h2>
+            <p className="lead">Tout se change plus tard dans Réglages › Apparence.</p>
+            <div className="w-list">
+              <Pick label="Thème" value={s.theme} set={(v) => saveSettings({ theme: v })} options={[['dark', 'Sombre'], ['oled', 'Noir pur'], ['light', 'Clair'], ['system', 'Auto']]} />
+              <div className="pref col">
+                <strong>Couleur principale</strong>
+                <div className="swatches">
+                  {ACCENTS.map((c) => (
+                    <button key={c} className={s.accent === c ? 'on' : ''} style={{ background: c }} onClick={() => saveSettings({ accent: c })} aria-label={c} />
+                  ))}
+                </div>
               </div>
+              <Pick label="Taille du texte" value={s.textScale} set={(v) => saveSettings({ textScale: v })} options={[[0.9, 'Petit'], [1, 'Normal'], [1.15, 'Grand']]} />
+              <Pick label="Fond" value={s.background} set={(v) => saveSettings({ background: v })} options={[['halo', 'Halo'], ['plain', 'Uni'], ['gradient', 'Dégradé'], ['aurora', 'Aurore']]} />
+              <Sw on={s.animations} set={(v) => saveSettings({ animations: v })} label="Animations" />
             </div>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <h2>Lecture des vidéos</h2>
+            <div className="w-list">
+              <Pick label="Qualité préférée" value={s.quality} set={(v) => saveSettings({ quality: v })} options={[[480, '480p'], [720, '720p'], [1080, '1080p']]} />
+              <Sw on={s.autoNext} set={(v) => saveSettings({ autoNext: v })} label="Vidéo suivante automatique" />
+              <Sw on={s.captions} set={(v) => saveSettings({ captions: v })} label="Sous-titres" hint="Affichés quand ils existent" />
+              <Sw on={s.miniPlayer !== false} set={(v) => saveSettings({ miniPlayer: v })} label="Mini-lecteur" hint="La vidéo continue en petit quand tu navigues" />
+              <Sw on={!!s.sponsorBlock} set={(v) => saveSettings({ sponsorBlock: v })} label="Sauter les sponsors" hint="Passages sponsorisés sautés automatiquement" />
+              <Sw on={!!s.showDislikes} set={(v) => saveSettings({ showDislikes: v })} label="Voir les « Je n’aime pas »" />
+              <Sw on={s.translateTitles} set={(v) => saveSettings({ translateTitles: v })} label="Traduire les titres en français" />
+              <Pick label="Plein écran en paysage" value={s.rotateMode} set={(v) => saveSettings({ rotateMode: v })} options={[['button', 'Bouton'], ['auto', 'Auto'], ['off', 'Jamais']]} />
+            </div>
+          </>
+        )}
+
+        {step === 5 && (
+          <>
+            <h2>Shorts</h2>
+            <div className="w-list">
+              <Sw on={s.showShorts} set={(v) => saveSettings({ showShorts: v })} label="Afficher les Shorts" hint="Onglet et rangées sur l’accueil" />
+              <Pick label="Côté des boutons" value={s.shortsSide} set={(v) => saveSettings({ shortsSide: v })} options={[['right', 'Droite'], ['left', 'Gauche']]} />
+              <Sw on={s.shortsBackground} set={(v) => saveSettings({ shortsBackground: v })} label="Son en arrière-plan" hint="Sinon les Shorts se mettent en pause quand tu quittes l’appli" />
+              <Sw on={!!s.shortsDoubleTap} set={(v) => saveSettings({ shortsDoubleTap: v })} label="Double toucher pour avancer / reculer" hint="Désactivé : un toucher met en pause" />
+            </div>
+          </>
+        )}
+
+        {step === 6 && (
+          <>
+            <h2>Ce que tu ne veux pas voir</h2>
+            <div className="w-list">
+              <Sw on={!!s.hideAI} set={(v) => saveSettings({ hideAI: v })} label="Vidéos faites par IA" />
+              <Sw on={!!s.hideClickbait} set={(v) => saveSettings({ hideClickbait: v })} label="Putaclics" />
+              <Sw on={!!s.hideHate} set={(v) => saveSettings({ hideHate: v })} label="Humiliation et haine" />
+              <Sw on={!!s.hidePolitics} set={(v) => saveSettings({ hidePolitics: v })} label="Politique et propagande" />
+              <Sw on={s.strictLang} set={(v) => saveSettings({ strictLang: v })} label="Seulement dans ma langue" />
+            </div>
+          </>
+        )}
+
+        {step === 7 && (
+          <>
+            <h2>Données et notifications</h2>
+            <div className="w-list">
+              <Sw on={s.dataSaver} set={(v) => saveSettings({ dataSaver: v })} label="Économie de données" hint="360p max, pas de préchargement" />
+              <Sw on={s.notificationsOn} set={(v) => saveSettings({ notificationsOn: v })} label="Notifications" hint="Nouvelles vidéos de tes abonnements" />
+              <Pick label="Sauvegarde automatique" value={s.autoBackup} set={(v) => saveSettings({ autoBackup: v })} options={[['off', 'Non'], ['daily', 'Chaque jour'], ['weekly', 'Chaque semaine']]} />
+              <Sw on={s.autoUpdate} set={(v) => saveSettings({ autoUpdate: v })} label="Me prévenir des mises à jour" />
+            </div>
+          </>
+        )}
+
+        {step === 8 && (
+          <>
+            <h2>Ton compte YouTube</h2>
+            <p className="lead">Facultatif. Connecte-toi dans le navigateur intégré : tes J’aime, commentaires et abonnements vont sur ta chaîne.</p>
+            <div className="w-list">
+              <GoogleConnect />
+            </div>
+          </>
+        )}
+
+        {step === 9 && (
+          <>
+            <div className="welcome-logo">
+              <svg viewBox="0 0 64 64" width="88" height="88" aria-hidden>
+                <rect width="64" height="64" rx="18" fill="var(--accent)" />
+                <path d="M20 33l8 8 16-18" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <h2>C’est prêt !</h2>
+            <p className="lead">Tous ces choix se retrouvent dans Réglages, et tu peux relancer cet accueil depuis Réglages › Aide.</p>
           </>
         )}
       </div>

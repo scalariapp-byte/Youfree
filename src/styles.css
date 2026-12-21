@@ -1556,3 +1556,55 @@ html.shorts-fs .shorts-top { display: flex !important; }
 html.shorts-fs .shorts-top > :not(.shorts-search):not(.fs-btn) { display: none !important; }
 html.shorts-fs .short-overlay, html.shorts-fs .short-seek-track, html.shorts-fs .shorts-fs-exit, html.shorts-fs .side-dock, html.shorts-fs .dock { display: none !important; }
 html.shorts-fs .shorts-top { padding-top: calc(env(safe-area-inset-top) + 6px); }
+
+/* Bannière de chaîne : vraie image, pleine largeur sans déborder */
+.banner { position: relative; overflow: hidden; width: 100%; box-sizing: border-box; }
+.banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; }
+.banner.on img { opacity: 1; }
+@media (max-width: 700px) { .banner, .page.with-rail .banner { margin: 0 0 14px; border-radius: 14px; height: 24vw; width: 100%; } }
+
+/* Réglages : pas de barre d'onglets en bas, bouton retour en haut */
+.no-topbar .tabbar, .no-topbar .dock-tab { display: none !important; }
+.no-topbar .content { padding-bottom: calc(env(safe-area-inset-bottom) + 16px) !important; }
+.ms-title { display: flex; align-items: center; gap: 8px; }
+.ms-title .page-title { margin: 0; }
+.ms-home-back { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-2); color: inherit; }
+.ms-home-back:active { transform: scale(.92); }
+
+/* Bibliothèque bien rangée */
+.lib .page-title { margin-bottom: 14px; }
+.lib-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
+@media (min-width: 861px) { .lib-tiles { grid-template-columns: repeat(6, 1fr); } }
+.lib-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 16px; border: 1px solid var(--border, rgb(127 127 127 / .18)); background: var(--surface-1, var(--surface-2)); color: inherit; font: inherit; text-align: left; min-width: 0; }
+.lib-tile:active { transform: scale(.97); }
+.lib-tile strong { font-size: 14px; }
+.lib-tile small { font-size: 12px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.lib-ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: #fff; margin-bottom: 4px; }
+.lib-group { margin-bottom: 22px; }
+.lib-group h2 { font-size: 18px; margin: 0 0 10px; }
+.lib-sec { display: flex; align-items: baseline; justify-content: space-between; }
+.lib-row { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+.lib-row::-webkit-scrollbar { display: none; }
+.lib-resume { flex: 0 0 clamp(180px, 56vw, 260px); color: inherit; text-decoration: none; display: flex; flex-direction: column; gap: 3px; }
+.lib-resume strong { font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lib-resume small { font-size: 12px; opacity: .65; }
+.lib-thumb { position: relative; aspect-ratio: 16/9; border-radius: 12px; overflow: hidden; background: var(--surface-2); margin-bottom: 4px; }
+.lib-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.lib-thumb i { position: absolute; left: 0; bottom: 0; height: 4px; background: #ff3b30; }
+.lib-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.lib-head .page-title { margin: 0; flex: 1; }
+.lib-search { margin-bottom: 16px; }
+
+/* Accueil complet : listes d'options */
+.w-list { width: 100%; text-align: left; display: flex; flex-direction: column; }
+.pref.col { flex-direction: column; align-items: stretch; gap: 10px; }
+.pref.col .segmented { display: flex; flex-wrap: wrap; }
+.pref.col .segmented button { flex: 1; }
+.pref small { display: block; opacity: .65; font-size: 12px; margin-top: 2px; }
+.welcome-step:has(.w-list) { justify-content: flex-start; padding-top: 8px; }
+
+/* Connexion Google */
+.google-web { width: 100%; justify-content: center; gap: 10px; background: #fff !important; color: #1f1f1f !important; border: 1px solid rgb(0 0 0 / .12); }
+.alt-login { margin-top: 14px; }
+.alt-login summary { cursor: pointer; opacity: .7; font-size: 13px; margin-bottom: 10px; }
+.welcome-skip { position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: 16px; z-index: 3; border: 0; background: none; color: inherit; opacity: .65; font: 600 14px system-ui; padding: 8px; }

@@ -49,7 +49,7 @@ export function Channel() {
       {cz.has('rail') && <ChannelRail />}
       {c && (
         <>
-          {c.banner && cz.has('banner') && <div className="banner" style={{ backgroundImage: `url(${c.banner})` }} />}
+          {c.banner && cz.has('banner') && <Banner src={c.banner} />}
           <header className="channel-head">
             <Avatar src={c.thumbnail} name={c.title} size={88} />
             <div>
@@ -145,6 +145,19 @@ export function Channel() {
           <Infinite hasMore={!!next} onMore={more} />
         </>
       )}
+    </div>
+  )
+}
+
+/** Bannière de la chaîne : vraie image (taille adaptée à l'écran), masquée si elle ne charge pas. */
+function Banner({ src }: { src: string }) {
+  const small = src.replace(/^\/\//, 'https://').replace(/=w\d+/, '=w1280')
+  const [url, setUrl] = useState(small)
+  const [state, setState] = useState<'' | 'on' | 'off'>('')
+  if (state === 'off') return null
+  return (
+    <div className={`banner ${state}`}>
+      <img src={url} alt="" referrerPolicy="no-referrer" onLoad={() => setState('on')} onError={() => (url !== src ? setUrl(src) : setState('off'))} />
     </div>
   )
 }

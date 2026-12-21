@@ -15,6 +15,77 @@ export interface Account {
   name: string
   avatar: string
   channelId: string
+  /** 'web' : connecté par le navigateur intégré (cookies YouTube) ; sinon écran Google natif (API officielle). */
+  mode?: 'web' | 'oauth'
+  handle?: string
+}
+
+// ---- Connexion par le navigateur intégré : la session YouTube elle-même (comme sur m.youtube.com).
+interface WebLoginPlugin {
+  login(): Promise<{ cookie: string }>
+  logout(): Promise<void>
+}
+const WebLogin = registerPlugin<WebLoginPlugin>('WebLogin')
+const COOKIE = 'youfree:ytcookie'
+let webClient: Promise<import('youtubei.js/web').Innertube> | null = null
+/** Client YouTube connecté au compte (cookies), créé à la demande. */
+function authed() {
+  const cookie = localStorage.getItem(COOKIE)
+  if (!cookie) throw new Error('Non connecté')
+  if (!webClient)
+    webClient = Promise.all([import('youtubei.js/web'), import('./nativeFetch')]).then(([{ Innertube }, { localFetch }]) =>
+      Innertube.create({ cookie, fetch: localFetch, retrieve_player: false, lang: 'fr', location: 'FR' }),
+    )
+  webClient.catch(() => (webClient = null))
+  return webClient
+}
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function findAccount(json: any) {
+  let found: any = null
+  const walk = (o: any, d = 0) => {
+    if (!o || typeof o !== 'object' || found || d > 40) return
+    if (o.accountName) return void (found = o)
+    for (const v of Object.values(o)) walk(v, d + 1)
+  }
+  walk(json)
+  if (!found) return null
+  const t = (x: any) => x?.simpleText ?? x?.runs?.map((r: any) => r.text).join('') ?? ''
+  let channelId = ''
+  JSON.stringify(found).replace(/"(UC[\w-]{22})"/, (_m, id) => ((channelId = id), ''))
+  const thumbs = found.accountPhoto?.thumbnails ?? []
+  return { name: t(found.accountName) || 'Mon compte', handle: t(found.channelHandle), avatar: thumbs[thumbs.length - 1]?.url ?? '', channelId }
+}
+
+/** Ouvre le navigateur intégré ; une fois connecté, on lit le nom, la photo et la chaîne du compte. */
+export async function connectWeb() {
+  if (!isNative()) throw new Error('Connexion possible seulement dans l’appli Android')
+  const { cookie } = await WebLogin.login()
+  localStorage.setItem(COOKIE, cookie)
+  webClient = null
+  const y = await authed()
+  let info: ReturnType<typeof findAccount> = null
+  try {
+    const r: any = await y.actions.execute('/account/accounts_list', { parse: false })
+    info = findAccount(r.data ?? r)
+  } catch {
+    /* compte connecté mais infos indisponibles */
+  }
+  const acc: Account = { name: info?.name ?? 'Compte YouTube', avatar: info?.avatar ?? '', channelId: info?.channelId ?? '', handle: info?.handle, mode: 'web' }
+  set(acc)
+  // Ta chaîne devient « Ma chaîne » dans la Bibliothèque.
+  if (acc.channelId) {
+    const { saveSettings, getSettings } = await import('./storage')
+    if (!getSettings().myChannel) saveSettings({ myChannel: { id: acc.channelId, title: acc.name, thumbnail: acc.avatar } })
+  }
+  return acc
+}
+const isWeb = () => account?.mode === 'web' && !!localStorage.getItem(COOKIE)
+
+/** S'abonner / se désabonner sur YouTube (connexion par navigateur). */
+export async function subscribe(channelId: string, on: boolean) {
+  if (!isWeb()) return
+  const y = await authed()
+  await (on ? y.interact.subscribe(channelId) : y.interact.unsubscribe(channelId))
 }
 const KEY = 'youfree:google'
 let account: Account | null = (() => {
@@ -85,6 +156,9 @@ export async function connect() {
 }
 
 export async function disconnect() {
+  if (isWeb()) await WebLogin.logout().catch(() => {})
+  localStorage.removeItem(COOKIE)
+  webClient = null
   if (token) await Native.clearToken({ token }).catch(() => {})
   token = ''
   set(null)
@@ -92,11 +166,21 @@ export async function disconnect() {
 
 /** J'aime / plus j'aime sur YouTube. */
 export async function rate(videoId: string, like: boolean) {
+  if (isWeb()) {
+    const y = await authed()
+    await (like ? y.interact.like(videoId) : y.interact.removeRating(videoId))
+    return
+  }
   await api(`videos/rate?id=${videoId}&rating=${like ? 'like' : 'none'}`, { method: 'POST' })
 }
 
 /** Publie un commentaire. */
 export async function postComment(videoId: string, text: string) {
+  if (isWeb()) {
+    const y = await authed()
+    await y.interact.comment(videoId, text)
+    return {}
+  }
   const r = await api('commentThreads?part=snippet', {
     method: 'POST',
     body: JSON.stringify({ snippet: { videoId, topLevelComment: { snippet: { textOriginal: text } } } }),
@@ -106,5 +190,6 @@ export async function postComment(videoId: string, text: string) {
 
 /** Répond à un commentaire. */
 export async function replyComment(parentId: string, text: string) {
+  if (isWeb()) throw new Error('Répondre n’est pas encore possible avec la connexion par navigateur')
   await api('comments?part=snippet', { method: 'POST', body: JSON.stringify({ snippet: { parentId, textOriginal: text } }) })
 }

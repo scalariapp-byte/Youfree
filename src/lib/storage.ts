@@ -235,7 +235,10 @@ export const getLocalSubs = () => read<LocalChannel[]>('subs', [])
 export const useLocalSubs = () => useSyncExternalStore(subscribe, getLocalSubs)
 export function toggleLocalSub(c: LocalChannel) {
   const list = getLocalSubs()
-  write('subs', list.some((x) => x.id === c.id) ? list.filter((x) => x.id !== c.id) : [...list, c])
+  const was = list.some((x) => x.id === c.id)
+  write('subs', was ? list.filter((x) => x.id !== c.id) : [...list, c])
+  // Connecté par le navigateur : l'abonnement est aussi fait sur ta chaîne YouTube.
+  import('./google').then((g) => g.subscribe(c.id, !was).catch((e) => window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `Abonnement non envoyé à YouTube : ${e.message}` }))))
 }
 export function importLocalSubs(channels: LocalChannel[]) {
   const map = new Map(getLocalSubs().map((c) => [c.id, c]))
