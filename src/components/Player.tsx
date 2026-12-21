@@ -797,6 +797,8 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
   const [st, setSt] = useState({ p: false, t: 0, d: 0 })
   const [drag, setDrag] = useState<number | null>(null)
   const [hud, setHud] = useState<{ text: string; side: 'l' | 'r'; key: number } | null>(null)
+  // Icône affichée seulement après un toucher (jamais pendant le défilement entre deux Shorts).
+  const [flash, setFlash] = useState<{ paused: boolean; key: number } | null>(null)
   const bar = useRef<HTMLDivElement>(null)
   const press = useRef<{ x: number; y: number; id: number } | null>(null)
   const tap = useRef<{ t: number; side: string; timer?: number }>({ t: 0, side: '' })
@@ -807,6 +809,7 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
   const down = useRef<{ x: number; y: number; t: number } | null>(null)
   useEffect(() => {
     userPaused.current = false
+    setFlash(null)
   }, [inactive])
   useEffect(() => {
     const el = apiRef.current.el?.()
@@ -834,6 +837,7 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
     const a = apiRef.current
     const wasPaused = a.paused()
     userPaused.current = !wasPaused
+    setFlash({ paused: !wasPaused, key: Date.now() })
     tlog(`commande : ${wasPaused ? 'lecture' : 'pause'} (${why}, lecteur ${a.el?.() ? 'direct' : 'YouTube'})`)
     a.toggle()
     window.setTimeout(() => {
@@ -907,14 +911,20 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
         // Secours : si le doigt levé n'est pas arrivé, le clic fait le travail (doublon filtré).
         onClick={(e) => !getSettings().shortsDoubleTap && onTap(e)}
       />
-      {st.p && !inactive && drag === null && st.d > 0 && (
-        <span className="short-time">
-          {mmss(st.t)} / {mmss(st.d)}
-        </span>
-      )}
-      {st.p && !inactive && drag === null && (
-        <div className="short-paused" aria-hidden="true">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" /></svg>
+      {flash && !inactive && drag === null && (flash.paused ? st.p : true) && (
+        <div key={flash.key} className={`short-paused ${flash.paused ? 'is-paused' : 'is-playing'}`} aria-hidden="true" onAnimationEnd={() => !flash.paused && setFlash(null)}>
+          <span className="sp-ring">
+            {flash.paused ? (
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.9-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" /></svg>
+            ) : (
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4" /><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4" /></svg>
+            )}
+          </span>
+          {flash.paused && st.d > 0 && (
+            <span className="sp-time">
+              {mmss(st.t)} <i>/</i> {mmss(st.d)}
+            </span>
+          )}
         </div>
       )}
       {hud && (

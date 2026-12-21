@@ -124,6 +124,8 @@ public class DevicePlugin extends Plugin {
         }
     }
 
+    private android.graphics.drawable.Drawable savedBg;
+
     /** Plein écran total : barres d'état et de navigation cachées, vidéo jusque sous l'encoche. */
     @PluginMethod
     public void setImmersive(PluginCall call) {
@@ -135,6 +137,14 @@ public class DevicePlugin extends Plugin {
                 WindowManager.LayoutParams lp = w.getAttributes();
                 lp.layoutInDisplayCutoutMode = on ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
                 w.setAttributes(lp);
+            }
+            // La bande de l'encoche (marge native de la WebView) devient noire en plein écran.
+            if (on) {
+                if (savedBg == null) savedBg = w.getDecorView().getBackground();
+                w.getDecorView().setBackgroundColor(android.graphics.Color.BLACK);
+            } else if (savedBg != null) {
+                w.getDecorView().setBackground(savedBg);
+                savedBg = null;
             }
             if (on) {
                 c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);

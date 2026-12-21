@@ -375,7 +375,7 @@ export function Shorts() {
       </div>
       <TapDiagPanel />
       <button className="shorts-fs-exit" onClick={() => shortsFullscreen(false)} aria-label="Quitter le plein écran">
-        ✕
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
       </button>
       <FiltersSheet
         open={fsheet}
