@@ -920,11 +920,6 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
               <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.2" height="15" rx="1.4" /><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.4" /></svg>
             )}
           </span>
-          {flash.paused && st.d > 0 && (
-            <span className="sp-time">
-              {mmss(st.t)} <i>/</i> {mmss(st.d)}
-            </span>
-          )}
         </div>
       )}
       {hud && (

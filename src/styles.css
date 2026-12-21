@@ -1545,3 +1545,8 @@ html.shorts-fs .shorts-page { position: fixed !important; inset: 0 !important; h
 /* Barre de progression des Shorts : invisible, elle apparaît seulement quand on glisse pour avancer / reculer */
 .short-seek .short-seek-track { opacity: 0; transition: opacity .25s, height .15s; }
 .short-seek.shown .short-seek-track { opacity: 1; }
+
+/* Juste un bouton lecture / pause : rond sombre simple, sans cadre ni temps */
+html .player > .short-paused, html[data-videos] .player > .short-paused { background: none !important; box-shadow: none !important; border: 0 !important; }
+.short-paused .sp-ring { width: 72px; height: 72px; background: rgb(0 0 0 / .45); border: 0; box-shadow: none; }
+.short-paused .sp-time { display: none; }
