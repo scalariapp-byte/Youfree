@@ -354,7 +354,9 @@ export async function playlistVideos(playlistId: string, _max = 30, pageToken?: 
 
 /** Playlist YouTube entière (jusqu'à 500 vidéos) avec son titre, pour l'importer. */
 export async function playlistFull(playlistId: string) {
-  const p: any = await (await yt()).getPlaylist(playlistId)
+  // Connecté : les playlists privées et « À regarder plus tard » se lisent avec ton compte.
+  const client = (await (await import('./google')).authedClientOrNull()) ?? (await yt())
+  const p: any = await client.getPlaylist(playlistId)
   const title: string = txt(p.info?.title) || 'Playlist importée'
   let videos = toVideos(p.videos)
   let cur = p
@@ -374,6 +376,7 @@ export async function comments(id: string): Promise<Comment[]> {
       .map((c: any) => ({
         id: c.comment_id,
         author: c.author?.name ?? '',
+        authorId: /^UC[\w-]{22}$/.test(c.author?.id ?? '') ? c.author.id : '',
         authorAvatar: bestThumb(c.author?.thumbnails),
         text: txt(c.content),
         likes: parseCount(c.like_count ?? ''),
@@ -388,12 +391,16 @@ export async function comments(id: string): Promise<Comment[]> {
 const threads = new Map<string, any>()
 /** Chaque commentaire lu (objet youtubei.js) : sert à y répondre avec son compte. */
 const commentObjs = new Map<string, any>()
+const withWhy = async (e: unknown) => {
+  const n = await import('./nativeFetch')
+  throw new Error(n.lastHttpError ? `YouTube a refusé (${n.lastHttpError})` : (e as Error).message)
+}
 /** Répondre à un commentaire avec son compte (lu avec le client connecté). */
 export async function replyTo(commentId: string, text: string) {
   const c = commentObjs.get(commentId)
   if (!c) throw new Error('Commentaire introuvable : recharge les commentaires')
   if (!c.reply_command) throw new Error('Réponse impossible : recharge les commentaires après t’être connecté')
-  await c.reply(text)
+  await c.reply(text).catch(withWhy)
 }
 /** Aimer / ne plus aimer un commentaire avec son compte. */
 export async function likeComment(commentId: string, on: boolean) {
@@ -401,7 +408,7 @@ export async function likeComment(commentId: string, on: boolean) {
   if (!c) throw new Error('Commentaire introuvable : recharge les commentaires')
   if (on === !!c.is_liked) return
   if (on ? !c.like_command : !c.unlike_command) throw new Error('Connecte-toi puis recharge les commentaires pour aimer')
-  await (on ? c.like() : c.unlike())
+  await (on ? c.like() : c.unlike()).catch(withWhy)
   c.is_liked = on
 }
 /** Nombre de J'aime d'un commentaire, quelle que soit la forme renvoyée par YouTube. */
@@ -410,6 +417,7 @@ const commentLikes = (c: any) =>
 const toComment = (c: any, t?: any): Comment => ({
   id: c.comment_id,
   author: c.author?.name ?? '',
+  authorId: /^UC[\w-]{22}$/.test(c.author?.id ?? '') ? c.author.id : '',
   authorAvatar: bestThumb(c.author?.thumbnails),
   text: txt(c.content),
   likes: commentLikes(c),

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getCommentPage, getReplies, type Comment } from '../lib/youtube'
 import { useSettings } from '../lib/storage'
 import { translateAll } from '../lib/translate'
@@ -166,11 +167,23 @@ export function Comments({ list, nested, videoId, mine }: { list: Comment[]; nes
       )}
       {list.map((c, i) => (
         <div key={c.id} className={`comment ${mine || isMe(acc, c) ? 'mine' : ''}`}>
-          <Avatar src={c.authorAvatar} name={c.author.replace(/^@/, '')} size={nested ? 26 : 34} />
+          {c.authorId ? (
+            <Link to={`/channel/${c.authorId}`} aria-label={`Chaîne de ${c.author}`}>
+              <Avatar src={c.authorAvatar} name={c.author.replace(/^@/, '')} size={nested ? 26 : 34} />
+            </Link>
+          ) : (
+            <Avatar src={c.authorAvatar} name={c.author.replace(/^@/, '')} size={nested ? 26 : 34} />
+          )}
           <div>
             <small>
               {c.pinned && <span className="pin">📌 Épinglé · </span>}
-              <strong className={c.owner ? 'owner' : ''}>{c.author}</strong>
+              {c.authorId ? (
+                <Link to={`/channel/${c.authorId}`} className={`c-author ${c.owner ? 'owner' : ''}`}>
+                  <strong>{c.author}</strong>
+                </Link>
+              ) : (
+                <strong className={c.owner ? 'owner' : ''}>{c.author}</strong>
+              )}
               {c.publishedAt && <span className="muted"> · {ago(c.publishedAt)}</span>}
             </small>
             <p>{!original && tr && !mine ? tr[i] : c.text}</p>

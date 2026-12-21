@@ -13,6 +13,9 @@ function headersToObject(h: Headers) {
   return out
 }
 
+/** Dernière erreur HTTP de YouTube (affichée au lieu d'un « code 400 » muet). */
+export let lastHttpError = ''
+
 export const localFetch: typeof fetch = async (input, init) => {
   const req = new Request(input as RequestInfo, init)
   if (!isNative()) {
@@ -22,7 +25,20 @@ export const localFetch: typeof fetch = async (input, init) => {
     const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.text()
     return fetch(proxied, { method: req.method, headers: req.headers, body })
   }
+  // En-têtes lus directement (pas via Request) : le navigateur retire « Cookie » et « Origin »
+  // d'un objet Request, ce qui cassait les actions avec son compte (J'aime, commentaires…).
   const headers = headersToObject(req.headers)
+  const raw = init?.headers
+  if (raw) {
+    const extra = raw instanceof Headers ? headersToObject(raw) : Array.isArray(raw) ? Object.fromEntries(raw) : (raw as Record<string, string>)
+    for (const [k, v] of Object.entries(extra)) headers[k.toLowerCase()] = String(v)
+  }
+  // Connexion par cookies : YouTube vérifie l'origine de la signature SAPISIDHASH.
+  if (headers['cookie'] && /^SAPISIDHASH/i.test(headers['authorization'] ?? '')) {
+    headers['origin'] ??= 'https://www.youtube.com'
+    headers['x-origin'] ??= 'https://www.youtube.com'
+    headers['referer'] ??= 'https://www.youtube.com/'
+  }
   let data: unknown
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     const text = await req.text()
@@ -47,5 +63,15 @@ export const localFetch: typeof fetch = async (input, init) => {
     }
   }
   const status = res.status >= 200 && res.status <= 599 ? res.status : 500
+  if (status >= 400 && /youtube|google/.test(req.url)) {
+    let why = ''
+    try {
+      why = JSON.parse(body)?.error?.message ?? ''
+    } catch {
+      why = body.slice(0, 120)
+    }
+    lastHttpError = `${status} ${new URL(req.url).pathname}${why ? ` : ${why}` : ''}`
+    import('./log').then((l) => l.log('réseau', lastHttpError))
+  }
   return new Response([101, 204, 205, 304].includes(status) ? null : body, { status, headers: outHeaders })
 }

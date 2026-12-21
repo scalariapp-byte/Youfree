@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
 import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
@@ -8,9 +8,11 @@ import { VideoPlaylists } from '../components/VideoPlaylists'
 import { Sheet } from '../components/Sheet'
 import { Icon } from '../components/Icon'
 import { useZone } from '../lib/layout'
-import { usePlaylists, useSettings, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater, type HistoryEntry } from '../lib/storage'
+import { getPlaylistFull } from '../lib/youtube'
+import { useAccount, ytPlaylists, type YtPlaylist } from '../lib/google'
+import { importPlaylist, usePlaylists, useSettings, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater, type HistoryEntry } from '../lib/storage'
 
-type Tab = 'mine' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked'
+type Tab = 'mine' | 'yt' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked'
 
 const DAY = 86400000
 /** Historique rangé par période : Aujourd'hui, Hier, Cette semaine, Ce mois-ci, Plus ancien. */
@@ -37,6 +39,8 @@ export function Library() {
   const [q, setQ] = useState('')
   const [ask, setAsk] = useState<'' | 'history' | 'shorts'>('')
   const lz = useZone('library')
+  const acc = useAccount()
+  const web = acc?.mode === 'web'
 
   // Vidéos commencées mais pas finies : on reprend là où on s'était arrêté.
   const resume = history.filter((h) => h.position > 20 && (!h.durationSec || h.position < h.durationSec - 20)).slice(0, 12)
@@ -47,9 +51,12 @@ export function Library() {
     later: { icon: 'clock', color: '#ff9f0a', label: 'Plus tard', count: `${later.length} à voir` },
     liked: { icon: 'like', color: '#30d158', label: 'J’aime', count: `${liked.length} vidéo${liked.length > 1 ? 's' : ''}` },
     playlists: { icon: 'menu', color: '#bf5af2', label: 'Playlists', count: `${playlists.length} playlist${playlists.length > 1 ? 's' : ''}` },
+    yt: { icon: 'play', color: '#ff3b30', label: 'Playlists YouTube', count: acc?.name || 'Ton compte' },
     mine: { icon: 'user', color: '#64d2ff', label: 'Ma chaîne', count: myChannel ? myChannel.title : 'Ajouter' },
   }
   const order = lz.keys.filter((k): k is Tab => k in tiles)
+  // Les playlists de ton compte YouTube, juste après les playlists de l'appli.
+  if (web) order.splice(Math.max(0, order.indexOf('playlists')) + 1, 0, 'yt')
   const nq = norm(q.trim())
   const match = (v: { title: string; channelTitle?: string }) => !nq || norm(`${v.title} ${v.channelTitle ?? ''}`).includes(nq)
 
@@ -87,6 +94,7 @@ export function Library() {
         )}
         {open === 'mine' && <MyChannelPane />}
         {open === 'playlists' && <VideoPlaylists />}
+        {open === 'yt' && <YtPlaylists />}
         {open === 'history' &&
           (history.length ? (
             byPeriod(history.filter(match)).map(([label, list]) => (
@@ -214,6 +222,76 @@ export function Library() {
         </section>
       )}
       {!history.length && !seenShorts.length && <p className="muted">Ce que tu regardes apparaîtra ici. Tout reste sur ton téléphone.</p>}
+    </div>
+  )
+}
+
+/** Les playlists de ton compte YouTube (connexion par le navigateur intégré). */
+function YtPlaylists() {
+  const [list, setList] = useState<YtPlaylist[] | null>(null)
+  const [err, setErr] = useState('')
+  const [sel, setSel] = useState<YtPlaylist | null>(null)
+  const [videos, setVideos] = useState<Video[] | null>(null)
+  const [verr, setVerr] = useState('')
+  useEffect(() => {
+    ytPlaylists().then(setList, (e) => setErr(String(e?.message ?? e)))
+  }, [])
+  useEffect(() => {
+    if (!sel) return
+    setVideos(null)
+    setVerr('')
+    getPlaylistFull(sel.id).then((r) => setVideos(r.videos), (e) => setVerr(String(e?.message ?? e)))
+  }, [sel])
+
+  const nav = useNavigate()
+  const mine = usePlaylists()
+  // Pour enchaîner les vidéos, la playlist est copiée dans l'appli (une seule fois).
+  const playAll = () => {
+    if (!sel || !videos?.length) return
+    const tracks = videos.map((v) => ({ id: v.id, title: v.title, artist: v.channelTitle, thumbnail: v.thumbnail }))
+    const same = mine.find((p) => p.name === sel.title && p.tracks.length === tracks.length && p.tracks[0]?.id === tracks[0].id)
+    const p = same ?? importPlaylist(sel.title, tracks)
+    nav(`/watch/${tracks[0].id}?list=${p.id}&i=0`)
+  }
+  if (sel)
+    return (
+      <div className="yt-pl">
+        <div className="yt-pl-head">
+          <button className="btn ghost small" onClick={() => setSel(null)}>
+            <Icon name="back" size={16} /> Mes playlists
+          </button>
+          <h2>{sel.title}</h2>
+          {videos && videos.length > 0 && (
+            <button className="btn" onClick={playAll}>
+              <Icon name="play" size={16} /> Tout lire
+            </button>
+          )}
+        </div>
+        {verr && <p className="muted">Impossible d’ouvrir la playlist : {verr}</p>}
+        {!videos && !verr && <p className="muted">Chargement…</p>}
+        {videos && !videos.length && <p className="muted">Cette playlist est vide.</p>}
+        {videos && videos.length > 0 && (
+          <VideoGrid>
+            {videos.map((v, i) => (
+              <VideoCard key={v.id + i} video={v} subtitle={`${i + 1}. ${v.channelTitle}`} />
+            ))}
+          </VideoGrid>
+        )}
+      </div>
+    )
+  if (err) return <p className="muted">Impossible de lire tes playlists YouTube : {err}</p>
+  if (!list) return <p className="muted">Chargement de tes playlists…</p>
+  return (
+    <div className="yt-pl-grid">
+      {list.map((p) => (
+        <button key={p.id} className="yt-pl-card" onClick={() => setSel(p)}>
+          <span className="yt-pl-thumb">
+            {p.thumbnail ? <img src={p.thumbnail} alt="" loading="lazy" /> : <Icon name={p.id === 'WL' ? 'clock' : 'menu'} size={28} />}
+            {p.count && <em>{p.count}</em>}
+          </span>
+          <strong>{p.title}</strong>
+        </button>
+      ))}
     </div>
   )
 }

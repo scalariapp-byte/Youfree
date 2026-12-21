@@ -79,6 +79,16 @@ export async function connectWeb() {
   }
   return acc
 }
+/** Action avec son compte : en cas de refus, le vrai message de YouTube plutôt que « code 400 ». */
+async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>): Promise<T> {
+  const y = await authed()
+  try {
+    return await f(y)
+  } catch (e) {
+    const n = await import('./nativeFetch')
+    throw new Error(n.lastHttpError ? `YouTube a refusé (${n.lastHttpError})` : (e as Error).message)
+  }
+}
 const isWeb = () => account?.mode === 'web' && !!localStorage.getItem(COOKIE)
 /** Client YouTube connecté (navigateur intégré), sinon null : les commentaires lus avec lui peuvent recevoir des réponses. */
 export const authedClientOrNull = () => (isWeb() ? authed().catch(() => null) : Promise.resolve(null))
@@ -86,8 +96,7 @@ export const authedClientOrNull = () => (isWeb() ? authed().catch(() => null) : 
 /** S'abonner / se désabonner sur YouTube (connexion par navigateur). */
 export async function subscribe(channelId: string, on: boolean) {
   if (!isWeb()) return
-  const y = await authed()
-  await (on ? y.interact.subscribe(channelId) : y.interact.unsubscribe(channelId))
+  await web((y) => (on ? y.interact.subscribe(channelId) : y.interact.unsubscribe(channelId)))
 }
 const KEY = 'youfree:google'
 let account: Account | null = (() => {
@@ -169,8 +178,7 @@ export async function disconnect() {
 /** J'aime / plus j'aime sur YouTube. */
 export async function rate(videoId: string, like: boolean) {
   if (isWeb()) {
-    const y = await authed()
-    await (like ? y.interact.like(videoId) : y.interact.removeRating(videoId))
+    await web((y) => (like ? y.interact.like(videoId) : y.interact.removeRating(videoId)))
     return
   }
   await api(`videos/rate?id=${videoId}&rating=${like ? 'like' : 'none'}`, { method: 'POST' })
@@ -179,8 +187,7 @@ export async function rate(videoId: string, like: boolean) {
 /** Publie un commentaire. */
 export async function postComment(videoId: string, text: string) {
   if (isWeb()) {
-    const y = await authed()
-    await y.interact.comment(videoId, text)
+    await web((y) => y.interact.comment(videoId, text))
     return {}
   }
   const r = await api('commentThreads?part=snippet', {
@@ -234,10 +241,8 @@ export async function ytPlaylists(): Promise<YtPlaylist[]> {
   return out.filter((p) => p.id !== 'LL' && p.title)
 }
 export async function addToYtPlaylist(playlistId: string, videoId: string) {
-  const y = await authed()
-  await y.playlist.addVideos(playlistId, [videoId])
+  await web((y) => y.playlist.addVideos(playlistId, [videoId]))
 }
 export async function createYtPlaylist(title: string, videoId: string, privacy: 'PRIVATE' | 'UNLISTED' | 'PUBLIC' = 'PRIVATE') {
-  const y = await authed()
-  await y.playlist.create(title, [videoId], privacy)
+  await web((y) => y.playlist.create(title, [videoId], privacy))
 }

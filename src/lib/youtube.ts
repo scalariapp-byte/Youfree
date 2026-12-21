@@ -35,6 +35,8 @@ export interface Channel extends LocalChannel {
 export interface Comment {
   id: string
   author: string
+  /** Chaîne de l'auteur (pour ouvrir son compte). */
+  authorId?: string
   authorAvatar: string
   text: string
   likes: number
