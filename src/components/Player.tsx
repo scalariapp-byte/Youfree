@@ -934,7 +934,7 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
       )}
       {st.d > 0 && !inactive && (
         <div
-          className={`short-seek ${drag !== null || st.p ? 'big' : ''}`}
+          className={`short-seek ${drag !== null ? 'big shown' : ''}`}
           ref={bar}
           // Glisser à l'horizontale = avancer / reculer ; à la verticale = Short suivant (défilement normal).
           onPointerDown={(e) => (press.current = { x: e.clientX, y: e.clientY, id: e.pointerId })}
@@ -948,9 +948,10 @@ function ShortControls({ api, inactive }: { api: ShortApi; inactive?: boolean })
             else if (dx > 8) (e.currentTarget.setPointerCapture(e.pointerId), setDrag(frac(e.clientX)))
           }}
           onPointerUp={(e) => {
-            const tapped = press.current && drag === null
+            // Barre invisible : un simple toucher dessus met en pause, seul le glisser avance / recule.
+            const tapped = press.current
             press.current = null
-            if (drag === null && !tapped) return
+            if (drag === null) return void (tapped && onTap(e))
             apiRef.current.seek(frac(e.clientX) * st.d)
             setSt((o) => ({ ...o, t: frac(e.clientX) * st.d }))
             setDrag(null)

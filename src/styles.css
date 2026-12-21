@@ -1541,3 +1541,7 @@ html.shorts-fs .app, html.shorts-fs main, html.shorts-fs .content { padding-top:
 html.shorts-fs .shorts-page { position: fixed !important; inset: 0 !important; height: 100dvh !important; z-index: 35; }
 .shorts-fs-exit { width: 42px; height: 42px; background: rgb(0 0 0 / .38); border: 1px solid rgb(255 255 255 / .22); box-shadow: 0 6px 18px rgb(0 0 0 / .3); opacity: .85; transition: opacity .2s, transform .15s; }
 .shorts-fs-exit:active { transform: scale(.9); }
+
+/* Barre de progression des Shorts : invisible, elle apparaît seulement quand on glisse pour avancer / reculer */
+.short-seek .short-seek-track { opacity: 0; transition: opacity .25s, height .15s; }
+.short-seek.shown .short-seek-track { opacity: 1; }
