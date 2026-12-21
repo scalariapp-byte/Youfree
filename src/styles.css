@@ -1617,3 +1617,22 @@ html.shorts-fs .shorts-top { padding-top: calc(env(safe-area-inset-top) + 6px); 
 .my-comments { margin-bottom: 12px; padding: 10px 12px 2px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
 .my-comments > small { display: block; margin-bottom: 6px; font-weight: 600; }
 .comment.mine strong { color: var(--accent); }
+
+/* J'aime des commentaires, emojis */
+button.c-likes { border: 0; background: none; color: inherit; padding: 2px 0; font: inherit; cursor: pointer; }
+button.c-likes:disabled { cursor: default; opacity: .8; }
+button.c-likes.on { color: var(--accent); opacity: 1; }
+.emoji-wrap { position: relative; display: inline-flex; }
+.emoji-btn { font-size: 18px; }
+.emoji-pop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 50; width: min(320px, 86vw); padding: 8px; border-radius: 14px; background: var(--bg-elev, var(--surface)); border: 1px solid var(--border); box-shadow: 0 12px 30px rgb(0 0 0 / .35); }
+.emoji-tabs { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
+.emoji-tabs button { border: 0; background: none; font-size: 18px; padding: 4px 6px; border-radius: 8px; opacity: .6; }
+.emoji-tabs button.on { background: var(--surface-2); opacity: 1; }
+.emoji-tabs small { margin-left: auto; font-size: 10px; opacity: .55; }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; max-height: 180px; overflow-y: auto; }
+.emoji-grid button { border: 0; background: none; font-size: 22px; padding: 4px 0; border-radius: 8px; }
+.emoji-grid button:active { background: var(--surface-2); }
+.ytpl-thumb { width: 44px; height: 26px; object-fit: cover; border-radius: 4px; }
+.ytpl-txt { flex: 1; text-align: left; }
+.yt-privacy { display: flex; margin: -4px 0 10px; }
+.yt-privacy button { flex: 1; }

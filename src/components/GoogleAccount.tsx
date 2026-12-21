@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Icon } from './Icon'
 import { Avatar } from './Layout'
 import { addMyComment } from '../lib/myComments'
+import { EmojiButton } from './EmojiPicker'
 import { connect, connectWeb, disconnect, isConfigError, postComment, useAccount } from '../lib/google'
 
 const SHA1 = '7E:F0:BC:13:B4:71:A0:EF:05:D1:AB:5D:90:40:7E:CD:16:73:6A:3D'
@@ -151,6 +152,7 @@ export function CommentBox({ videoId, onPosted }: { videoId: string; onPosted?: 
     >
       <Avatar src={acc.avatar} name={acc.name} size={32} />
       <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ajouter un commentaire…" enterKeyHint="send" />
+      <EmojiButton onPick={(e) => setText((t) => t + e)} />
       <button className="icon-btn small on" disabled={!text.trim() || state === 'send'} aria-label="Publier">
         <Icon name="fwd" size={18} />
       </button>

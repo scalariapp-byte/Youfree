@@ -395,6 +395,15 @@ export async function replyTo(commentId: string, text: string) {
   if (!c.reply_command) throw new Error('Réponse impossible : recharge les commentaires après t’être connecté')
   await c.reply(text)
 }
+/** Aimer / ne plus aimer un commentaire avec son compte. */
+export async function likeComment(commentId: string, on: boolean) {
+  const c = commentObjs.get(commentId)
+  if (!c) throw new Error('Commentaire introuvable : recharge les commentaires')
+  if (on === !!c.is_liked) return
+  if (on ? !c.like_command : !c.unlike_command) throw new Error('Connecte-toi puis recharge les commentaires pour aimer')
+  await (on ? c.like() : c.unlike())
+  c.is_liked = on
+}
 /** Nombre de J'aime d'un commentaire, quelle que soit la forme renvoyée par YouTube. */
 const commentLikes = (c: any) =>
   parseCount(c.like_count ?? '') || parseCount(txt(c.vote_count) ?? '') || parseCount((c.like_count_a11y ?? '').replace(/^\D*/, ''))
@@ -407,6 +416,7 @@ const toComment = (c: any, t?: any): Comment => ({
   publishedAt: parseRelative(c.published_time ?? ''),
   replies: parseCount(c.reply_count ?? '') || (t?.has_replies ? 1 : 0),
   pinned: !!c.is_pinned,
+  liked: !!c.is_liked,
   hearted: !!c.is_hearted,
   owner: !!c.author_is_channel_owner,
 })

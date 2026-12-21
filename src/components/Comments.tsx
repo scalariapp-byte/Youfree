@@ -6,6 +6,7 @@ import { ago, compact } from '../lib/format'
 import { Avatar } from './Layout'
 import { Icon } from './Icon'
 import { Infinite } from './Infinite'
+import { EmojiButton } from './EmojiPicker'
 import { useAccount, replyComment, type Account } from '../lib/google'
 import { addMyComment, useMyComments } from '../lib/myComments'
 
@@ -21,6 +22,35 @@ const asComment = (acc: Account | null, text: string, at: number): Comment => ({
 const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase()
 /** Le commentaire est-il de moi ? (même nom / @pseudo que le compte connecté) */
 const isMe = (acc: Account | null, c: Comment) => !!acc && [acc.handle, acc.name].filter(Boolean).some((n) => norm(c.author.replace(/^@/, '')) === norm(n!.replace(/^@/, '')))
+
+/** J'aime d'un commentaire : nombre visible, et touchable avec son compte. */
+function LikeBtn({ c, can }: { c: Comment; can: boolean }) {
+  const [liked, setLiked] = useState(!!c.liked)
+  const [busy, setBusy] = useState(false)
+  const n = c.likes + (liked && !c.liked ? 1 : !liked && c.liked ? -1 : 0)
+  return (
+    <button
+      className={`c-likes ${liked ? 'on' : ''}`}
+      disabled={!can || busy}
+      aria-label={`${n} J’aime`}
+      onClick={async () => {
+        const next = !liked
+        setLiked(next)
+        setBusy(true)
+        try {
+          await (await import('../lib/innertube')).likeComment(c.id, next)
+        } catch (e) {
+          setLiked(!next)
+          window.dispatchEvent(new CustomEvent('youfree:toast', { detail: (e as Error).message }))
+        } finally {
+          setBusy(false)
+        }
+      }}
+    >
+      <Icon name="like" size={15} fill={liked} /> {n > 0 ? compact(n) : ''}
+    </button>
+  )
+}
 
 /** Petit formulaire « Répondre » sous un commentaire. */
 function ReplyBox({ c, videoId, onDone }: { c: Comment; videoId: string; onDone: () => void }) {
@@ -47,6 +77,7 @@ function ReplyBox({ c, videoId, onDone }: { c: Comment; videoId: string; onDone:
     >
       <Avatar src={acc?.avatar ?? ''} name={acc?.name ?? ''} size={26} />
       <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Répondre à ${c.author}…`} enterKeyHint="send" />
+      <EmojiButton onPick={(e) => setText((t) => t + e)} />
       <button className="icon-btn small on" disabled={!text.trim() || state === 'send'} aria-label="Envoyer la réponse">
         <Icon name="fwd" size={16} />
       </button>
@@ -144,16 +175,13 @@ export function Comments({ list, nested, videoId, mine }: { list: Comment[]; nes
             </small>
             <p>{!original && tr && !mine ? tr[i] : c.text}</p>
             <div className="comment-acts">
-              <span className="c-likes" aria-label={`${c.likes} J’aime`}>
-                <Icon name="like" size={15} /> {c.likes > 0 ? compact(c.likes) : ''}
-              </span>
+              <LikeBtn c={c} can={!!acc && !c.id.startsWith('mine-')} />
               {c.hearted && <span title="Aimé par le créateur">❤️</span>}
               {acc && !c.id.startsWith('mine-') && (
                 <button className="link small" onClick={() => setReplying(replying === c.id ? '' : c.id)}>
                   Répondre
                 </button>
               )}
-              {(mine || c.id.startsWith('mine-')) && <span className="muted small-text">Toi</span>}
             </div>
             {replying === c.id && <ReplyBox c={c} videoId={videoId} onDone={() => setReplying('')} />}
             {!nested && <Replies c={c} videoId={videoId} />}

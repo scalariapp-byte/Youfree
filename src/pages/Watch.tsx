@@ -21,6 +21,8 @@ import { CommentBox } from '../components/GoogleAccount'
 import { CommentsSection } from '../components/Comments'
 import { Avatar } from '../components/Layout'
 import { MusicFinder } from '../components/MusicFinder'
+import { useAccount } from '../lib/google'
+import { YtPlaylistSheet } from '../components/YtPlaylistSheet'
 
 function Linkified({ text }: { text: string }) {
   // Liens cliquables + horodatages (ex. 12:34) qui relancent la vidéo au bon moment.
@@ -73,6 +75,8 @@ export function Watch() {
   const liked = useLiked()
   const [dl, setDl] = useState(false)
   const [musicOpen, setMusicOpen] = useState(false)
+  const [ytSave, setYtSave] = useState(false)
+  const acc = useAccount()
   const later = useWatchLater()
   const localSubs = useLocalSubs()
   const { google } = useAllSubs()
@@ -190,6 +194,11 @@ export function Watch() {
                       <Icon name="share" size={18} /> Partager
                     </button>
                   )
+                  if (k === 'ytsave') return acc?.mode === 'web' ? (
+                    <button key={k} className="pill" onClick={() => setYtSave(true)}>
+                      <Icon name="menu" size={18} /> Enregistrer
+                    </button>
+                  ) : null
                   if (k === 'music') return (
                     <button key={k} className="pill" onClick={() => setMusicOpen(true)}>
                       <Icon name="music" size={18} /> Musique
@@ -212,6 +221,7 @@ export function Watch() {
                   return null
                 })}
                 <DownloadSheet video={toStored(v)} open={dl} onClose={() => setDl(false)} />
+                {acc?.mode === 'web' && <YtPlaylistSheet videoId={v.id} open={ytSave} onClose={() => setYtSave(false)} />}
                 <MusicFinder video={{ id: v.id, title: decode(v.title), channelTitle: v.channelTitle, description: v.description }} open={musicOpen} onClose={() => setMusicOpen(false)} />
               </div>
             </div>

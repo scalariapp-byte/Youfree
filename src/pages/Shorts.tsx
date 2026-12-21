@@ -72,11 +72,6 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
                 <Icon name="comment" size={24} />
                 <span>Avis</span>
               </button>
-            ) : k === 'music' ? (
-              <button key={k} onClick={() => setSheet('music')} aria-label="Quelle est cette musique ?">
-                <Icon name="music" size={24} />
-                <span>Son</span>
-              </button>
             ) : (
               <button key={k} onClick={() => setSheet('menu')} aria-label="Plus">
                 <Icon name="dots" size={24} />

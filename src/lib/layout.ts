@@ -2,10 +2,10 @@ import { saveSettings, useSettings, getSettings } from './storage'
 
 /** Zones personnalisables : chaque élément peut être déplacé (ordre) ou retiré (masqué). */
 export const ZONES = {
-  shorts: { label: 'Boutons des Shorts', items: [['like', 'J’aime'], ['desc', 'Description (Infos)'], ['comments', 'Commentaires (Avis)'], ['music', 'Quelle musique ?'], ['more', 'Plus (⋮)']] },
+  shorts: { label: 'Boutons des Shorts', items: [['like', 'J’aime'], ['desc', 'Description (Infos)'], ['comments', 'Commentaires (Avis)'], ['more', 'Plus (⋮)']] },
   watch: {
     label: 'Boutons sous une vidéo',
-    items: [['subscribe', 'S’abonner'], ['likes', 'Nombre de J’aime'], ['dislikes', 'Nombre de Je n’aime pas'], ['like', 'J’aime'], ['download', 'Télécharger'], ['later', 'Plus tard'], ['share', 'Partager'], ['music', 'Quelle musique ?'], ['cast', 'Diffuser sur la TV']],
+    items: [['subscribe', 'S’abonner'], ['likes', 'Nombre de J’aime'], ['dislikes', 'Nombre de Je n’aime pas'], ['like', 'J’aime'], ['download', 'Télécharger'], ['later', 'Plus tard'], ['share', 'Partager'], ['ytsave', 'Enregistrer (YouTube)'], ['music', 'Quelle musique ?'], ['cast', 'Diffuser sur la TV']],
   },
   watchPage: { label: 'Page d’une vidéo', items: [['desc', 'Description'], ['comments', 'Commentaires'], ['side', 'Plus de cette chaîne']] },
   channel: {

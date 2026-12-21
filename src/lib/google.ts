@@ -195,3 +195,49 @@ export async function replyComment(parentId: string, text: string) {
   if (isWeb()) return (await import('./innertube')).replyTo(parentId, text)
   await api('comments?part=snippet', { method: 'POST', body: JSON.stringify({ snippet: { parentId, textOriginal: text } }) })
 }
+
+// ---- Playlists de ma chaîne YouTube (connexion par navigateur)
+export interface YtPlaylist {
+  id: string
+  title: string
+  thumbnail: string
+  count: string
+}
+export const canUseYtPlaylists = () => isWeb()
+/** Mes playlists YouTube (« À regarder plus tard » en premier). */
+export async function ytPlaylists(): Promise<YtPlaylist[]> {
+  const y = await authed()
+  const r: any = await y.actions.execute('/browse', { browseId: 'FEplaylist_aggregation', parse: false })
+  const out: YtPlaylist[] = [{ id: 'WL', title: 'À regarder plus tard', thumbnail: '', count: '' }]
+  const t = (x: any) => x?.content ?? x?.simpleText ?? x?.runs?.map((r: any) => r.text).join('') ?? ''
+  const walk = (o: any, d = 0) => {
+    if (!o || typeof o !== 'object' || d > 60) return
+    // Nouvelle présentation (lockupViewModel) ou ancienne (gridPlaylistRenderer).
+    if (o.lockupViewModel?.contentType === 'LOCKUP_CONTENT_TYPE_PLAYLIST') {
+      const l = o.lockupViewModel
+      const id = String(l.contentId ?? '').replace(/^VL/, '')
+      const thumbs = JSON.stringify(l.contentImage ?? {}).match(/"url":"([^"]+)"/)
+      const count = JSON.stringify(l.contentImage ?? {}).match(/"text":"(\d[^"]*)"/)
+      if (id && !out.some((p) => p.id === id)) out.push({ id, title: t(l.metadata?.lockupMetadataViewModel?.title), thumbnail: thumbs?.[1] ?? '', count: count?.[1] ?? '' })
+      return
+    }
+    if (o.gridPlaylistRenderer || o.playlistRenderer) {
+      const g = o.gridPlaylistRenderer ?? o.playlistRenderer
+      if (g.playlistId && !out.some((p) => p.id === g.playlistId))
+        out.push({ id: g.playlistId, title: t(g.title), thumbnail: g.thumbnail?.thumbnails?.[0]?.url ?? '', count: t(g.videoCountShortText) || t(g.videoCountText) })
+      return
+    }
+    for (const v of Object.values(o)) walk(v, d + 1)
+  }
+  walk(r.data ?? r)
+  // Les playlists automatiques (J'aime) ne peuvent pas recevoir de vidéos à la main.
+  return out.filter((p) => p.id !== 'LL' && p.title)
+}
+export async function addToYtPlaylist(playlistId: string, videoId: string) {
+  const y = await authed()
+  await y.playlist.addVideos(playlistId, [videoId])
+}
+export async function createYtPlaylist(title: string, videoId: string, privacy: 'PRIVATE' | 'UNLISTED' | 'PUBLIC' = 'PRIVATE') {
+  const y = await authed()
+  await y.playlist.create(title, [videoId], privacy)
+}

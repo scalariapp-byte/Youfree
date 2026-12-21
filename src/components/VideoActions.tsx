@@ -8,6 +8,8 @@ import { isNative } from '../lib/nativeFetch'
 import { shareVideo } from '../lib/share'
 import { TopicSheet } from './TopicBlock'
 import { MusicFinder } from './MusicFinder'
+import { YtPlaylistSheet } from './YtPlaylistSheet'
+import { useAccount } from '../lib/google'
 import { AddToPlaylist } from './AddToPlaylist'
 
 /** Choix de la qualité puis téléchargement avec progression. */
@@ -71,6 +73,8 @@ export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; op
 export function VideoMenu({ video, open, onClose, short }: { video: StoredVideo; open: boolean; onClose: () => void; short?: boolean }) {
   const [dl, setDl] = useState(false)
   const [mf, setMf] = useState(false)
+  const [ytpl, setYtpl] = useState(false)
+  const acc = useAccount()
   const [topic, setTopic] = useState(false)
   const [pl, setPl] = useState(false)
   const liked = getLiked().some((x) => x.id === video.id)
@@ -89,6 +93,11 @@ export function VideoMenu({ video, open, onClose, short }: { video: StoredVideo;
           <button onClick={() => (onClose(), setPl(true))}>
             <Icon name="music" /> Ajouter à une playlist
           </button>
+          {acc?.mode === 'web' && (
+            <button onClick={() => (onClose(), setYtpl(true))}>
+              <Icon name="menu" /> Enregistrer dans une playlist YouTube
+            </button>
+          )}
           <button onClick={() => (onClose(), setMf(true))}>
             <Icon name="search" /> Quelle est cette musique ?
           </button>
@@ -124,6 +133,7 @@ export function VideoMenu({ video, open, onClose, short }: { video: StoredVideo;
         </div>
       </Sheet>
       <DownloadSheet video={video} open={dl} onClose={() => setDl(false)} />
+      {acc?.mode === 'web' && <YtPlaylistSheet videoId={video.id} open={ytpl} onClose={() => setYtpl(false)} />}
       <MusicFinder video={video} isShort={short || (video.durationSec > 0 && video.durationSec <= 180)} open={mf} onClose={() => setMf(false)} />
       <TopicSheet video={video} open={topic} onClose={() => setTopic(false)} />
       <AddToPlaylist track={pl ? { id: video.id, title: video.title, artist: video.channelTitle, thumbnail: video.thumbnail || `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg` } : null} open={pl} onClose={() => setPl(false)} />

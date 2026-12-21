@@ -43,6 +43,8 @@ export interface Comment {
   pinned?: boolean
   hearted?: boolean
   owner?: boolean
+  /** J'aime mis avec mon compte. */
+  liked?: boolean
 }
 
 export type SearchFilter = '' | 'shorts' | 'short' | 'long' | 'today' | 'week' | 'month' | 'popular'
