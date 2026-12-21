@@ -224,6 +224,13 @@ export function Shorts() {
   const [q, setQ] = useState(() => params.get('q') ?? '')
   const [grid, setGrid] = useState(() => !!params.get('q'))
   // Lien « #hashtag » touché ailleurs dans l'appli : nouvelle recherche de Shorts.
+  // Plein écran : suit la classe posée sur <html> (bouton, geste retour).
+  const [fs, setFs] = useState(false)
+  useEffect(() => {
+    const mo = new MutationObserver(() => setFs(document.documentElement.classList.contains('shorts-fs')))
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    return () => mo.disconnect()
+  }, [])
   // Sortie du plein écran (geste retour) ou départ de la page : tout réapparaît.
   useEffect(() => {
     const f = () => !document.fullscreenElement && document.documentElement.classList.contains('shorts-fs') && shortsFullscreen(false)
@@ -369,14 +376,15 @@ export function Shorts() {
           )}
         </form>
         {q && <FilterButton dark value={sopts} base={SHORTS_OPTS} onClick={() => setFsheet(true)} />}
-        <button className="icon-btn" onClick={() => shortsFullscreen(true)} aria-label="Plein écran">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+        <button className="icon-btn fs-btn" onClick={() => shortsFullscreen(!fs)} aria-label={fs ? 'Quitter le plein écran' : 'Plein écran'}>
+          {fs ? (
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
+          ) : (
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+          )}
         </button>
       </div>
       <TapDiagPanel />
-      <button className="shorts-fs-exit" onClick={() => shortsFullscreen(false)} aria-label="Quitter le plein écran">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
-      </button>
       <FiltersSheet
         open={fsheet}
         onClose={() => setFsheet(false)}
