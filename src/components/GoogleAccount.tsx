@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Icon } from './Icon'
 import { Avatar } from './Layout'
+import { addMyComment } from '../lib/myComments'
 import { connect, connectWeb, disconnect, isConfigError, postComment, useAccount } from '../lib/google'
 
 const SHA1 = '7E:F0:BC:13:B4:71:A0:EF:05:D1:AB:5D:90:40:7E:CD:16:73:6A:3D'
@@ -139,6 +140,7 @@ export function CommentBox({ videoId, onPosted }: { videoId: string; onPosted?: 
         setState('send')
         try {
           await postComment(videoId, t)
+          addMyComment(videoId, { text: t, at: Date.now() })
           setText('')
           setState('ok')
           onPosted?.(t)

@@ -80,6 +80,8 @@ export async function connectWeb() {
   return acc
 }
 const isWeb = () => account?.mode === 'web' && !!localStorage.getItem(COOKIE)
+/** Client YouTube connecté (navigateur intégré), sinon null : les commentaires lus avec lui peuvent recevoir des réponses. */
+export const authedClientOrNull = () => (isWeb() ? authed().catch(() => null) : Promise.resolve(null))
 
 /** S'abonner / se désabonner sur YouTube (connexion par navigateur). */
 export async function subscribe(channelId: string, on: boolean) {
@@ -190,6 +192,6 @@ export async function postComment(videoId: string, text: string) {
 
 /** Répond à un commentaire. */
 export async function replyComment(parentId: string, text: string) {
-  if (isWeb()) throw new Error('Répondre n’est pas encore possible avec la connexion par navigateur')
+  if (isWeb()) return (await import('./innertube')).replyTo(parentId, text)
   await api('comments?part=snippet', { method: 'POST', body: JSON.stringify({ snippet: { parentId, textOriginal: text } }) })
 }

@@ -6,14 +6,67 @@ import { ago, compact } from '../lib/format'
 import { Avatar } from './Layout'
 import { Icon } from './Icon'
 import { Infinite } from './Infinite'
+import { useAccount, replyComment, type Account } from '../lib/google'
+import { addMyComment, useMyComments } from '../lib/myComments'
+
+/** Mon commentaire (ou ma réponse) affiché tout de suite, avant que YouTube ne le renvoie. */
+const asComment = (acc: Account | null, text: string, at: number): Comment => ({
+  id: `mine-${at}`,
+  author: acc?.handle || acc?.name || 'Moi',
+  authorAvatar: acc?.avatar ?? '',
+  text,
+  likes: 0,
+  publishedAt: new Date(at).toISOString(),
+})
+const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase()
+/** Le commentaire est-il de moi ? (même nom / @pseudo que le compte connecté) */
+const isMe = (acc: Account | null, c: Comment) => !!acc && [acc.handle, acc.name].filter(Boolean).some((n) => norm(c.author.replace(/^@/, '')) === norm(n!.replace(/^@/, '')))
+
+/** Petit formulaire « Répondre » sous un commentaire. */
+function ReplyBox({ c, videoId, onDone }: { c: Comment; videoId: string; onDone: () => void }) {
+  const acc = useAccount()
+  const [text, setText] = useState('')
+  const [state, setState] = useState('')
+  return (
+    <form
+      className="comment-box reply-box"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        const t = text.trim()
+        if (!t) return
+        setState('send')
+        try {
+          await replyComment(c.id, t)
+          addMyComment(videoId, { text: t, at: Date.now(), parent: c.id })
+          setText('')
+          onDone()
+        } catch (er) {
+          setState((er as Error).message)
+        }
+      }}
+    >
+      <Avatar src={acc?.avatar ?? ''} name={acc?.name ?? ''} size={26} />
+      <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder={`Répondre à ${c.author}…`} enterKeyHint="send" />
+      <button className="icon-btn small on" disabled={!text.trim() || state === 'send'} aria-label="Envoyer la réponse">
+        <Icon name="fwd" size={16} />
+      </button>
+      {state && state !== 'send' && <small className="cloud-err">{state}</small>}
+    </form>
+  )
+}
 
 /** Réponses d'un commentaire, chargées au toucher. */
-function Replies({ c }: { c: Comment }) {
+function Replies({ c, videoId }: { c: Comment; videoId: string }) {
+  const acc = useAccount()
+  const mine = useMyComments(videoId).filter((m) => m.parent === c.id)
   const [open, setOpen] = useState(false)
   const [list, setList] = useState<Comment[]>([])
   const [more, setMore] = useState(true)
   const [busy, setBusy] = useState(false)
-  if (!c.replies) return null
+  // Mes réponses : toujours visibles en premier, même si YouTube ne les renvoie pas encore.
+  const myList = mine.map((m) => list.find((x) => isMe(acc, x) && norm(x.text) === norm(m.text)) ?? asComment(acc, m.text, m.at))
+  const others = list.filter((x) => !myList.some((y) => y.id === x.id))
+  if (!c.replies && !mine.length) return null
   const load = async () => {
     setBusy(true)
     try {
@@ -27,7 +80,8 @@ function Replies({ c }: { c: Comment }) {
   }
   return (
     <div className="replies">
-      <button
+      {myList.length > 0 && <Comments list={myList} nested videoId={videoId} mine />}
+      {c.replies ? <button
         className="link small"
         onClick={() => {
           if (!open && !list.length) load()
@@ -35,10 +89,10 @@ function Replies({ c }: { c: Comment }) {
         }}
       >
         {open ? '▴ Masquer les réponses' : `▾ ${c.replies > 1 ? `${compact(c.replies)} réponses` : 'Voir les réponses'}`}
-      </button>
+      </button> : null}
       {open && (
         <>
-          <Comments list={list} nested />
+          <Comments list={others} nested videoId={videoId} />
           {busy && <span className="spinner small" />}
           {!busy && more && list.length > 0 && (
             <button className="link small" onClick={load}>
@@ -52,8 +106,10 @@ function Replies({ c }: { c: Comment }) {
 }
 
 /** Commentaires traduits automatiquement dans la langue choisie, avec accès à l'original. */
-export function Comments({ list, nested }: { list: Comment[]; nested?: boolean }) {
+export function Comments({ list, nested, videoId, mine }: { list: Comment[]; nested?: boolean; videoId: string; mine?: boolean }) {
   const { lang } = useSettings()
+  const acc = useAccount()
+  const [replying, setReplying] = useState('')
   const [tr, setTr] = useState<string[] | null>(null)
   const [original, setOriginal] = useState(false)
   useEffect(() => {
@@ -66,17 +122,19 @@ export function Comments({ list, nested }: { list: Comment[]; nested?: boolean }
     return () => {
       ok = false
     }
-  }, [list, lang])
+    // Liste recalculée à chaque affichage : on ne retraduit que si son contenu change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list.map((c) => c.id).join('|'), lang])
   if (!list.length) return nested ? null : <p className="muted">Commentaires désactivés ou absents.</p>
   return (
     <div className={`comments-list ${nested ? 'nested' : ''}`}>
-      {!nested && (
+      {!nested && !mine && (
         <button className="link small" onClick={() => setOriginal(!original)}>
           {original ? 'Afficher la traduction' : tr ? 'Traduit automatiquement · voir l’original' : 'Traduction…'}
         </button>
       )}
       {list.map((c, i) => (
-        <div key={c.id} className="comment">
+        <div key={c.id} className={`comment ${mine || isMe(acc, c) ? 'mine' : ''}`}>
           <Avatar src={c.authorAvatar} name={c.author.replace(/^@/, '')} size={nested ? 26 : 34} />
           <div>
             <small>
@@ -84,16 +142,21 @@ export function Comments({ list, nested }: { list: Comment[]; nested?: boolean }
               <strong className={c.owner ? 'owner' : ''}>{c.author}</strong>
               {c.publishedAt && <span className="muted"> · {ago(c.publishedAt)}</span>}
             </small>
-            <p>{!original && tr ? tr[i] : c.text}</p>
-            <small className="muted likes">
-              {c.likes > 0 && (
-                <>
-                  <Icon name="like" size={14} /> {compact(c.likes)}
-                </>
+            <p>{!original && tr && !mine ? tr[i] : c.text}</p>
+            <div className="comment-acts">
+              <span className="c-likes" aria-label={`${c.likes} J’aime`}>
+                <Icon name="like" size={15} /> {c.likes > 0 ? compact(c.likes) : ''}
+              </span>
+              {c.hearted && <span title="Aimé par le créateur">❤️</span>}
+              {acc && !c.id.startsWith('mine-') && (
+                <button className="link small" onClick={() => setReplying(replying === c.id ? '' : c.id)}>
+                  Répondre
+                </button>
               )}
-              {c.hearted && <span title="Aimé par le créateur"> ❤️</span>}
-            </small>
-            {!nested && <Replies c={c} />}
+              {(mine || c.id.startsWith('mine-')) && <span className="muted small-text">Toi</span>}
+            </div>
+            {replying === c.id && <ReplyBox c={c} videoId={videoId} onDone={() => setReplying('')} />}
+            {!nested && <Replies c={c} videoId={videoId} />}
           </div>
         </div>
       ))}
@@ -108,6 +171,15 @@ export function CommentsSection({ videoId }: { videoId: string }) {
   const [next, setNext] = useState<string | undefined>(undefined)
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
   const gen = useRef(0)
+  const acc = useAccount()
+  const myTop = useMyComments(videoId).filter((m) => !m.parent)
+  const fetched = pages.flat()
+  // Mes commentaires en haut : la version renvoyée par YouTube (avec ses J'aime) si on la trouve.
+  const pinned: Comment[] = [
+    ...myTop.map((m) => fetched.find((x) => isMe(acc, x) && norm(x.text) === norm(m.text)) ?? asComment(acc, m.text, m.at)),
+    ...fetched.filter((x) => isMe(acc, x) && !myTop.some((m) => norm(m.text) === norm(x.text))),
+  ]
+  const pinnedIds = new Set(pinned.map((x) => x.id))
   useEffect(() => {
     const g = ++gen.current
     setPages([])
@@ -137,8 +209,17 @@ export function CommentsSection({ videoId }: { videoId: string }) {
       </div>
       {state === 'loading' && <span className="spinner" />}
       {state === 'error' && <p className="muted">Commentaires indisponibles.</p>}
-      {state === 'ok' && pages.length === 1 && !pages[0].length && <p className="muted">Commentaires désactivés ou absents.</p>}
-      {pages.map((p, i) => (p.length ? <Comments key={i} list={p} /> : null))}
+      {state === 'ok' && pages.length === 1 && !pages[0].length && !pinned.length && <p className="muted">Commentaires désactivés ou absents.</p>}
+      {pinned.length > 0 && (
+        <div className="my-comments">
+          <small className="muted">Mes commentaires</small>
+          <Comments list={pinned} videoId={videoId} mine />
+        </div>
+      )}
+      {pages.map((p, i) => {
+        const l = p.filter((x) => !pinnedIds.has(x.id))
+        return l.length ? <Comments key={i} list={l} videoId={videoId} /> : null
+      })}
       {state === 'ok' && <Infinite hasMore={!!next} onMore={more} />}
     </div>
   )

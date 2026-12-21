@@ -386,12 +386,24 @@ export async function comments(id: string): Promise<Comment[]> {
 
 // Commentaires par pages, triés, avec réponses.
 const threads = new Map<string, any>()
+/** Chaque commentaire lu (objet youtubei.js) : sert à y répondre avec son compte. */
+const commentObjs = new Map<string, any>()
+/** Répondre à un commentaire avec son compte (lu avec le client connecté). */
+export async function replyTo(commentId: string, text: string) {
+  const c = commentObjs.get(commentId)
+  if (!c) throw new Error('Commentaire introuvable : recharge les commentaires')
+  if (!c.reply_command) throw new Error('Réponse impossible : recharge les commentaires après t’être connecté')
+  await c.reply(text)
+}
+/** Nombre de J'aime d'un commentaire, quelle que soit la forme renvoyée par YouTube. */
+const commentLikes = (c: any) =>
+  parseCount(c.like_count ?? '') || parseCount(txt(c.vote_count) ?? '') || parseCount((c.like_count_a11y ?? '').replace(/^\D*/, ''))
 const toComment = (c: any, t?: any): Comment => ({
   id: c.comment_id,
   author: c.author?.name ?? '',
   authorAvatar: bestThumb(c.author?.thumbnails),
   text: txt(c.content),
-  likes: parseCount(c.like_count ?? ''),
+  likes: commentLikes(c),
   publishedAt: parseRelative(c.published_time ?? ''),
   replies: parseCount(c.reply_count ?? '') || (t?.has_replies ? 1 : 0),
   pinned: !!c.is_pinned,
@@ -399,12 +411,15 @@ const toComment = (c: any, t?: any): Comment => ({
   owner: !!c.author_is_channel_owner,
 })
 export async function commentPage(id: string, sort: 'TOP_COMMENTS' | 'NEWEST_FIRST' = 'TOP_COMMENTS', pageToken?: string) {
-  const r: any = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await (await yt()).getComments(id, sort)
+  // Connecté : commentaires lus avec ton compte (on peut y répondre, et ton avis compte).
+  const client = (await (await import('./google')).authedClientOrNull()) ?? (await yt())
+  const r: any = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await client.getComments(id, sort)
   const list: Comment[] = []
   for (const t of r.contents ?? []) {
     const c = t.comment
     if (!c?.comment_id) continue
     threads.set(c.comment_id, t)
+    commentObjs.set(c.comment_id, c)
     list.push(toComment(c, t))
   }
   return { list, next: remember(r) }
@@ -416,7 +431,9 @@ export async function commentReplies(commentId: string) {
   const r: any = t.replies?.length && t.__loaded ? await t.getContinuation() : await t.getReplies()
   t.__loaded = true
   const src = r.replies ?? r.contents ?? []
-  const list: Comment[] = src.map((x: any) => x.comment ?? x).filter((c: any) => c?.comment_id).map((c: any): Comment => toComment(c))
+  const objs = src.map((x: any) => x.comment ?? x).filter((c: any) => c?.comment_id)
+  objs.forEach((c: any) => commentObjs.set(c.comment_id, c))
+  const list: Comment[] = objs.map((c: any): Comment => toComment(c))
   return { list, more: !!r.has_continuation }
 }
 
