@@ -178,7 +178,8 @@ export async function disconnect() {
 /** J'aime / plus j'aime sur YouTube. */
 export async function rate(videoId: string, like: boolean) {
   if (isWeb()) {
-    await web((y) => (like ? y.interact.like(videoId) : y.interact.removeRating(videoId)))
+    // youtubei.js envoie « target: "id" » alors que YouTube attend « target: { videoId } » (erreur 400).
+    await web((y) => y.actions.execute(like ? '/like/like' : '/like/removelike', { target: { videoId }, parse: false }))
     return
   }
   await api(`videos/rate?id=${videoId}&rating=${like ? 'like' : 'none'}`, { method: 'POST' })
