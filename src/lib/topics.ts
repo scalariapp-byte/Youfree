@@ -46,7 +46,7 @@ const ARTIST = TOPIC + 'a:'
 const SPELLINGS: Record<string, string[]> = { 'mariah carey': ['mariah carey', 'maria carey', 'mariah carrey', 'maria carrey'] }
 /** « Jul » veut aussi dire juillet (« 4 Jul », « Jul 2026 ») et Noël en scandinave (« God Jul ») : ces cas sont gardés. */
 const PATTERNS: Record<string, string> = {
-  jul: '(?<!(?:^| )(?:\\d+(?:st|nd|rd|th)?|god|glad|gledelig|glaedelig|en|til|till|var|min|i|om|the|jan|jun|may|aug) )#?jul(?:officiel|vevo)?(?! (?:\\d|i|i dag|aug|musik|musikk|sange|sanger|kalender)( |$))',
+  jul: '(?<!(?:^| )(?:\\d+(?:st|nd|rd|th)?|god|glad|gledelig|glaedelig|en|til|till|var|min|i|om|the|jan|jun|may|aug) )#?jul(?:officiel|vevo)?(?! (?:(?:19|20)\\d\\d|\\d{1,2}(?! organise)|i|aug|musik|musikk|sange|sanger|kalender)( |$))',
 }
 /** « mariah carey » reconnaît aussi « #mariahcarey » et « MariahCareyVEVO ». */
 const loose = (t: string) => `#?${t.split(' ').map(esc).join(' ?')}(?:vevo)?`
