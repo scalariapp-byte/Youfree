@@ -16,6 +16,23 @@ function headersToObject(h: Headers) {
 /** Dernière erreur HTTP de YouTube (affichée au lieu d'un « code 400 » muet). */
 export let lastHttpError = ''
 
+const ORIGIN = 'https://www.youtube.com'
+const cookieVal = (c: string, n: string) => c.match(new RegExp(`(?:^|;\\s*)${n.replace(/[-]/g, '\\-')}=([^;]+)`))?.[1]
+async function sha1(s: string) {
+  const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s))
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+}
+async function sidAuth(cookie: string) {
+  const ts = Math.floor(Date.now() / 1000)
+  const p1 = cookieVal(cookie, '__Secure-1PAPISID')
+  const p3 = cookieVal(cookie, '__Secure-3PAPISID')
+  const sap = cookieVal(cookie, 'SAPISID') ?? p3
+  const out: string[] = []
+  for (const [label, v] of [['SAPISIDHASH', sap], ['SAPISID1PHASH', p1], ['SAPISID3PHASH', p3]] as const)
+    if (v) out.push(`${label} ${ts}_${await sha1(`${ts} ${v} ${ORIGIN}`)}`)
+  return out.join(' ')
+}
+
 export const localFetch: typeof fetch = async (input, init) => {
   const req = new Request(input as RequestInfo, init)
   if (!isNative()) {
@@ -33,11 +50,17 @@ export const localFetch: typeof fetch = async (input, init) => {
     const extra = raw instanceof Headers ? headersToObject(raw) : Array.isArray(raw) ? Object.fromEntries(raw) : (raw as Record<string, string>)
     for (const [k, v] of Object.entries(extra)) headers[k.toLowerCase()] = String(v)
   }
-  // Connexion par cookies : YouTube vérifie l'origine de la signature SAPISIDHASH.
-  if (headers['cookie'] && /^SAPISIDHASH/i.test(headers['authorization'] ?? '')) {
-    headers['origin'] ??= 'https://www.youtube.com'
-    headers['x-origin'] ??= 'https://www.youtube.com'
-    headers['referer'] ??= 'https://www.youtube.com/'
+  // Connexion par cookies : signature complète, comme le site YouTube
+  // (SAPISIDHASH + SAPISID1PHASH + SAPISID3PHASH), sinon YouTube répond « You must be signed in ».
+  if (headers['cookie'] && /(^|\.)youtube\.com$/.test(new URL(req.url).host)) {
+    const auth = await sidAuth(headers['cookie'])
+    if (auth) {
+      headers['authorization'] = auth
+      headers['x-goog-authuser'] ??= '0'
+      headers['origin'] = 'https://www.youtube.com'
+      headers['x-origin'] = 'https://www.youtube.com'
+      headers['referer'] ??= 'https://www.youtube.com/'
+    }
   }
   let data: unknown
   if (req.method !== 'GET' && req.method !== 'HEAD') {

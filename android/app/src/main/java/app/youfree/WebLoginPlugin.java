@@ -30,6 +30,16 @@ public class WebLoginPlugin extends Plugin {
         } else call.reject("Connexion annulée");
     }
 
+    /** Cookies YouTube actuels (Google les renouvelle : ceux gardés à la connexion vieillissent). */
+    @PluginMethod
+    public void cookies(PluginCall call) {
+        CookieManager cm = CookieManager.getInstance();
+        String c = cm.getCookie("https://www.youtube.com");
+        JSObject o = new JSObject();
+        o.put("cookie", c == null ? "" : c);
+        call.resolve(o);
+    }
+
     @PluginMethod
     public void logout(PluginCall call) {
         CookieManager cm = CookieManager.getInstance();

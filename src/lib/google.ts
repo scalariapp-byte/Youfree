@@ -24,18 +24,30 @@ export interface Account {
 interface WebLoginPlugin {
   login(): Promise<{ cookie: string }>
   logout(): Promise<void>
+  cookies(): Promise<{ cookie: string }>
 }
 const WebLogin = registerPlugin<WebLoginPlugin>('WebLogin')
 const COOKIE = 'youfree:ytcookie'
 let webClient: Promise<import('youtubei.js/web').Innertube> | null = null
 /** Client YouTube connecté au compte (cookies), créé à la demande. */
+/** Noms des cookies de connexion présents (jamais leurs valeurs), pour le Diagnostic. */
+export const cookieNames = (c: string) =>
+  ['SID', 'SAPISID', '__Secure-1PAPISID', '__Secure-3PAPISID', 'LOGIN_INFO'].filter((n) => new RegExp(`(^|;\\s*)${n}=`).test(c)).join(', ') || 'aucun'
 function authed() {
-  const cookie = localStorage.getItem(COOKIE)
-  if (!cookie) throw new Error('Non connecté')
+  const saved = localStorage.getItem(COOKIE)
+  if (!saved) throw new Error('Non connecté')
   if (!webClient)
-    webClient = Promise.all([import('youtubei.js/web'), import('./nativeFetch')]).then(([{ Innertube }, { localFetch }]) =>
-      Innertube.create({ cookie, fetch: localFetch, retrieve_player: false, lang: 'fr', location: 'FR' }),
-    )
+    webClient = Promise.all([
+      import('youtubei.js/web'),
+      import('./nativeFetch'),
+      // Cookies relus dans le navigateur intégré : toujours les plus récents.
+      WebLogin.cookies().then((r) => r.cookie, () => ''),
+    ]).then(([{ Innertube }, { localFetch }, fresh]) => {
+      const cookie = /(^|;\s*)(SAPISID|__Secure-3PAPISID)=/.test(fresh) ? fresh : saved
+      if (cookie !== saved) localStorage.setItem(COOKIE, cookie)
+      import('./log').then((l) => l.log('compte', `Cookies YouTube : ${cookieNames(cookie)}`))
+      return Innertube.create({ cookie, fetch: localFetch, retrieve_player: false, lang: 'fr', location: 'FR' })
+    })
   webClient.catch(() => (webClient = null))
   return webClient
 }
@@ -86,7 +98,10 @@ async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>)
     return await f(y)
   } catch (e) {
     const n = await import('./nativeFetch')
-    throw new Error(n.lastHttpError ? `YouTube a refusé (${n.lastHttpError})` : (e as Error).message)
+    const why = n.lastHttpError
+    // Session refusée : on dit quels cookies sont là, et qu'il faut se reconnecter.
+    const hint = /^401/.test(why) ? ` — cookies : ${cookieNames(localStorage.getItem(COOKIE) ?? '')}. Reconnecte-toi dans Réglages › Compte YouTube.` : ''
+    throw new Error(why ? `YouTube a refusé (${why})${hint}` : (e as Error).message)
   }
 }
 const isWeb = () => account?.mode === 'web' && !!localStorage.getItem(COOKIE)
