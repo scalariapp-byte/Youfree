@@ -60,7 +60,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
             k === 'like' ? (
               <button key={k} className={liked ? 'on' : ''} onClick={() => toggleLike(st)} aria-label="J’aime">
                 <Icon name="like" size={24} fill={liked} />
-                <span>{v.likes ? compact(v.likes) : 'J’aime'}</span>
+                <span>{v.likes ? compact(v.likes) : liked ? 'Aimé' : 'J’aime'}</span>
               </button>
             ) : k === 'desc' ? (
               <button key={k} onClick={() => setSheet('info')} aria-label="Description">

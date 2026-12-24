@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import { Avatar } from './Layout'
 import { addMyComment } from '../lib/myComments'
 import { EmojiButton } from './EmojiPicker'
-import { connect, connectWeb, disconnect, isConfigError, postComment, useAccount } from '../lib/google'
+import { switchChannel, connect, connectWeb, disconnect, isConfigError, postComment, useAccount } from '../lib/google'
 
 const SHA1 = '7E:F0:BC:13:B4:71:A0:EF:05:D1:AB:5D:90:40:7E:CD:16:73:6A:3D'
 
@@ -12,8 +12,9 @@ export function GoogleConnect() {
   const acc = useAccount()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  if (acc)
+  if (acc && !acc.expired)
     return (
+      <>
       <div className="pref">
         <span className="pref-chan">
           <Avatar src={acc.avatar} name={acc.name} size={44} />
@@ -26,9 +27,27 @@ export function GoogleConnect() {
           Déconnecter
         </button>
       </div>
+      {(acc.channels?.length ?? 0) > 1 && (
+        <>
+          <p className="muted small-hint">Ton compte a plusieurs chaînes. Tes J’aime, commentaires et abonnements partent avec :</p>
+          <div className="interest-grid left topic-chips">
+            {acc.channels!.map((c) => {
+              const on = (c.pageId || '') === (acc.pageId || '')
+              return (
+                <button key={c.pageId || 'main'} className={`interest ${on ? 'on' : ''}`} onClick={() => !on && switchChannel(c)}>
+                  {on && <Icon name="check" size={15} />}
+                  {c.name}
+                </button>
+              )
+            })}
+          </div>
+        </>
+      )}
+      </>
     )
   return (
     <>
+      {acc?.expired && <p className="cloud-err">YouTube a fermé ta session ({acc.name}). Reconnecte-toi : tes J’aime en attente partiront tout seuls.</p>}
       <button
         className="btn big google-web"
         disabled={busy}
@@ -37,6 +56,7 @@ export function GoogleConnect() {
           setErr('')
           try {
             await connectWeb()
+            ;(await import('../lib/likes')).flushLikes()
           } catch (e) {
             setErr((e as Error).message)
           } finally {
@@ -50,7 +70,7 @@ export function GoogleConnect() {
           <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
           <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
         </svg>
-        {busy ? 'Connexion en cours…' : 'Se connecter avec Google'}
+        {busy ? 'Connexion en cours…' : acc?.expired ? 'Se reconnecter' : 'Se connecter avec Google'}
       </button>
       <p className="muted small-hint">Une page de connexion Google s’ouvre dans un navigateur intégré. Ton mot de passe est tapé chez Google, jamais dans l’appli ; seule la session YouTube est gardée sur ton téléphone.</p>
       {err && <p className="cloud-err">{err}</p>}

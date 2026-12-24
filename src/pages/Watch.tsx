@@ -78,6 +78,7 @@ export function Watch() {
   const autoplay = useSettings().autoNext
   const setAutoplay = (b: boolean) => saveSettings({ autoNext: b })
   const liked = useLiked()
+  const isLiked = liked.some((x) => x.id === id)
   const [dl, setDl] = useState(false)
   const [musicOpen, setMusicOpen] = useState(false)
   const [ytSave, setYtSave] = useState(false)
@@ -170,7 +171,7 @@ export function Watch() {
                 {wz.keys.map((k) => {
                   if (k === 'likes') return v.likes > 0 ? (
                     <span key={k} className="pill">
-                      <Icon name="like" size={18} /> {compact(v.likes)}
+                      <Icon name="like" size={18} /> {compact(v.likes + (acc && v.liked !== undefined ? Number(isLiked) - Number(v.liked) : 0))}
                     </span>
                   ) : null
                   if (k === 'dislikes') return dis.data ? (
@@ -182,8 +183,8 @@ export function Watch() {
                     </span>
                   ) : null
                   if (k === 'like') return (
-                    <button key={k} className={`pill ${liked.some((x) => x.id === v.id) ? 'on' : ''}`} onClick={() => toggleLike(toStored(v))}>
-                      <Icon name="like" size={18} fill={liked.some((x) => x.id === v.id)} /> J’aime
+                    <button key={k} className={`pill ${isLiked ? 'on' : ''}`} aria-pressed={isLiked} onClick={() => toggleLike(toStored(v))}>
+                      <Icon name="like" size={18} fill={isLiked} /> {isLiked ? 'Aimée' : 'J’aime'}
                     </button>
                   )
                   if (k === 'download') return (

@@ -18,6 +18,29 @@ export interface Account {
   /** 'web' : connecté par le navigateur intégré (cookies YouTube) ; sinon écran Google natif (API officielle). */
   mode?: 'web' | 'oauth'
   handle?: string
+  /** Chaîne secondaire (compte de marque) : à préciser à YouTube, sinon l'action part sur la chaîne principale. */
+  pageId?: string
+  /** Toutes les chaînes du compte (choix dans les réglages). */
+  channels?: YtIdentity[]
+  /** Session refusée par YouTube : il faut se reconnecter. */
+  expired?: boolean
+}
+export interface YtIdentity {
+  name: string
+  handle: string
+  avatar: string
+  channelId: string
+  pageId: string
+  selected: boolean
+  hasChannel: boolean
+}
+/** Refus de YouTube, avec son code (0 : réseau). */
+export class YtError extends Error {
+  status: number
+  constructor(message: string, status = 0) {
+    super(message)
+    this.status = status
+  }
 }
 
 // ---- Connexion par le navigateur intégré : la session YouTube elle-même (comme sur m.youtube.com).
@@ -33,39 +56,109 @@ let webClient: Promise<import('youtubei.js/web').Innertube> | null = null
 /** Noms des cookies de connexion présents (jamais leurs valeurs), pour le Diagnostic. */
 export const cookieNames = (c: string) =>
   ['SID', 'SAPISID', '__Secure-1PAPISID', '__Secure-3PAPISID', 'LOGIN_INFO'].filter((n) => new RegExp(`(^|;\\s*)${n}=`).test(c)).join(', ') || 'aucun'
-function authed() {
-  const saved = localStorage.getItem(COOKIE)
-  if (!saved) throw new Error('Non connecté')
-  if (!webClient)
-    webClient = Promise.all([
-      import('youtubei.js/web'),
-      import('./nativeFetch'),
-      // Cookies relus dans le navigateur intégré : toujours les plus récents.
-      WebLogin.cookies().then((r) => r.cookie, () => ''),
-    ]).then(([{ Innertube }, { localFetch }, fresh]) => {
-      const cookie = /(^|;\s*)(SAPISID|__Secure-3PAPISID)=/.test(fresh) ? fresh : saved
-      if (cookie !== saved) localStorage.setItem(COOKIE, cookie)
-      import('./log').then((l) => l.log('compte', `Cookies YouTube : ${cookieNames(cookie)}`))
-      return Innertube.create({ cookie, fetch: localFetch, retrieve_player: false, lang: 'fr', location: 'FR' })
-    })
-  webClient.catch(() => (webClient = null))
+const hasLogin = (c: string) => /(^|;\s*)(SAPISID|__Secure-3PAPISID)=/.test(c)
+/** Cookies relus dans le navigateur intégré à chaque requête : YouTube les renouvelle, une copie ancienne finit refusée. */
+async function freshCookie() {
+  const saved = localStorage.getItem(COOKIE) ?? ''
+  const fresh = await WebLogin.cookies().then((r) => r.cookie, () => '')
+  if (!hasLogin(fresh)) return saved
+  if (fresh !== saved) localStorage.setItem(COOKIE, fresh)
+  return fresh
+}
+// Même navigateur annoncé dans l'en-tête et dans la requête (avant : « Dalvik » d'un côté, un navigateur au hasard de l'autre).
+const UA = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? '140'}.0.0.0 Safari/537.36`
+const authedFetch: typeof fetch = async (input, init) => {
+  const { localFetch } = await import('./nativeFetch')
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
+  headers.set('User-Agent', UA)
+  if (/^https:\/\/www\.youtube\.com\/youtubei\//.test(input instanceof Request ? input.url : String(input))) {
+    headers.set('Cookie', await freshCookie())
+    if (account?.pageId) headers.set('X-Goog-PageId', account.pageId)
+  }
+  return localFetch(input, { ...init, headers })
+}
+const LOST = 'Session YouTube expirée : reconnecte-toi dans Réglages › Compte Google.'
+async function authed() {
+  const cookie = await freshCookie()
+  if (!hasLogin(cookie)) {
+    if (account?.mode === 'web' && !account.expired) set({ ...account, expired: true })
+    throw new YtError(LOST, 401)
+  }
+  if (!webClient) {
+    import('./log').then((l) => l.log('compte', `Cookies YouTube : ${cookieNames(cookie)}`))
+    const p = import('youtubei.js/web').then(({ Innertube }) =>
+      Innertube.create({ cookie, fetch: authedFetch, retrieve_player: false, lang: 'fr', location: 'FR', user_agent: UA, on_behalf_of_user: account?.pageId || undefined }),
+    )
+    webClient = p
+    p.catch(() => webClient === p && (webClient = null))
+  }
   return webClient
 }
 /* eslint-disable @typescript-eslint/no-explicit-any */
-function findAccount(json: any) {
-  let found: any = null
+/** Toutes les chaînes du compte connecté, lues dans la réponse de YouTube. */
+export function readIdentities(json: any): YtIdentity[] {
+  const out: YtIdentity[] = []
+  const t = (x: any) => x?.simpleText ?? x?.runs?.map((r: any) => r.text).join('') ?? ''
   const walk = (o: any, d = 0) => {
-    if (!o || typeof o !== 'object' || found || d > 40) return
-    if (o.accountName) return void (found = o)
+    if (!o || typeof o !== 'object' || d > 40) return
+    if (o.accountName) {
+      const raw = JSON.stringify(o)
+      const thumbs = o.accountPhoto?.thumbnails ?? []
+      out.push({
+        name: t(o.accountName) || 'Mon compte',
+        handle: t(o.channelHandle),
+        avatar: thumbs[thumbs.length - 1]?.url ?? '',
+        channelId: raw.match(/"(UC[\w-]{22})"/)?.[1] ?? '',
+        pageId: raw.match(/"pageId":"(\d+)"/)?.[1] ?? '',
+        selected: !!o.isSelected,
+        hasChannel: o.hasChannel !== false,
+      })
+      return
+    }
     for (const v of Object.values(o)) walk(v, d + 1)
   }
   walk(json)
-  if (!found) return null
-  const t = (x: any) => x?.simpleText ?? x?.runs?.map((r: any) => r.text).join('') ?? ''
-  let channelId = ''
-  JSON.stringify(found).replace(/"(UC[\w-]{22})"/, (_m, id) => ((channelId = id), ''))
-  const thumbs = found.accountPhoto?.thumbnails ?? []
-  return { name: t(found.accountName) || 'Mon compte', handle: t(found.channelHandle), avatar: thumbs[thumbs.length - 1]?.url ?? '', channelId }
+  return out
+}
+const asAccount = (c: YtIdentity | undefined, channels: YtIdentity[]): Account => ({
+  name: c?.name ?? 'Compte YouTube',
+  avatar: c?.avatar ?? '',
+  channelId: c?.channelId ?? '',
+  handle: c?.handle,
+  pageId: c?.pageId || undefined,
+  mode: 'web',
+  channels,
+})
+/** Agir avec une autre chaîne du même compte Google. */
+export async function switchChannel(c: YtIdentity) {
+  webClient = null
+  set(asAccount(c, account?.channels ?? [c]))
+  ;(await import('./likes')).forgetLikes()
+}
+
+/** Lit les chaînes du compte et choisit : celle d'avant (reconnexion), sinon l'active, sinon la première qui existe. */
+async function loadIdentities(before: Account | null) {
+  let all: YtIdentity[] = []
+  try {
+    const r: any = await (await authed()).actions.execute('/account/accounts_list', { parse: false })
+    all = readIdentities(r.data ?? r)
+  } catch {
+    /* compte connecté mais infos indisponibles */
+  }
+  const usable = all.filter((c) => c.hasChannel)
+  const same = (c: YtIdentity) => !!before && (before.channelId ? c.channelId === before.channelId : !!before.handle && c.handle === before.handle)
+  const pick = usable.find(same) ?? usable.find((c) => c.selected) ?? usable[0] ?? all[0]
+  const acc = asAccount(pick, usable)
+  webClient = null
+  set(acc)
+  return acc
+}
+/** Compte connecté avant cette version : ses chaînes n'ont jamais été lues. */
+export async function upgradeAccount() {
+  if (account?.mode !== 'web' || account.channels || account.expired) return
+  const before = account
+  const r = await loadIdentities(before)
+  if (!r.channels?.length) set(before)
 }
 
 /** Ouvre le navigateur intégré ; une fois connecté, on lit le nom, la photo et la chaîne du compte. */
@@ -74,16 +167,12 @@ export async function connectWeb() {
   const { cookie } = await WebLogin.login()
   localStorage.setItem(COOKIE, cookie)
   webClient = null
-  const y = await authed()
-  let info: ReturnType<typeof findAccount> = null
-  try {
-    const r: any = await y.actions.execute('/account/accounts_list', { parse: false })
-    info = findAccount(r.data ?? r)
-  } catch {
-    /* compte connecté mais infos indisponibles */
-  }
-  const acc: Account = { name: info?.name ?? 'Compte YouTube', avatar: info?.avatar ?? '', channelId: info?.channelId ?? '', handle: info?.handle, mode: 'web' }
-  set(acc)
+  const before = account
+  // Sans chaîne précisée pendant la lecture de la liste.
+  set({ name: 'Compte YouTube', avatar: '', channelId: '', mode: 'web' })
+  const acc = await loadIdentities(before)
+  // Autre compte que le précédent : ses J'aime en attente ne partent pas sur celui-ci.
+  if (before && before.channelId !== acc.channelId) (await import('./likes')).forgetLikes()
   // Ta chaîne devient « Ma chaîne » dans la Bibliothèque.
   if (acc.channelId) {
     const { saveSettings, getSettings } = await import('./storage')
@@ -93,21 +182,41 @@ export async function connectWeb() {
 }
 /** Action avec son compte : en cas de refus, le vrai message de YouTube plutôt que « code 400 ». */
 async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>): Promise<T> {
-  const y = await authed()
   const n = await import('./nativeFetch')
-  n.clearHttpError()
-  try {
-    return await f(y)
-  } catch (e) {
-    const why = n.lastHttpError
-    // Session refusée : on dit quels cookies sont là, et qu'il faut se reconnecter.
-    const hint = /^401/.test(why) ? ` — cookies : ${cookieNames(localStorage.getItem(COOKIE) ?? '')}. Reconnecte-toi dans Réglages › Compte Google.` : ''
-    throw new Error(why ? `YouTube a refusé (${why})${hint}` : (e as Error).message)
+  for (let again = false; ; again = true) {
+    const y = await authed()
+    n.clearHttpError()
+    try {
+      const r = await f(y)
+      if (account?.expired) set({ ...account, expired: false })
+      return r
+    } catch (e) {
+      const why = n.lastHttpError
+      const status = Number(why.match(/^\d+/)?.[0] ?? (e as Error).message.match(/status code (\d+)/)?.[1] ?? 0)
+      if (status === 401) {
+        // Rien n'a été fait : session recréée avec les cookies du moment, puis un seul nouvel essai.
+        webClient = null
+        if (!again) continue
+        if (account) set({ ...account, expired: true })
+        import('./log').then((l) => l.log('compte', `Session refusée, cookies : ${cookieNames(localStorage.getItem(COOKIE) ?? '')}`))
+        throw new YtError(LOST, 401)
+      }
+      throw new YtError(why ? `YouTube a refusé (${why})` : (e as Error).message, status)
+    }
   }
 }
-const isWeb = () => account?.mode === 'web' && !!localStorage.getItem(COOKIE)
+// Connecté par le navigateur : toujours ce chemin (avant, cookie perdu = bascule sur l'autre connexion, jamais configurée).
+const isWeb = () => account?.mode === 'web'
+/** Prêt à agir ? Connexion native : jeton demandé sans ouvrir d'écran sauf si l'utilisateur vient d'appuyer. */
+export const accountReady = async (interactive: boolean) => {
+  if (isWeb()) return interactive || !account?.expired
+  return getToken(interactive).then(() => true, (e) => {
+    if (interactive) throw e
+    return false
+  })
+}
 /** Client YouTube connecté (navigateur intégré), sinon null : les commentaires lus avec lui peuvent recevoir des réponses. */
-export const authedClientOrNull = () => (isWeb() ? authed().catch(() => null) : Promise.resolve(null))
+export const authedClientOrNull = () => (isWeb() && !account?.expired ? authed().catch(() => null) : Promise.resolve(null))
 
 /** S'abonner / se désabonner sur YouTube (connexion par navigateur). */
 export async function subscribe(channelId: string, on: boolean) {
@@ -165,10 +274,10 @@ async function api(path: string, init: RequestInit = {}, retry = true): Promise<
   if (!r.ok) {
     const j = await r.json().catch(() => ({}))
     const reason: string = j?.error?.errors?.[0]?.reason ?? ''
-    if (reason === 'quotaExceeded') throw new Error('Quota YouTube du jour atteint, réessaie demain')
-    if (reason === 'commentsDisabled') throw new Error('Commentaires désactivés sur cette vidéo')
-    if (reason === 'accessNotConfigured') throw new Error('Active « YouTube Data API v3 » dans ton projet Google Cloud')
-    throw new Error(j?.error?.message || `YouTube : erreur ${r.status}`)
+    if (reason === 'quotaExceeded') throw new YtError('Quota YouTube du jour atteint, réessaie demain', 429)
+    if (reason === 'commentsDisabled') throw new YtError('Commentaires désactivés sur cette vidéo', 403)
+    if (reason === 'accessNotConfigured') throw new YtError('Active « YouTube Data API v3 » dans ton projet Google Cloud', 403)
+    throw new YtError(j?.error?.message || `YouTube : erreur ${r.status}`, r.status)
   }
   return r
 }
@@ -186,6 +295,7 @@ export async function disconnect() {
   if (isWeb()) await WebLogin.logout().catch(() => {})
   localStorage.removeItem(COOKIE)
   webClient = null
+  ;(await import('./likes')).forgetLikes()
   if (token) await Native.clearToken({ token }).catch(() => {})
   token = ''
   set(null)

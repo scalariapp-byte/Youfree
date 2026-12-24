@@ -282,9 +282,12 @@ export async function channelShorts(channelId: string) {
 }
 
 export async function video(id: string): Promise<Video> {
-  const y = await yt()
   // /next suffit pour les métadonnées et ne déclenche pas la vérification anti-robot du lecteur.
-  const res: any = await y.actions.execute('/next', { videoId: id, parse: true })
+  const read = async (y: Innertube): Promise<any> => y.actions.execute('/next', { videoId: id, parse: true })
+  // Connecté : lu avec le compte, pour savoir si la vidéo est déjà aimée sur YouTube. Refus : lecture sans compte.
+  const mine = await (await import('./google')).authedClientOrNull()
+  const own: any = mine ? await read(mine).catch(() => null) : null
+  const res: any = own?.contents_memo?.get('VideoPrimaryInfo')?.[0] ? own : await read(await yt())
   const memo = res.contents_memo
   const primary: any = memo?.get('VideoPrimaryInfo')?.[0]
   const secondary: any = memo?.get('VideoSecondaryInfo')?.[0]
@@ -295,7 +298,7 @@ export async function video(id: string): Promise<Video> {
   const vc = primary.view_count ?? {}
   const viewsCands = [txt(vc.original_view_count), txt(vc.view_count), txt(vc.short_view_count), txt(vc.extra_short_view_count)].filter(Boolean)
   const viewsTxt = viewsCands.sort((x, y) => parseCount(y) - parseCount(x))[0] ?? ''
-  return {
+  const out: Video = {
     id,
     title: txt(primary.title),
     description: txt(secondary?.description),
@@ -309,6 +312,13 @@ export async function video(id: string): Promise<Video> {
     categoryId: '',
     live: /watching|spectateurs?|regardent/i.test(viewsTxt),
   }
+  const status: string = res === own ? (primary.menu?.top_level_buttons ?? []).map((b: any) => b?.like_button?.like_status_entity?.like_status).find(Boolean) : ''
+  if (status) {
+    out.liked = status === 'LIKE'
+    const { id: _i, title, channelId, channelTitle, thumbnail, durationSec } = out
+    ;(await import('./likes')).likeFromYouTube({ id: _i, title, channelId, channelTitle, thumbnail, durationSec }, out.liked)
+  }
+  return out
 }
 
 const channelCache = new Map<string, any>()
@@ -412,7 +422,7 @@ export async function likeComment(commentId: string, on: boolean) {
   const c = commentObjs.get(commentId)
   if (!c) throw new Error('Commentaire introuvable : recharge les commentaires')
   if (on === !!c.is_liked) return
-  if (on ? !c.like_command : !c.unlike_command) throw new Error('Connecte-toi puis recharge les commentaires pour aimer')
+  if (on ? !c.like_command : !c.unlike_command) throw new Error('Reconnecte-toi avec « Se connecter avec Google » puis recharge les commentaires')
   await clearWhy()
   await (on ? c.like() : c.unlike()).catch(withWhy)
   c.is_liked = on
@@ -437,7 +447,8 @@ const toComment = (c: any, t?: any): Comment => ({
 export async function commentPage(id: string, sort: 'TOP_COMMENTS' | 'NEWEST_FIRST' = 'TOP_COMMENTS', pageToken?: string) {
   // Connecté : commentaires lus avec ton compte (on peut y répondre, et ton avis compte).
   const client = (await (await import('./google')).authedClientOrNull()) ?? (await yt())
-  const r: any = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await client.getComments(id, sort)
+  // Session refusée : les commentaires restent lisibles sans compte.
+  const r: any = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await client.getComments(id, sort).catch(async () => (await yt()).getComments(id, sort))
   const list: Comment[] = []
   for (const t of r.contents ?? []) {
     const c = t.comment

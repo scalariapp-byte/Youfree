@@ -17,6 +17,8 @@ export interface Video {
   durationSec: number
   views: number
   likes: number
+  /** Déjà aimée sur YouTube avec mon compte (connecté seulement). */
+  liked?: boolean
   categoryId: string
   live: boolean
   /** Format vertical court (Shorts). */

@@ -32,9 +32,10 @@ function LikeBtn({ c, can }: { c: Comment; can: boolean }) {
   return (
     <button
       className={`c-likes ${liked ? 'on' : ''}`}
-      disabled={!can || busy}
+      disabled={busy}
       aria-label={`${n} J’aime`}
       onClick={async () => {
+        if (!can) return void window.dispatchEvent(new CustomEvent('youfree:toast', { detail: 'Pour aimer un commentaire, connecte ton compte : Réglages › Compte Google.' }))
         const next = !liked
         setLiked(next)
         setBusy(true)
@@ -188,7 +189,7 @@ export function Comments({ list, nested, videoId, mine }: { list: Comment[]; nes
             </small>
             <p>{!original && tr && !mine ? tr[i] : c.text}</p>
             <div className="comment-acts">
-              <LikeBtn c={c} can={!!acc && !c.id.startsWith('mine-')} />
+              <LikeBtn c={c} can={acc?.mode === 'web' && !acc.expired && !c.id.startsWith('mine-')} />
               {c.hearted && <span title="Aimé par le créateur">❤️</span>}
               {acc && !c.id.startsWith('mine-') && (
                 <button className="link small" onClick={() => setReplying(replying === c.id ? '' : c.id)}>

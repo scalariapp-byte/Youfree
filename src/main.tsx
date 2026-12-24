@@ -20,6 +20,8 @@ try {
 seedBlacklist()
 warmUp()
 startAutoUpdate()
+import('./lib/likes').then((m) => m.startLikes())
+import('./lib/google').then((g) => g.upgradeAccount())
 import('./lib/notify').then((n) => n.startNotifications())
 
 createRoot(document.getElementById('root')!).render(

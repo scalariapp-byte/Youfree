@@ -264,11 +264,16 @@ export function importLocalSubs(channels: LocalChannel[]) {
 export const getLiked = () => read<StoredVideo[]>('liked', [])
 export const useLiked = () => useSyncExternalStore(subscribe, getLiked)
 export function toggleLike(v: StoredVideo) {
-  const l = getLiked()
-  const was = l.some((x) => x.id === v.id)
-  write('liked', was ? l.filter((x) => x.id !== v.id) : [v, ...l])
+  if (!v.id) return
+  const was = getLiked().some((x) => x.id === v.id)
+  setLikedLocal(v, !was)
   // Compte Google connecté : le « J'aime » est aussi envoyé à YouTube.
-  import('./google').then((g) => g.isConnected() && g.rate(v.id, !was).catch((e) => window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `J’aime non envoyé à YouTube : ${e.message}` }))))
+  import('./likes').then((m) => m.sendLike(v.id, !was))
+}
+/** Liste du téléphone seulement (rien n'est envoyé). */
+export function setLikedLocal(v: StoredVideo, on: boolean) {
+  const l = getLiked().filter((x) => x.id !== v.id)
+  write('liked', on ? [v, ...l] : l)
 }
 
 // ---- Playlists musique
