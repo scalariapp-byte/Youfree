@@ -42,7 +42,10 @@ export async function checkNew() {
 
 export function startNotifications() {
   if (!isNative()) return
-  LocalNotifications.addListener('localNotificationActionPerformed', (a) => (location.hash = `#/watch/${a.notification.extra?.id}`))
+  LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
+    const id = a.notification.extra?.id
+    if (id) location.hash = `#/watch/${id}`
+  })
   setTimeout(checkNew, 8000)
   setInterval(checkNew, 30 * 60_000)
 }

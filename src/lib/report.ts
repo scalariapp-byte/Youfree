@@ -6,7 +6,7 @@ import { systemShare } from './share'
 export function buildReport() {
   const s = getSettings()
   return [
-    `Youtmusic version ${import.meta.env.VITE_BUILD ?? 'dev'} · ${new Date().toLocaleString('fr-FR')}`,
+    `Vidzik version ${import.meta.env.VITE_BUILD ?? 'dev'} · ${new Date().toLocaleString('fr-FR')}`,
     `Appareil : ${navigator.userAgent}`,
     `Lecteur=${s.player} qualité=${s.quality} langue=${s.lang} région=${s.region} langue stricte=${s.strictLang} audio=${localStorage.getItem('youfree:audioBlob') === '1' ? 'blob' : 'direct'} client=${localStorage.getItem('youfree:client') ?? '?'}`,
     `Accueil=${s.homeOrder.join(',')} sections=${Object.entries(s.sections).filter(([, v]) => v).map(([k]) => k).join(',')} onglets=${s.tabs.join(',')}`,
@@ -15,5 +15,5 @@ export function buildReport() {
   ].join('\n')
 }
 
-export const sendReport = () => systemShare(buildReport(), 'Rapport Youtmusic')
+export const sendReport = () => systemShare(buildReport(), 'Rapport Vidzik')
 export const copyReport = () => navigator.clipboard?.writeText(buildReport())

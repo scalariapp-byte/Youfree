@@ -53,7 +53,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-latest
-          name: Youfree Android (dernière version)
+          name: Vidzik Android (dernière version)
           prerelease: true
           files: |
             youfree.apk

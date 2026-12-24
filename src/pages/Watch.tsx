@@ -2,7 +2,7 @@ import { VideoExtras } from '../components/VideoExtras'
 import { getMini, setMini } from '../components/MiniVideo'
 import { dislikes, seekTo } from '../lib/extras'
 import { useZone } from '../lib/layout'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Player } from '../components/Player'
 import { VideoCard, toStored, Tr } from '../components/VideoCard'
@@ -66,7 +66,12 @@ export function Watch() {
   const listPos = Number(params.get('i') ?? 0)
   const plist = usePlaylists().find((p) => p.id === listId)
   const nextInList = plist?.tracks[listPos + 1]
-  const start = tParam ? Number(tParam) : getHistory().find((h) => h.id === id)?.position ?? 0
+  // Lu une seule fois par vidéo ; vidéo déjà vue jusqu'au bout : on repart du début.
+  const start = useMemo(() => {
+    if (tParam) return Number(tParam) || 0
+    const h = getHistory().find((x) => x.id === id)
+    return !h || (h.durationSec > 0 && h.position > h.durationSec - 10) ? 0 : h.position
+  }, [id, tParam])
   const [showDesc, setShowDesc] = useState(false)
   const wz = useZone('watch')
   const pz = useZone('watchPage')
@@ -83,9 +88,9 @@ export function Watch() {
 
   const video = useAsync(async () => (await getVideos([id]))[0], [id], `v:${id}`)
   const v = video.data
-  const channel = useAsync(() => (v ? getChannel(v.channelId) : Promise.resolve(undefined)), [v?.channelId], v ? `ch:${v.channelId}` : undefined)
+  const channel = useAsync(() => (v?.channelId ? getChannel(v.channelId) : Promise.resolve(undefined)), [v?.channelId], v?.channelId ? `ch:${v.channelId}` : undefined)
   const more = useAsync(
-    () => (v ? getPlaylistVideos('UU' + v.channelId.slice(2), 12).then((r) => r.videos.filter((x) => x.id !== id)) : Promise.resolve([])),
+    () => (v?.channelId ? getPlaylistVideos('UU' + v.channelId.slice(2), 12).then((r) => r.videos.filter((x) => x.id !== id)) : Promise.resolve([])),
     [v?.channelId, id],
   )
   const dis = useAsync(() => (wz.has('dislikes') ? dislikes(id) : Promise.resolve(null)), [id])
@@ -95,9 +100,9 @@ export function Watch() {
       recordWatch(toStored(v))
       updateWidget(decode(v.title), v.channelTitle, `watch/${v.id}`)
     }
-    if (v) document.title = `${decode(v.title)} · Youtmusic`
+    if (v) document.title = `${decode(v.title)} · Vidzik`
     return () => {
-      document.title = 'Youtmusic'
+      document.title = 'Vidzik'
     }
   }, [v])
 
@@ -129,7 +134,9 @@ export function Watch() {
   const ch = channel.data
   const isLocalSub = !!v && localSubs.some((c) => c.id === v.channelId)
   const isGoogleSub = !!v && google.some((c) => c.id === v.channelId)
-  const next = more.data?.[0]
+  // Suite : la première vidéo pas encore vue (sinon la lecture auto alternait entre les deux dernières).
+  const seenIds = new Set(getHistory().map((h) => h.id))
+  const next = more.data?.find((x) => !seenIds.has(x.id))
 
   return (
     <div className="watch">
@@ -230,7 +237,7 @@ export function Watch() {
                 <div key={k} className="desc-wrap">
             <div className={`desc ${showDesc ? 'open' : ''}`} onClick={() => setShowDesc(true)}>
               <strong>
-                {compact(v.views)} vues · {ago(v.publishedAt)}
+                {[`${compact(v.views)} vues`, ago(v.publishedAt)].filter(Boolean).join(' · ')}
               </strong>
               <p>
                 <Linkified text={descTr} />

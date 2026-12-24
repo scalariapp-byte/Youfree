@@ -7,7 +7,7 @@ import { isSlow } from '../lib/net'
 import { Link } from 'react-router-dom'
 import { ago } from '../lib/format'
 import { VideoCard, VideoGrid, Skeletons, ShortsShelf } from '../components/VideoCard'
-import { ErrorBox } from '../components/ErrorBox'
+import { Empty, ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
 import { useAllSubs } from '../lib/useSubs'
 import { useHistory, useSettings, useBlocked } from '../lib/storage'
@@ -49,7 +49,10 @@ function pickToday(interests: string[], n: number) {
 }
 const shuffle = <T,>(l: T[]) => l.map((v, i) => [v, rnd(i + 100)] as const).sort((a, b) => a[1] - b[1]).map(([v]) => v)
 async function forYou(interests: string[]) {
-  const lists = await Promise.all(pickToday(interests, 6).map((c) => getTrending(c).then((r) => r.videos, () => [])))
+  let failure: unknown
+  const lists = await Promise.all(pickToday(interests, 6).map((c) => getTrending(c).then((r) => r.videos, (e) => ((failure = e), [] as Video[]))))
+  // Aucun thème n'a répondu (hors connexion) : on montre l'erreur au lieu de vignettes grises sans fin.
+  if (failure && !lists.some((l) => l.length)) throw failure
   const out = []
   for (let i = 0; i < 30; i++) for (const l of lists) if (l[i]) out.push(l[i])
   return { videos: out, next: undefined }
@@ -105,7 +108,12 @@ export function Home() {
   })()
   const fresh = popular.data?.videos
   useEffect(() => {
-    if (fresh?.length) localStorage.setItem('youfree:homeLast', JSON.stringify(fresh.slice(0, 40)))
+    if (!fresh?.length) return
+    try {
+      localStorage.setItem('youfree:homeLast', JSON.stringify(fresh.slice(0, 40)))
+    } catch {
+      /* stockage plein : l'accueil fonctionne sans cette copie */
+    }
   }, [fresh])
   const pop = splitShorts(shuffle(onlyLang(popular.data?.videos ?? last, settings.lang)))
   const shelf = settings.showShorts ? onlyLang([...subs.shorts, ...pop.shorts, ...(shorts.data?.videos ?? [])], settings.lang).filter((v, i, a) => a.findIndex((x) => x.id === v.id) === i) : []
@@ -140,7 +148,7 @@ export function Home() {
           <h2>{cat ? 'Populaire dans ce thème' : mix ? 'Pour toi' : 'Populaire en ce moment'}</h2>
           <Link to="/trending">Explorer</Link>
         </div>
-        {popular.error && !pop.videos.length ? <ErrorBox error={popular.error} /> : !pop.videos.length ? <Skeletons n={8} /> : (
+        {popular.error && !pop.videos.length ? <ErrorBox error={popular.error} /> : !pop.videos.length ? (popular.loading ? <Skeletons n={8} /> : <Empty>Aucune vidéo avec tes filtres et tes centres d’intérêt.</Empty>) : (
           <VideoGrid>
             {pop.videos.map((v) => (
               <VideoCard key={v.id} video={v} />

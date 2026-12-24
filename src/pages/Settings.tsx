@@ -26,7 +26,7 @@ import { NotifPanel } from '../components/NotifPanel'
 
 const REGIONS = ['FR', 'BE', 'CH', 'CA', 'LU', 'MA', 'DZ', 'TN', 'SN', 'US', 'GB', 'DE', 'ES', 'IT', 'PT', 'BR', 'MX']
 
-/** Export : fichier JSON dans Téléchargements/Youtmusic (natif), sinon téléchargement navigateur. */
+/** Export : fichier JSON dans Téléchargements/Vidzik (natif), sinon téléchargement navigateur. */
 interface Files {
   saveText(o: { name: string; text: string; folder?: string }): Promise<{ path: string }>
   saveTextAs(o: { name: string; text: string }): Promise<{ path: string }>
@@ -43,12 +43,12 @@ async function chooseFolder(): Promise<string> {
 
 /** « Exporter vers… » : emplacement et nom choisis à chaque fois. */
 async function exportAs(): Promise<string> {
-  const r = await (await files()).saveTextAs({ name: `youtmusic-donnees-${new Date().toISOString().slice(0, 10)}.json`, text: exportAll() })
+  const r = await (await files()).saveTextAs({ name: `vidzik-donnees-${new Date().toISOString().slice(0, 10)}.json`, text: exportAll() })
   return `Données enregistrées (${r.path})`
 }
 
 async function exportData(): Promise<string> {
-  const name = `youtmusic-donnees-${new Date().toISOString().slice(0, 10)}.json`
+  const name = `vidzik-donnees-${new Date().toISOString().slice(0, 10)}.json`
   if (isNative()) {
     const r = await (await files()).saveText({ name, text: exportAll(), folder: getSettings().folderUri || undefined })
     return `Données enregistrées dans ${r.path}`
@@ -632,7 +632,7 @@ export function Settings() {
               <label>Sauvegarde automatique</label>
               <Choice value={s.autoBackup} set={(v) => saveSettings({ autoBackup: v })} options={[['off', 'Non'], ['daily', 'Chaque jour'], ['weekly', 'Chaque semaine']]} />
               <p className="muted small-hint">
-                {isNative() ? `Fichier daté dans ${s.folderLabel || 'Téléchargements/Youtmusic'}` : 'Disponible dans l’appli Android'}
+                {isNative() ? `Fichier daté dans ${s.folderLabel || 'Téléchargements/Vidzik'}` : 'Disponible dans l’appli Android'}
                 {s.lastBackup ? ` · dernière : ${new Date(s.lastBackup).toLocaleString('fr-FR')}` : ''}
               </p>
               {isNative() && (
@@ -647,7 +647,7 @@ export function Settings() {
               <div className="pref grow">
                 <span>
                   <strong>Dossier de stockage</strong>
-                  <small>{s.folderLabel || 'Téléchargements/Youtmusic (par défaut)'} · exports et vidéos téléchargées</small>
+                  <small>{s.folderLabel || 'Téléchargements/Vidzik (par défaut)'} · exports et vidéos téléchargées</small>
                 </span>
                 <button className="btn small ghost" disabled={!isNative()} onClick={() => chooseFolder().then(setMsg, (e) => setMsg((e as Error).message))}>
                   Choisir
@@ -692,7 +692,7 @@ export function Settings() {
               <button className="btn ghost" onClick={() => saveSettings({ onboarded: false })}>
                 Revoir l’accueil
               </button>
-              <p className="muted version">Youtmusic · version {import.meta.env.VITE_BUILD ?? 'dev'}</p>
+              <p className="muted version">Vidzik · version {import.meta.env.VITE_BUILD ?? 'dev'}</p>
             </div>
           )}
         </div>
@@ -727,15 +727,15 @@ function UninstallButton() {
   return (
     <>
       <button className="btn ghost danger-text" onClick={show}>
-        Désinstaller Youtmusic…
+        Désinstaller Vidzik…
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Désinstaller Youtmusic">
+      <Sheet open={open} onClose={() => setOpen(false)} title="Désinstaller Vidzik">
         <div className="uninstall">
           <p>
             {info == null
               ? 'Recherche des fichiers…'
               : info.count
-                ? `${info.count} fichier(s) téléchargé(s) (${mb(info.bytes)}) : vidéos, musiques et sauvegardes dans ${getSettings().folderLabel || 'Téléchargements/Youtmusic'}.`
+                ? `${info.count} fichier(s) téléchargé(s) (${mb(info.bytes)}) : vidéos, musiques et sauvegardes dans ${getSettings().folderLabel || 'Téléchargements/Vidzik'}.`
                 : 'Aucun fichier téléchargé trouvé dans le téléphone.'}
           </p>
           <button className="btn danger" disabled={busy} onClick={() => go(true)}>
@@ -745,7 +745,7 @@ function UninstallButton() {
           <button className="btn" disabled={busy} onClick={() => go(false)}>
             <Icon name="download" size={18} /> Garder mes vidéos et désinstaller
           </button>
-          <small className="muted">Les fichiers restent dans le dossier Youtmusic. Conseil : « Exporter mes données » avant, pour retrouver abonnements et playlists.</small>
+          <small className="muted">Les fichiers restent dans le dossier Vidzik. Conseil : « Exporter mes données » avant, pour retrouver abonnements et playlists.</small>
           {note && <p className="err">{note}</p>}
         </div>
       </Sheet>
@@ -783,7 +783,7 @@ function ResetPane() {
     <>
       <p>L’appli redevient comme au premier lancement : écran de bienvenue, centres d’intérêt à choisir, réglages par défaut.</p>
       <p className="muted small-hint">Sont effacés : abonnements, historique, J’aime, Plus tard, playlists, musique hors ligne, chaînes masquées, compte Google connecté, disposition personnalisée et tous les réglages.</p>
-      {isNative() && <Toggle on={files} set={setFiles} label="Supprimer aussi les vidéos téléchargées" hint="Fichiers du dossier Youtmusic (sinon ils restent dans le téléphone)" />}
+      {isNative() && <Toggle on={files} set={setFiles} label="Supprimer aussi les vidéos téléchargées" hint="Fichiers du dossier Vidzik (sinon ils restent dans le téléphone)" />}
       <button className="btn danger" disabled={busy} onClick={reset}>
         <Icon name="refresh" size={18} /> {busy ? 'Réinitialisation…' : 'Réinitialiser l’appli'}
       </button>

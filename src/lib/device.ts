@@ -37,7 +37,7 @@ export async function uninstallApp(everything: boolean) {
   let note = ''
   if (everything) {
     const r = await Device.deleteFiles()
-    if (r.failed) note = `${r.failed} fichier(s) n’ont pas pu être supprimés (enregistrés par une ancienne installation) : supprime-les dans Fichiers › Téléchargements › Youtmusic.`
+    if (r.failed) note = `${r.failed} fichier(s) n’ont pas pu être supprimés (enregistrés par une ancienne installation) : supprime-les dans Fichiers › Téléchargements › Vidzik (ou Youtmusic, l’ancien nom).`
     try {
       const keep = Object.keys(localStorage).filter((k) => !k.startsWith('youfree:'))
       const saved = keep.map((k) => [k, localStorage.getItem(k)!] as const)
@@ -103,7 +103,7 @@ export async function autoBackup(force = false): Promise<string | null> {
   const every = s.autoBackup === 'weekly' ? 7 * 864e5 : 864e5
   if (!force && Date.now() - (s.lastBackup || 0) < every) return null
   const files = registerPlugin<{ saveText(o: { name: string; text: string; folder?: string }): Promise<{ path: string }> }>('YoutmusicDownloader')
-  const name = `youtmusic-sauvegarde-auto-${new Date().toISOString().slice(0, 10)}.json`
+  const name = `vidzik-sauvegarde-auto-${new Date().toISOString().slice(0, 10)}.json`
   const r = await files.saveText({ name, text: exportAll(), folder: s.folderUri || undefined })
   saveSettings({ lastBackup: Date.now() })
   return r.path

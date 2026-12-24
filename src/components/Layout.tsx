@@ -14,9 +14,9 @@ import { suggest } from '../lib/youtube'
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <Link to="/" className="logo" aria-label="Accueil Youtmusic">
+    <Link to="/" className="logo" aria-label="Accueil Vidzik">
       <img className="logo-icon" src={`${import.meta.env.BASE_URL}favicon.svg`} width="32" height="32" alt="" />
-      {!compact && <span>Youtmusic</span>}
+      {!compact && <span>Vidzik</span>}
     </Link>
   )
 }
@@ -43,8 +43,14 @@ export function useTheme() {
     const root = document.documentElement
     if (theme === 'system') delete root.dataset.theme
     else root.dataset.theme = theme
-    const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#1e1e1e' : '#f5f5f7')
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    const bar = () => {
+      const dark = theme === 'dark' || (theme === 'system' && mq.matches)
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#1e1e1e' : '#f5f5f7')
+    }
+    bar()
+    mq.addEventListener('change', bar)
+    return () => mq.removeEventListener('change', bar)
   }, [theme])
 }
 
@@ -72,6 +78,11 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   const [sel, setSel] = useState(-1)
   const nav = useNavigate()
   const ref = useRef<HTMLInputElement>(null)
+  // Recherche lancée ailleurs (hashtag touché, retour) : la barre affiche la recherche en cours.
+  const pq = params.get('q')
+  useEffect(() => {
+    if (pq !== null) setQ(pq)
+  }, [pq])
   useEffect(() => {
     if (autoFocus) ref.current?.focus()
   }, [autoFocus])
@@ -79,10 +90,11 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   useEffect(() => {
     setSel(-1)
     if (!q.trim()) return setSugg([])
-    const t = setTimeout(() => suggest(q).then(setSugg, () => setSugg([])), 120)
+    let ok = true // réponse arrivée après une autre frappe : ignorée
+    const t = setTimeout(() => suggest(q).then((l) => ok && setSugg(l), () => ok && setSugg([])), 120)
     // Recherche lancée en avance : à la validation, les résultats sont déjà là.
     const p = setTimeout(() => prefetchSearch(q), 450)
-    return () => (clearTimeout(t), clearTimeout(p))
+    return () => ((ok = false), clearTimeout(t), clearTimeout(p))
   }, [q])
 
   const [listening, setListening] = useState(false)
@@ -297,9 +309,9 @@ function Toast() {
 
 /** Avatar de chaîne : image si connue, sinon initiale sur une couleur stable. */
 export function Avatar({ src, name, size = 36 }: { src?: string; name: string; size?: number }) {
-  const [broken, setBroken] = useState(false)
-  if (src && !broken)
-    return <img className="avatar" src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+  const [broken, setBroken] = useState('')
+  if (src && broken !== src)
+    return <img className="avatar" src={src} alt="" width={size} height={size} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(src)} />
   let h = 0
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360
   return (

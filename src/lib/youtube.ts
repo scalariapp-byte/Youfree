@@ -66,8 +66,9 @@ export function applyFilters(videos: Video[]): Video[] {
   const blocked = getBlocked()
   if (!blocked.length) return videos.filter((v) => v.id)
   const chans = blocked.filter((c) => !isTopic(c))
-  const ids = new Set(chans.map((c) => c.id))
-  const names = new Set(chans.map((c) => c.title))
+  // Identifiants et noms vides ignorés : les Shorts n'indiquent pas toujours leur chaîne.
+  const ids = new Set(chans.map((c) => c.id).filter(Boolean))
+  const names = new Set(chans.map((c) => c.title).filter(Boolean))
   const re = topicRegex()
   return videos.filter((v) => {
     if (!v.id || ids.has(v.channelId) || names.has(v.channelTitle)) return false
@@ -139,7 +140,10 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
     const inTag = !!c.tag
     try {
       r = inTag ? await l.hashtag(tags[0] ?? q, c.token) : await l.searchRaw(query, ytFilters(o, c.variant), c.token)
-    } catch {
+    } catch (e) {
+      // Page du hashtag absente : on passe à la recherche classique. Sinon l'erreur est montrée (bouton « Réessayer »).
+      if (!inTag && !out.length) throw e
+      if (!inTag) break
       r = { videos: [] }
     }
     if (inTag) {

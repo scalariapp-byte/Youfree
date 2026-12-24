@@ -9,6 +9,8 @@ export function VideoExtras({ id, description }: { id: string; description: stri
   const [time, setTime] = useState({ t: 0, d: 0 })
   useEffect(() => {
     let ok = true
+    setSegs([])
+    setTime({ t: 0, d: 0 })
     sponsorSegments(id).then((l) => ok && setSegs(l), () => {})
     const f = (e: Event) => {
       const x = (e as CustomEvent<{ id: string; t: number; d: number }>).detail

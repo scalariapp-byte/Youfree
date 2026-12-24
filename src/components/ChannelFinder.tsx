@@ -4,6 +4,7 @@ import { useAsync } from '../lib/useAsync'
 import { getLocalSubs, toggleLocalSub, useLocalSubs, useSettings } from '../lib/storage'
 import { themeQuery } from '../lib/i18n'
 import { Avatar } from './Layout'
+import { ErrorBox } from './ErrorBox'
 import { Icon } from './Icon'
 
 /** Recherche de chaînes + suggestions selon les centres d'intérêt. */
@@ -20,7 +21,9 @@ export function ChannelFinder() {
         <Icon name="search" size={18} />
         <input placeholder="Rechercher une chaîne" enterKeyHint="search" />
       </form>
-      {!res.data ? (
+      {res.error ? (
+        <ErrorBox error={res.error} />
+      ) : !res.data ? (
         <span className="spinner" />
       ) : (
         <div className="channels">

@@ -58,7 +58,10 @@ function useStream(q: string, opts: SearchOpts | null) {
   const more = async () => {
     const g = gen.current
     if (!cur.current || !opts) return
-    const r = await (ahead.current ?? searchPlus(q, opts, cur.current))
+    const p = ahead.current ?? searchPlus(q, opts, cur.current)
+    // Page consommée (ou en échec) : « Réessayer » relance une vraie requête.
+    ahead.current = null
+    const r = await p
     if (g !== gen.current) return
     setItems((old) => {
       const ids = new Set(old.map((v) => v.id))
@@ -77,7 +80,9 @@ function ShortsShelf({ list, done, more }: { list: Video[]; done: boolean; more:
   const pull = () => {
     if (busy.current || done) return
     busy.current = true
-    more().finally(() => (busy.current = false))
+    more()
+      .catch(() => {})
+      .finally(() => (busy.current = false))
   }
   // Peu de Shorts au départ : on remplit tout de suite au moins deux écrans.
   useEffect(() => {
@@ -118,7 +123,11 @@ export function Search() {
   const { items, done, error, more } = main
   const apply = (o: SearchOpts) => {
     setOpts(o)
-    localStorage.setItem(KEY, JSON.stringify(o))
+    try {
+      localStorage.setItem(KEY, JSON.stringify(o))
+    } catch {
+      /* stockage plein */
+    }
   }
   const split = splitShorts(items)
   const shelf = (() => {

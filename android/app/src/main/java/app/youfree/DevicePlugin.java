@@ -43,14 +43,14 @@ public class DevicePlugin extends Plugin {
         p.edit().putStringSet("uris", set).apply();
     }
 
-    /** Fichiers de l'appli : ceux notés + ceux de Téléchargements/Youtmusic qui lui appartiennent. */
+    /** Fichiers de l'appli : ceux notés + ceux de Téléchargements/Vidzik (et Youtmusic, l'ancien nom) qui lui appartiennent. */
     private Set<Uri> ownFiles() {
         Set<Uri> out = new LinkedHashSet<>();
         for (String s : getContext().getSharedPreferences(FILES, Context.MODE_PRIVATE).getStringSet("uris", new HashSet<>())) out.add(Uri.parse(s));
         if (Build.VERSION.SDK_INT >= 29) {
             String[] cols = { MediaStore.Downloads._ID };
-            String where = MediaStore.Downloads.RELATIVE_PATH + " LIKE ?";
-            String[] args = { Environment.DIRECTORY_DOWNLOADS + "/Youtmusic%" };
+            String where = MediaStore.Downloads.RELATIVE_PATH + " LIKE ? OR " + MediaStore.Downloads.RELATIVE_PATH + " LIKE ?";
+            String[] args = { Environment.DIRECTORY_DOWNLOADS + "/Vidzik/%", Environment.DIRECTORY_DOWNLOADS + "/Youtmusic/%" };
             try (Cursor c = getContext().getContentResolver().query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cols, where, args, null)) {
                 while (c != null && c.moveToNext()) out.add(Uri.withAppendedPath(MediaStore.Downloads.EXTERNAL_CONTENT_URI, String.valueOf(c.getLong(0))));
             } catch (Exception ignored) {
@@ -105,7 +105,7 @@ public class DevicePlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** Ouvre la fenêtre de désinstallation d'Android pour Youtmusic. */
+    /** Ouvre la fenêtre de désinstallation d'Android pour Vidzik. */
     @PluginMethod
     public void uninstall(PluginCall call) {
         try {

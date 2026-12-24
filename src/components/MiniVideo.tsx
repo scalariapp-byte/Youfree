@@ -30,8 +30,13 @@ export function MiniVideo() {
       const x = (e as CustomEvent<{ id: string; t: number }>).detail
       if (x.id === m.id) t.current = x.t
     }
+    const stop = () => setPaused(true)
     window.addEventListener('youfree:time', f)
-    return () => window.removeEventListener('youfree:time', f)
+    window.addEventListener('youfree:music', stop)
+    return () => {
+      window.removeEventListener('youfree:time', f)
+      window.removeEventListener('youfree:music', stop)
+    }
   }, [m])
   const hidden = loc.pathname.startsWith('/watch') || loc.pathname.startsWith('/shorts')
   if (!m || hidden) return null

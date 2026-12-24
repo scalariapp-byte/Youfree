@@ -12,6 +12,7 @@ export function duration(sec: number) {
 
 const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
 export function ago(iso: string | number) {
+  if (!iso || isNaN(new Date(iso).getTime())) return ''
   const diff = (new Date(iso).getTime() - Date.now()) / 1000
   const units: [Intl.RelativeTimeFormatUnit, number][] = [
     ['year', 31536000],

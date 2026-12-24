@@ -20,6 +20,7 @@ export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; op
   useEffect(() => {
     if (!open) return
     setMsg('')
+    setOpts(null)
     listQualities(video.id).then(setOpts, (e) => setMsg((e as Error).message))
   }, [open, video.id])
   const go = (h: number) => {

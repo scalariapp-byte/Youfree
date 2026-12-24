@@ -1,4 +1,4 @@
-// Partage : feuille Youtmusic avec uniquement les applis choisies, + « Autres… » (menu Android).
+// Partage : feuille Vidzik avec uniquement les applis choisies, + « Autres… » (menu Android).
 import { registerPlugin } from '@capacitor/core'
 import { useSyncExternalStore } from 'react'
 import { isNative } from './nativeFetch'

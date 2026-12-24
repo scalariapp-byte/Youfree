@@ -240,7 +240,9 @@ function YtPlaylists() {
     if (!sel) return
     setVideos(null)
     setVerr('')
-    getPlaylistFull(sel.id).then((r) => setVideos(r.videos), (e) => setVerr(String(e?.message ?? e)))
+    let ok = true
+    getPlaylistFull(sel.id).then((r) => ok && setVideos(r.videos), (e) => ok && setVerr(String(e?.message ?? e)))
+    return () => void (ok = false)
   }, [sel])
 
   const nav = useNavigate()

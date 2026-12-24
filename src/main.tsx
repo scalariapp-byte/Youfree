@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import './lib/log'
+import { startAutoUpdate } from './lib/update'
 import { warmUp } from './lib/youtube'
 import '@fontsource-variable/inter/opsz.css'
 import './styles.css'
@@ -16,7 +17,7 @@ try {
   /* stockage indisponible */
 }
 warmUp()
-import('./lib/update').then((u) => u.startAutoUpdate())
+startAutoUpdate()
 import('./lib/notify').then((n) => n.startNotifications())
 
 createRoot(document.getElementById('root')!).render(

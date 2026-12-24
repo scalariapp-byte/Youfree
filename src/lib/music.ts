@@ -14,7 +14,12 @@ document.body.appendChild(audio)
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Secours : lecteur YouTube intégré invisible (fonctionne quand les flux directs sont refusés).
 let yt: any = null
+let ytReady: Promise<void> | null = null
 let ytTimer: number | undefined
+/** Numéro du chargement en cours : un ancien chargement qui se termine en retard est ignoré. */
+let gen = 0
+/** Chargement interrompu (une vidéo a démarré) : « lecture » relance le titre. */
+let interrupted = false
 let mode: 'audio' | 'embed' = 'audio'
 export let lastMusicError = ''
 let queue: Track[] = []
@@ -27,23 +32,29 @@ const announce = () => state.track && setNowPlaying({ title: state.track.title, 
 audio.addEventListener('playing', () => (emit({ playing: true }), announce()))
 audio.addEventListener('pause', () => (emit({ playing: false }), announce()))
 audio.addEventListener('timeupdate', () => emit({ time: audio.currentTime, duration: audio.duration || 0 }))
-audio.addEventListener('ended', () => next())
+audio.addEventListener('ended', () => mode === 'audio' && next())
 
 async function load(i: number) {
   if (i < 0 || i >= queue.length) return
   index = i
+  const g = ++gen
+  const stale = () => g !== gen
+  interrupted = false
   const t = queue[i]
   emit({ track: t, loading: true, time: 0, error: '' })
+  // Une seule source de son : la vidéo ouverte et l'ancien lecteur intégré se taisent.
+  window.dispatchEvent(new Event('youfree:music'))
+  if (mode === 'embed') yt?.pauseVideo?.()
+  mode = 'audio'
   try {
     // Titre enregistré sur le téléphone : lecture locale, sans connexion.
     const { offlineUrl } = await import('./offline')
     const local = await offlineUrl(t.id)
-    if (local && queue[index]?.id === t.id && (await tryPlay(local))) {
-      mode = 'audio'
-      return
-    }
+    if (stale()) return
+    if (local && (await tryPlay(local))) return
+    if (stale()) return
     const s = await getStreams(t.id)
-    if (queue[index]?.id !== t.id) return
+    if (stale()) return
     // Plusieurs pistes audio candidates : si l'une est refusée, on passe à la suivante.
     const low = getSettings().audioQuality === 'low' || isSlow()
     // Musique : jamais de doublage automatique, version originale d'abord.
@@ -60,7 +71,7 @@ async function load(i: number) {
       try {
         const { hlsAudioUri } = await import('./hls')
         const u = await hlsAudioUri(s.hls, getSettings().lang, false)
-        if (queue[index]?.id === t.id && (await tryPlay(u))) {
+        if (!stale() && (await tryPlay(u)) && !stale()) {
           ok = true
           localStorage.setItem('youfree:musicHls', '1')
         }
@@ -72,57 +83,64 @@ async function load(i: number) {
     const blob = localStorage.getItem('youfree:audioBlob') === '1'
     if (!ok && !blob)
       for (const url of cands.slice(0, 2)) {
+        if (stale()) return
         if (await tryPlay(url)) {
           ok = true
           break
         }
       }
+    if (stale()) return
     await viaHls()
+    if (stale()) return
     // Le téléphone refuse les URL audio directes : téléchargement natif puis lecture en mémoire.
     if (!ok) {
       const f = s.formats.filter((x) => x.audio && !x.video && !x.aiDub).sort((x, y) => (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))[0]
       if (f) {
         const u = await audioBlobUrl(f.url, f.mime).catch(() => '')
-        if (u && queue[index]?.id === t.id && (await tryPlay(u))) {
+        if (u && !stale() && (await tryPlay(u)) && !stale()) {
           ok = true
           localStorage.setItem('youfree:audioBlob', '1')
         }
       }
     }
+    if (stale()) return
     if (!ok) throw new Error(cands.length ? `${cands.length} pistes audio refusées (${audio.error?.message || 'code ' + (audio.error?.code ?? '?')})` : 'aucune piste audio')
+    emit({ loading: false })
     // Complète la file avec les titres suggérés par YouTube Music.
     if (i >= queue.length - 2) {
       const more = await (await import('./innertube')).musicUpNext(t.id).catch(() => [])
+      if (stale()) return
       const seen = new Set(queue.map((x) => x.id))
       queue = [...queue, ...more.filter((x) => !seen.has(x.id))]
     }
-    mode = 'audio'
   } catch (e) {
+    if (stale()) return
     lastMusicError = (e as Error).message
     log('musique', `${t.id} direct KO : ${lastMusicError} → lecteur intégré`)
     // Bascule sur le lecteur intégré invisible plutôt que de rester muet.
     try {
-      await playEmbed(t.id)
+      await playEmbed(t.id, stale)
     } catch (e2) {
-      emit({ error: `Lecture impossible : ${lastMusicError} / ${(e2 as Error).message}` })
+      if (!stale()) emit({ error: `Lecture impossible : ${lastMusicError} / ${(e2 as Error).message}` })
     }
   } finally {
-    emit({ loading: false })
+    if (!stale()) emit({ loading: false })
   }
 }
 
-async function playEmbed(id: string) {
+async function playEmbed(id: string, stale: () => boolean) {
   audio.pause()
   mode = 'embed'
   const { loadYT } = await import('../components/Player')
   const YT = await loadYT()
-  if (!yt) {
+  if (stale()) return
+  if (!ytReady) {
     const host = document.createElement('div')
     host.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;bottom:0;opacity:0;pointer-events:none'
     const div = document.createElement('div')
     host.appendChild(div)
     document.body.appendChild(host)
-    await new Promise<void>((res) => {
+    ytReady = new Promise<void>((res) => {
       yt = new YT.Player(div, {
         host: 'https://www.youtube-nocookie.com',
         width: 1,
@@ -132,15 +150,18 @@ async function playEmbed(id: string) {
         events: {
           onReady: () => res(),
           onStateChange: (e: any) => {
+            if (mode !== 'embed') return void (e.data === YT.PlayerState.PLAYING && yt.pauseVideo())
             if (e.data === YT.PlayerState.ENDED) next()
             if (e.data === YT.PlayerState.PLAYING) (emit({ playing: true, error: '' }), announce())
             if (e.data === YT.PlayerState.PAUSED) (emit({ playing: false }), announce())
           },
-          onError: (e: any) => emit({ error: `Lecture impossible (lecteur intégré, code ${e.data})` }),
+          onError: (e: any) => mode === 'embed' && emit({ error: `Lecture impossible (lecteur intégré, code ${e.data})` }),
         },
       })
     })
   }
+  await ytReady
+  if (stale()) return
   yt.loadVideoById(id)
   yt.playVideo()
   clearInterval(ytTimer)
@@ -162,15 +183,40 @@ function tryPlay(url: string): Promise<boolean> {
 
 export const playTracks = (list: Track[], start = 0) => ((queue = list.slice()), load(start))
 export const next = () => load(index + 1)
-export const prev = () => (state.time > 3 ? seek(0) : load(index - 1))
+export const prev = () => (state.time > 3 || index <= 0 ? seek(0) : load(index - 1))
 export const musicPlaying = () => state.playing
 export const getQueue = () => ({ queue, index })
 export const playAt = (i: number) => load(i)
 const embedPlaying = () => yt?.getPlayerState?.() === 1
-export const pauseMusic = () => (mode === 'embed' ? yt?.pauseVideo() : audio.pause())
-export const toggle = () => (mode === 'embed' ? (embedPlaying() ? yt.pauseVideo() : yt.playVideo()) : audio.paused ? audio.play() : audio.pause())
-export const seek = (t: number) => (mode === 'embed' ? yt?.seekTo(t, true) : (audio.currentTime = t))
-export const stopMusic = () => (audio.pause(), yt?.stopVideo?.(), audio.removeAttribute('src'), emit({ track: null, playing: false }), clearNowPlaying())
+export function pauseMusic() {
+  // Titre encore en préparation : on l'annule, sinon il démarrerait par-dessus la vidéo.
+  if (state.loading) {
+    gen++
+    interrupted = true
+    emit({ loading: false, playing: false })
+  }
+  if (mode === 'embed') yt?.pauseVideo?.()
+  else audio.pause()
+}
+export function toggle() {
+  if (interrupted) return void load(index)
+  if (mode === 'embed') return void (embedPlaying() ? yt?.pauseVideo?.() : (window.dispatchEvent(new Event('youfree:music')), yt?.playVideo?.()))
+  if (!audio.paused) return audio.pause()
+  window.dispatchEvent(new Event('youfree:music'))
+  audio.play().catch(() => load(index))
+}
+export const seek = (t: number) => (mode === 'embed' ? yt?.seekTo?.(t, true) : (audio.currentTime = t))
+export function stopMusic() {
+  gen++
+  interrupted = false
+  mode = 'audio'
+  clearInterval(ytTimer)
+  audio.pause()
+  audio.removeAttribute('src')
+  yt?.stopVideo?.()
+  emit({ track: null, playing: false, loading: false, error: '' })
+  clearNowPlaying()
+}
 export const useMusic = () =>
   useSyncExternalStore(
     (f) => (subs.add(f), () => subs.delete(f)),

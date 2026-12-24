@@ -26,11 +26,17 @@ declare global {
 let ytApi: Promise<any> | null = null
 export function loadYT() {
   if (!ytApi) {
-    ytApi = new Promise((resolve) => {
+    ytApi = new Promise((resolve, reject) => {
       if (window.YT?.Player) return resolve(window.YT)
       window.onYouTubeIframeAPIReady = () => resolve(window.YT)
       const s = document.createElement('script')
       s.src = 'https://www.youtube.com/iframe_api'
+      // Hors connexion ou bloqué : on le dit, et on pourra réessayer (sinon l'attente était sans fin).
+      s.onerror = () => {
+        s.remove()
+        ytApi = null
+        reject(new Error('lecteur YouTube injoignable'))
+      }
       document.head.appendChild(s)
     })
   }
@@ -149,6 +155,12 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   const box = useRef<HTMLDivElement>(null)
   const pausedRef = useRef(paused)
   pausedRef.current = paused
+  // Titre, artiste et position de départ : lus au bon moment, sans relancer le lecteur quand ils arrivent.
+  const metaRef = useRef({ title, artist })
+  metaRef.current = { title, artist }
+  const startRef = useRef(start)
+  const announceRef = useRef<(() => void) | null>(null)
+  const media = useRef<HTMLVideoElement | null>(null)
   // Un <audio> retiré (changement de piste, format tout-en-un) est arrêté : sinon il double le son.
   const audioRef = useCallback((el: HTMLAudioElement | null) => {
     if (!el) a.current?.pause()
@@ -182,9 +194,17 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   // Image qui porte déjà son propre son (HLS, format tout-en-un) + piste séparée choisie : on coupe le son de l'image.
   const ownSound = !!s && !s.qualities.some((q) => q.url === src)
   const muteVideo = !!(s?.audio && audioSrc && ownSound)
+  const muteRef = useRef(muteVideo)
+  muteRef.current = muteVideo
+  /** Passage « couper le son » de SponsorBlock en cours (à ne pas confondre avec le son coupé par l'utilisateur). */
+  const sbMuted = useRef(false)
   useEffect(() => {
-    if (v.current) v.current.muted = muteVideo
-  }, [muteVideo, src])
+    // Seulement quand la piste séparée arrive ou part : le choix « muet » de l'utilisateur est respecté.
+    if (!muteVideo) return
+    const el = v.current
+    if (el) el.muted = true
+    return () => void (el && (el.muted = false))
+  }, [muteVideo])
   useEffect(() => {
     let ok = true
     getVideoStreams(id).then(
@@ -285,11 +305,12 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     const audio = a.current
     if (!video || !s) return
     // Changement de qualité : on reprend là où on en était.
-    const t0 = pos.current || video.currentTime || start
-    video.currentTime = t0
-    if (!audio) return () => void (!document.hidden && video.pause())
+    const t0 = pos.current || video.currentTime || startRef.current
+    if (Math.abs(video.currentTime - t0) > 1) video.currentTime = t0
+    media.current = video
+    // `audio` est absent quand le flux contient déjà son et image (HLS, tout-en-un) : le reste s'applique quand même.
     const sync = () => {
-      if (document.hidden) return
+      if (document.hidden || !audio) return
       // Recalage seulement si l'écart est net et qu'aucun recalage n'est en cours.
       if (!audio.seeking && Math.abs(audio.currentTime - video.currentTime) > 0.4) audio.currentTime = video.currentTime
       // L'image joue mais pas le son (piste arrivée en retard, fin de boucle…) : on relance le son.
@@ -300,6 +321,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     // En arrière-plan, le téléphone suspend l'image : on laisse le son continuer,
     // puis on recale l'image sur le son au retour.
     const onVis = () => {
+      if (!audio) return
       // Shorts : pause quand on quitte l'appli (sauf si la lecture en arrière-plan est activée).
       if (document.hidden && bare && !getSettings().shortsBackground) {
         video.pause()
@@ -317,23 +339,27 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     }
     document.addEventListener('visibilitychange', onVis)
     // Notification et contrôles système (sauf Shorts) ; la musique se met en pause.
-    const media = () => (document.hidden ? audio : video)
+    const playing = () => (document.hidden && audio ? audio : video)
     const announce = () =>
       (!bare || getSettings().shortsBackground) &&
-      setNowPlaying({ title: title || (bare ? 'Short' : 'Youtmusic'), artist, artwork: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` }, !media().paused, { toggle: () => (media().paused ? media().play() : media().pause()) }, video)
+      setNowPlaying({ title: metaRef.current.title || (bare ? 'Short' : 'Vidzik'), artist: metaRef.current.artist, artwork: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` }, !playing().paused, { toggle: () => (playing().paused ? void playing().play().catch(() => {}) : playing().pause()) }, video)
+    announceRef.current = () => nowPlayingOwner() === video && announce()
+    // Réabonnement en pleine lecture (piste ou qualité changée) : la notification suit.
+    announceRef.current()
     const onPlay = () => (silenceOthers(box.current), pauseMusic(), announce())
     video.addEventListener('play', onPlay)
     // Une pause ne met à jour la notification que si ce lecteur en est le propriétaire.
     const onPause = () => nowPlayingOwner() === video && announce()
     video.addEventListener('pause', onPause)
     const on: [string, () => void][] = [
-      ['play', () => (sync(), audio.play().catch(() => {}))],
-      ['pause', () => !document.hidden && audio.pause()],
-      ['waiting', () => !document.hidden && audio.pause()],
-      ['playing', () => (sync(), audio.play().catch(() => {}))],
+      ['play', () => (sync(), audio?.play().catch(() => {}))],
+      ['pause', () => !document.hidden && audio?.pause()],
+      ['waiting', () => !document.hidden && audio?.pause()],
+      ['playing', () => (sync(), audio?.play().catch(() => {}))],
       ['seeked', sync],
-      ['ratechange', () => (audio.playbackRate = video.playbackRate)],
-      ['volumechange', () => ((audio.volume = video.volume), (audio.muted = video.muted))],
+      ['ratechange', () => audio && (audio.playbackRate = video.playbackRate)],
+      // Image muette parce que la piste séparée la remplace : cette piste garde son son.
+      ['volumechange', () => audio && ((audio.volume = video.volume), muteRef.current || (audio.muted = video.muted))],
     ]
     on.forEach(([e, f]) => video.addEventListener(e, f))
     // Synchro fréquente : le son reprend en moins d'une demi-seconde s'il décroche.
@@ -349,7 +375,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
       if (!started || Date.now() - lastDrop.current < 15000) return
       stallTimer = window.setTimeout(() => {
         const cur = s.qualities.findIndex((q) => q.url === video.currentSrc || q.url === src)
-        const lower = s.qualities[cur + 1]
+        const lower = cur >= 0 ? s.qualities[cur + 1] : undefined
         if (lower && lower.height >= floor && video.readyState < 3) {
           lastDrop.current = Date.now()
           log(bare ? 'short' : 'vidéo', `${id} blocage, passage en ${lower.height}p`)
@@ -363,27 +389,39 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     video.addEventListener('playing', onFlow)
     video.addEventListener('ended', onEnd)
     let saved = 0
+    // Vidéo terminée : la position reste à 0, pour repartir du début la prochaine fois.
+    const at = () => (video.ended ? 0 : playing().currentTime)
     const timer = setInterval(() => {
       // Position enregistrée toutes les ~15 s seulement (moins d'écritures, synchro Google possible).
-      if (video.currentTime > 5 && Math.abs(video.currentTime - saved) >= 15) updatePosition(id, (saved = video.currentTime))
+      if (!bare && at() > 5 && Math.abs(at() - saved) >= 15) updatePosition(id, (saved = at()))
     }, 2000)
     return () => {
       on.forEach(([e, f]) => video.removeEventListener(e, f))
       document.removeEventListener('visibilitychange', onVis)
       video.removeEventListener('play', onPlay)
       video.removeEventListener('pause', onPause)
-      clearNowPlaying(video)
+      announceRef.current = null
       clearInterval(timer)
       clearInterval(fast)
-      // Lecteur retiré de la page (autre onglet, Short suivant) : on coupe tout, sinon le son continue.
-      if (!document.hidden) (video.pause(), audio.pause())
+      // Pas de pause ici : cet effet se relance aussi quand la piste audio arrive. À la sortie de la page,
+      // `videoRef` et `audioRef` coupent l'image et le son.
       clearTimeout(stallTimer)
       video.removeEventListener('waiting', onWaiting)
       video.removeEventListener('playing', onFlow)
       video.removeEventListener('ended', onEnd)
-      if (video.currentTime > 5) updatePosition(id, video.currentTime)
+      if (!bare && at() > 5) updatePosition(id, at())
     }
-  }, [s, src, audioSrc, id, start, bare, title, artist])
+  }, [s, src, audioSrc, id, bare, loop])
+  // Titre arrivé après le début de la lecture : la notification est mise à jour, sans toucher à la vidéo.
+  useEffect(() => announceRef.current?.(), [title, artist])
+  // Lecteur retiré de la page : sa notification disparaît.
+  useEffect(() => () => void (media.current && clearNowPlaying(media.current)), [])
+  // Une musique démarre : la vidéo se met en pause (sinon les deux sons se mélangent).
+  useEffect(() => {
+    const f = () => v.current?.pause()
+    window.addEventListener('youfree:music', f)
+    return () => window.removeEventListener('youfree:music', f)
+  }, [])
   // SponsorBlock : récupéré dès le montage (n'attend pas les flux).
   useEffect(() => {
     let ok = true
@@ -433,18 +471,20 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     const cats = skipCats()
     segs.forEach((g, i) => {
       if (!cats.includes(g.category) || t < g.start || t >= g.end - 0.3) return
-      if (g.action === 'mute') {
-        el.muted = true
-        return
-      }
+      if (g.action === 'mute') return
       if (skipped.current.has(i)) return
       skipped.current.add(i)
       el.currentTime = g.end
       const label = SB_CATEGORIES.find((c) => c[0] === g.category)?.[1] ?? 'Passage'
       window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `${label} sauté (${Math.round(g.end - g.start)} s)` }))
     })
-    // Fin d'un passage « couper le son » : on remet le son (sauf si une piste séparée joue).
-    if (el.muted && !muteVideo && !segs.some((g) => g.action === 'mute' && cats.includes(g.category) && t >= g.start && t < g.end)) el.muted = false
+    // Passage « couper le son » : coupé au début, remis à la fin. Un son coupé par l'utilisateur le reste.
+    const inMute = segs.some((g) => g.action === 'mute' && cats.includes(g.category) && t >= g.start && t < g.end)
+    const out = muteVideo ? a.current : el
+    if (out && inMute !== sbMuted.current && (!inMute || !out.muted)) {
+      sbMuted.current = inMute
+      out.muted = inMute
+    }
   }
   const gest = useGestures(v, box, bare || mini, !!s)
   const tracks = !s ? [] : src === s.hls && s.hls ? hlsTracks : audioChoices(s.formats)
@@ -681,7 +721,7 @@ export function Player(props: { id: string; start?: number; onEnded?: () => void
   const [failed, setFailed] = useState<{ id: string; why: string } | null>(null)
   useEffect(() => void (failed && log('vidéo', `${failed.id} repli lecteur YouTube : ${failed.why}`)), [failed])
   if (settings.player === 'direct' && canUseLocal() && failed?.id !== props.id)
-    return <DirectPlayer id={props.id} start={props.start ?? 0} onEnded={props.onEnded} onFail={(why) => setFailed({ id: props.id, why })} loop={props.loop} bare={props.bare} mini={props.mini} paused={props.paused} title={props.title} artist={props.artist} />
+    return <DirectPlayer key={props.id} id={props.id} start={props.start ?? 0} onEnded={props.onEnded} onFail={(why) => setFailed({ id: props.id, why })} loop={props.loop} bare={props.bare} mini={props.mini} paused={props.paused} title={props.title} artist={props.artist} />
   if (props.paused) return <div className="player" />
   return (
     <>
@@ -723,6 +763,8 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
         events: {
           onReady: () => !getSettings().captions && player.unloadModule?.('captions'),
           onStateChange: (e: any) => {
+            // Le lecteur intégré coupe aussi la musique en cours.
+            if (e.data === YT.PlayerState.PLAYING) pauseMusic()
             if (e.data === YT.PlayerState.ENDED) {
               if (loop) return void (player.seekTo?.(0), player.playVideo?.())
               updatePosition(id, 0)
@@ -748,13 +790,15 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
           window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `${SB_CATEGORIES.find((c) => c[0] === g.category)?.[1] ?? 'Passage'} sauté` }))
         })
       }, 1000)
-    })
+    }, (e) => log('vidéo', `${id} ${(e as Error).message}`))
     let tick: number | undefined
     let segsE: Segment[] = []
     const doneE = new Set<number>()
     sponsorSegments(id).then((l) => (segsE = l), () => {})
     const onSeek = (e: Event) => player?.seekTo?.((e as CustomEvent<number>).detail, true)
     window.addEventListener('youfree:seek', onSeek)
+    const onMusic = () => player?.pauseVideo?.()
+    window.addEventListener('youfree:music', onMusic)
     // Shorts (lecteur YouTube) : pause quand on quitte l'appli, reprise au retour.
     let wasOn = false
     const onVis = () => {
@@ -768,6 +812,7 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
       clearInterval(timer)
       clearInterval(tick)
       window.removeEventListener('youfree:seek', onSeek)
+      window.removeEventListener('youfree:music', onMusic)
       document.removeEventListener('visibilitychange', onVis)
       try {
         const t = player?.getCurrentTime?.()

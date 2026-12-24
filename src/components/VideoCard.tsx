@@ -50,13 +50,15 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, on
   const [menu, setMenu] = useState(false)
   const full = 'views' in video ? video : null
   const pct = progress && video.durationSec ? Math.min(100, (progress / video.durationSec) * 100) : 0
+  // Vidéo finie : on la rouvre au début.
+  const resume = progress && pct < 97 ? Math.floor(progress) : 0
   const meta =
     subtitle ??
     [full && full.views ? `${compact(full.views)} vues` : '', full?.publishedAt ? ago(full.publishedAt) : ''].filter(Boolean).join(' · ')
 
   return (
     <article className="card" onPointerDown={() => warm(video.id)} onPointerMove={cancelWarm} onPointerCancel={cancelWarm}>
-      <Link to={`/watch/${video.id}${progress ? `?t=${Math.floor(progress)}` : ''}`} className="thumb" viewTransition>
+      <Link to={`/watch/${video.id}${resume ? `?t=${resume}` : ''}`} className="thumb" viewTransition>
         <Thumb id={video.id} fallback={video.thumbnail} />
         {full?.live ? <span className="badge live">EN DIRECT</span> : video.durationSec > 0 && <span className="badge">{duration(video.durationSec)}</span>}
         {pct > 0 && (
@@ -66,7 +68,7 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, on
         )}
       </Link>
       <div className="card-info">
-        <Link to={video.channelId ? `/channel/${video.channelId}` : '#'} className="card-avatar" aria-label={video.channelTitle}>
+        <Link to={video.channelId ? `/channel/${video.channelId}` : `/watch/${video.id}`} className="card-avatar" aria-label={video.channelTitle}>
           <Avatar src={full?.channelAvatar} name={video.channelTitle || '?'} />
         </Link>
         <div className="card-body">
@@ -74,7 +76,7 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, on
             <Tr text={decode(video.title)} />
           </Link>
           <div className="card-meta">
-            <Link to={`/channel/${video.channelId}`}>{video.channelTitle}</Link>
+            {video.channelId ? <Link to={`/channel/${video.channelId}`}>{video.channelTitle}</Link> : <span>{video.channelTitle}</span>}
             {meta && <span> · {meta}</span>}
           </div>
         </div>

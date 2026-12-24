@@ -131,7 +131,7 @@ public class WebLoginActivity extends Activity {
     private void check(String url) {
         if (done) return;
         String host = Uri.parse(url).getHost();
-        if (host == null || !host.endsWith("youtube.com")) return;
+        if (host == null || !(host.equals("youtube.com") || host.endsWith(".youtube.com"))) return;
         CookieManager cm = CookieManager.getInstance();
         cm.flush();
         String c = cm.getCookie("https://www.youtube.com");

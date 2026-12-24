@@ -31,7 +31,7 @@
                 android:id="@+id/w_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Youtmusic"
+                android:text="Vidzik"
                 android:textColor="#B3FFFFFF"
                 android:textSize="12sp" />
 

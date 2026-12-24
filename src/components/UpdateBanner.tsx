@@ -37,7 +37,7 @@ export function UpdateBanner() {
     return (
       <div className="update-banner ok" onClick={() => setJustUpdated(false)}>
         <div>
-          <strong>Youtmusic est à jour</strong>
+          <strong>Vidzik est à jour</strong>
           <small>Version {BUILD} installée.</small>
         </div>
         <button className="icon-btn small" aria-label="Fermer">

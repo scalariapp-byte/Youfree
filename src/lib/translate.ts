@@ -6,7 +6,14 @@ import { log } from './log'
 const KEY = 'youfree:trc'
 const cache: Record<string, string> = (() => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '{}')
+    const c: Record<string, string> = JSON.parse(localStorage.getItem(KEY) || '{}')
+    // Anciennes versions : des échecs étaient gardés comme des traductions (texte identique) ; on les oublie une fois.
+    if (!localStorage.getItem('youfree:trv')) {
+      for (const k of Object.keys(c)) if (k.endsWith(c[k])) delete c[k]
+      localStorage.removeItem('youfree:tr')
+      localStorage.setItem('youfree:trv', '2')
+    }
+    return c
   } catch {
     return {}
   }
@@ -19,7 +26,8 @@ const persist = () => {
     try {
       const k = Object.keys(cache)
       if (k.length > 4000) k.slice(0, 1500).forEach((x) => delete cache[x])
-      localStorage.setItem(KEY, JSON.stringify(cache))
+      // Descriptions longues : gardées en mémoire seulement (le stockage du téléphone est limité à 5 Mo).
+      localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(cache).filter(([x]) => x.length < 600))))
     } catch {
       /* ignore */
     }
@@ -40,24 +48,57 @@ async function batch(texts: string[], lang: string): Promise<string[]> {
   if (!r.ok) throw new Error(`HTTP ${r.status}`)
   const data = JSON.parse(await r.text())
   const full: string = (data[0] ?? []).map((x: unknown[]) => x[0]).join('')
+  if (texts.length === 1) return [full.trim() || texts[0]]
   const parts = full.split(/\s*¶¶\s*/)
-  return parts.length === texts.length ? parts.map((p, i) => p.trim() || texts[i]) : texts
+  if (parts.length === texts.length) return parts.map((p, i) => p.trim() || texts[i])
+  // Séparateurs abîmés par la traduction : on recommence en deux moitiés.
+  const half = texts.length >> 1
+  return [...(await batch(texts.slice(0, half), lang)), ...(await batch(texts.slice(half), lang))]
 }
 
-/** Traduit une liste de textes vers `lang` ; renvoie l'original pour ceux qui échouent. */
-export async function translateAll(texts: string[], lang: string): Promise<string[]> {
-  const out = texts.map((t) => cache[lang + t] ?? t)
-  const todo = texts.map((t, i) => [t, i] as const).filter(([t]) => t.trim() && cache[lang + t] === undefined)
+/** Traduction déjà connue (affichage immédiat). */
+export const cachedTr = (text: string, lang: string): string | undefined => cache[lang + text]
+
+const MAX = 1800
+/** Texte long (description) découpé entre deux lignes : rien n'est coupé. */
+export function splitText(text: string): { t: string; glue: string }[] {
+  const out: { t: string; glue: string }[] = []
+  let cur = ''
+  text.split('\n').forEach((line, n) => {
+    if (!n) cur = line
+    else if (cur.length + line.length + 1 > MAX) {
+      out.push({ t: cur, glue: '\n' })
+      cur = line
+    } else cur += '\n' + line
+    while (cur.length > MAX) {
+      const cut = cur.lastIndexOf(' ', MAX)
+      const at = cut > MAX / 2 ? cut : MAX
+      out.push({ t: cur.slice(0, at), glue: cut === at ? ' ' : '' })
+      cur = cur.slice(cut === at ? at + 1 : at)
+    }
+  })
+  out.push({ t: cur, glue: '' })
+  return out
+}
+
+/** Traduit une liste de textes vers `lang` ; `undefined` pour ceux qui ont échoué (à retenter plus tard). */
+export async function translateSome(texts: string[], lang: string): Promise<(string | undefined)[]> {
+  const out = texts.map((t) => (t.trim() ? cache[lang + t] : t))
+  const todo = texts.flatMap((_t, i) => (out[i] === undefined ? [i] : []))
   if (!todo.length || Date.now() < pausedUntil) return out
   // Lots d'environ 3 500 caractères, 2 en parallèle au plus.
-  const lots: (readonly [string, number])[][] = []
-  let cur: (readonly [string, number])[] = []
+  interface Piece { text: string; glue: string; k: number; part: number }
+  const pieces: Piece[] = todo.flatMap((k) => splitText(texts[k]).map((p, part) => ({ text: p.t, glue: p.glue, k, part })))
+  const done = new Map<number, (string | undefined)[]>()
+  const total = new Map<number, number>()
+  pieces.forEach((p) => total.set(p.k, (total.get(p.k) ?? 0) + 1))
+  const lots: Piece[][] = []
+  let cur: Piece[] = []
   let len = 0
-  for (const x of todo) {
-    const t = x[0].slice(0, 2000)
-    if (cur.length && len + t.length > 3500) (lots.push(cur), (cur = []), (len = 0))
-    cur.push([t, x[1]])
-    len += t.length + 4
+  for (const x of pieces) {
+    if (cur.length && len + x.text.length > 3500) (lots.push(cur), (cur = []), (len = 0))
+    cur.push(x)
+    len += x.text.length + 4
   }
   if (cur.length) lots.push(cur)
   let i = 0
@@ -66,10 +107,15 @@ export async function translateAll(texts: string[], lang: string): Promise<strin
       const lot = lots[i++]
       try {
         const tr = await batch(
-          lot.map(([t]) => t),
+          lot.map((p) => p.text),
           lang,
         )
-        lot.forEach(([, k], j) => ((cache[lang + texts[k]] = tr[j]), (out[k] = tr[j])))
+        lot.forEach((p, j) => {
+          const parts = done.get(p.k) ?? []
+          parts[p.part] = tr[j] + p.glue
+          done.set(p.k, parts)
+          if (parts.filter((x) => x !== undefined).length === total.get(p.k)) out[p.k] = cache[lang + texts[p.k]] = parts.join('')
+        })
         persist()
       } catch (e) {
         log('traduction', `échec : ${(e as Error).message}`)
@@ -80,3 +126,6 @@ export async function translateAll(texts: string[], lang: string): Promise<strin
   await Promise.all([worker(), worker()])
   return out
 }
+
+/** Comme `translateSome`, avec l'original à la place des échecs. */
+export const translateAll = (texts: string[], lang: string) => translateSome(texts, lang).then((l) => l.map((t, i) => t ?? texts[i]))

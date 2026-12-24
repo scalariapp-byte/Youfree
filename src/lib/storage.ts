@@ -160,10 +160,19 @@ function read<T>(key: string, fallback: T): T {
 
 function write<T>(key: string, value: T) {
   cache.set(key, value)
+  const raw = JSON.stringify(value)
   try {
-    localStorage.setItem('youfree:' + key, JSON.stringify(value))
+    localStorage.setItem('youfree:' + key, raw)
   } catch {
-    /* ignore */
+    // Stockage plein : on libère le cache des pages, puis on réessaie (réglages et historique passent avant).
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('youfree:cache:') || k === 'youfree:homeLast' || k === 'youfree:trc')
+        .forEach((k) => localStorage.removeItem(k))
+      localStorage.setItem('youfree:' + key, raw)
+    } catch {
+      /* stockage indisponible */
+    }
   }
   listeners.forEach((l) => l())
 }
@@ -196,7 +205,12 @@ try {
 } catch {
   /* ignore */
 }
-export const getSettings = (): Settings => ({ ...DEFAULT_SETTINGS, ...read<Partial<Settings>>('settings', {}) })
+export const getSettings = (): Settings => {
+  const s = { ...DEFAULT_SETTINGS, ...read<Partial<Settings>>('settings', {}) }
+  // Anciennes versions : l'écran d'accueil enregistrait 0.9 / 1 / 1.15 au lieu d'un pourcentage (texte illisible).
+  if (!(s.textScale >= 50)) s.textScale = s.textScale > 0 && s.textScale < 5 ? Math.round(s.textScale * 100) : 100
+  return s
+}
 let settingsSnapshot = getSettings()
 subscribe(() => (settingsSnapshot = getSettings()))
 export const saveSettings = (patch: Partial<Settings>) => write('settings', { ...getSettings(), ...patch })
@@ -314,47 +328,49 @@ export const removeShortFromHistory = (id: string) => write('shortsHistory', get
 export const getBlocked = () => read<LocalChannel[]>('blocked', [])
 export const useBlocked = () => useSyncExternalStore(subscribe, getBlocked)
 export function toggleBlock(c: LocalChannel) {
+  if (!c.id && !c.title) return
   const l = getBlocked()
   // Sujets (id « topic:… ») : comparés par identifiant seulement ; chaînes : par identifiant ou nom.
-  const same = (x: LocalChannel) => x.id === c.id || (!c.id.startsWith('topic:') && !x.id.startsWith('topic:') && !!c.title && x.title === c.title)
+  const same = (x: LocalChannel) => (!!c.id && x.id === c.id) || (!c.id.startsWith('topic:') && !x.id.startsWith('topic:') && !!c.title && x.title === c.title)
   write('blocked', l.some(same) ? l.filter((x) => !same(x)) : [...l, c])
 }
 
 // ---- Export / import complet
 export function exportAll() {
   return JSON.stringify(
-    { version: 1, settings: getSettings(), history: getHistory(), watchLater: getWatchLater(), subs: getLocalSubs(), liked: getLiked(), blocked: getBlocked(), playlists: getPlaylists() },
+    { version: 1, settings: getSettings(), history: getHistory(), watchLater: getWatchLater(), subs: getLocalSubs(), liked: getLiked(), blocked: getBlocked(), playlists: getPlaylists(), shortsHistory: getShortsHistory() },
     null,
     2,
   )
 }
-/** Fusion sans perte (synchronisation) : historique le plus récent, listes réunies. */
-export function mergeAll(json: string) {
-  const d = JSON.parse(json)
-  const hist = new Map(getHistory().map((h) => [h.id, h]))
-  ;(d.history ?? []).forEach((h: HistoryEntry) => {
-    const cur = hist.get(h.id)
-    if (!cur || h.watchedAt > cur.watchedAt) hist.set(h.id, h)
-  })
-  write('history', [...hist.values()].sort((a, b) => b.watchedAt - a.watchedAt).slice(0, HISTORY_MAX))
-  const later = new Map(getWatchLater().map((v) => [v.id, v]))
-  ;(d.watchLater ?? []).forEach((v: StoredVideo) => later.has(v.id) || later.set(v.id, v))
-  write('watchLater', [...later.values()])
-  if (d.subs) importLocalSubs(d.subs)
-  if (d.liked) write('liked', [...new Map([...d.liked, ...getLiked()].map((v: StoredVideo) => [v.id, v])).values()])
-  if (d.playlists) write('playlists', [...new Map([...d.playlists, ...getPlaylists()].map((p: LocalPlaylist) => [p.id, p])).values()])
-  if (d.blocked) write('blocked', [...new Map([...d.blocked, ...getBlocked()].map((c: LocalChannel) => [c.id, c])).values()])
-  if (d.settings) {
-    const { googleClientId: _g, ...rest } = d.settings
-    write('settings', { ...rest, ...read<Partial<Settings>>('settings', {}), onboarded: true })
-  }
+/** Réunit deux listes sans doublon ; en cas de conflit, `first` l'emporte. */
+function union<T>(first: T[], second: T[], keyOf: (x: T) => string) {
+  const m = new Map<string, T>()
+  for (const x of [...first, ...second]) if (!m.has(keyOf(x))) m.set(keyOf(x), x)
+  return [...m.values()]
 }
+const listOf = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as T[]) : [])
 
+/** Restaure une sauvegarde : réglages repris du fichier, listes réunies avec celles du téléphone (rien n'est perdu). */
 export function importAll(json: string) {
-  const data = JSON.parse(json)
-  if (data.history) write('history', data.history)
-  if (data.watchLater) write('watchLater', data.watchLater)
-  if (data.subs) importLocalSubs(data.subs)
+  const d = JSON.parse(json)
+  if (!d || typeof d !== 'object' || !['settings', 'history', 'watchLater', 'subs', 'liked', 'blocked', 'playlists', 'shortsHistory'].some((k) => k in d)) throw new Error('Ce fichier n’est pas une sauvegarde')
+  const byId = (x: { id: string }) => x.id
+  const hist = [...listOf<HistoryEntry>(d.history), ...getHistory()].sort((a, b) => b.watchedAt - a.watchedAt)
+  write('history', union(hist, [], byId).slice(0, HISTORY_MAX))
+  const shorts = [...listOf<ShortSeen>(d.shortsHistory), ...getShortsHistory()].sort((a, b) => b.at - a.at)
+  write('shortsHistory', union(shorts, [], byId).slice(0, 500))
+  write('watchLater', union(getWatchLater(), listOf<StoredVideo>(d.watchLater), byId))
+  write('subs', union(getLocalSubs(), listOf<LocalChannel>(d.subs), byId))
+  write('liked', union(getLiked(), listOf<StoredVideo>(d.liked), byId))
+  write('blocked', union(getBlocked(), listOf<LocalChannel>(d.blocked), (c) => c.id || c.title))
+  write('playlists', union(getPlaylists(), listOf<LocalPlaylist>(d.playlists), byId))
+  if (d.settings && typeof d.settings === 'object') {
+    // Dossier et date de sauvegarde : propres à chaque téléphone.
+    const { folderUri: _u, folderLabel: _l, lastBackup: _b, ...rest } = d.settings
+    void [_u, _l, _b]
+    saveSettings({ ...rest, onboarded: true })
+  }
 }
 
 export const onStorageChange = subscribe

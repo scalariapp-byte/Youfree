@@ -1,8 +1,8 @@
 import { Logo } from '../components/Layout'
+import { APK } from '../lib/update'
 
-const APK_URL = 'https://github.com/scalariapp-byte/Youtmusic/releases/download/android-latest/youfree.apk'
 
-/** Affiché dans un navigateur : Youtmusic fonctionne dans l'application Android. */
+/** Affiché dans un navigateur : Vidzik fonctionne dans l'application Android. */
 export function Onboarding() {
   return (
     <div className="page onboarding">
@@ -13,7 +13,7 @@ export function Onboarding() {
         <li>Accueil chronologique, Shorts, recherche instantanée.</li>
         <li>Historique et abonnements gardés sur ton appareil.</li>
       </ul>
-      <a className="btn" href={APK_URL}>
+      <a className="btn" href={APK}>
         Télécharger l’application Android
       </a>
     </div>

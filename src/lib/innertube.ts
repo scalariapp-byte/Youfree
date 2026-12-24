@@ -190,13 +190,16 @@ function remember(feed: any): string | undefined {
   if (!feed?.has_continuation) return undefined
   const token = `c${++tokenSeq}`
   continuations.set(token, feed)
+  while (continuations.size > 200) continuations.delete(continuations.keys().next().value!)
   return token
 }
 async function resume(token: string) {
   const feed = continuations.get(token)
-  continuations.delete(token)
   if (!feed) throw new Error('Page suivante expirée')
-  return feed.getContinuation()
+  const page = await feed.getContinuation()
+  // Oublié seulement après réussite : « Réessayer » reprend à la bonne page.
+  continuations.delete(token)
+  return page
 }
 
 // ---------- API publique (mêmes signatures que le mode clé API)
@@ -391,6 +394,7 @@ export async function comments(id: string): Promise<Comment[]> {
 const threads = new Map<string, any>()
 /** Chaque commentaire lu (objet youtubei.js) : sert à y répondre avec son compte. */
 const commentObjs = new Map<string, any>()
+const clearWhy = async () => (await import('./nativeFetch')).clearHttpError()
 const withWhy = async (e: unknown) => {
   const n = await import('./nativeFetch')
   throw new Error(n.lastHttpError ? `YouTube a refusé (${n.lastHttpError})` : (e as Error).message)
@@ -400,6 +404,7 @@ export async function replyTo(commentId: string, text: string) {
   const c = commentObjs.get(commentId)
   if (!c) throw new Error('Commentaire introuvable : recharge les commentaires')
   if (!c.reply_command) throw new Error('Réponse impossible : recharge les commentaires après t’être connecté')
+  await clearWhy()
   await c.reply(text).catch(withWhy)
 }
 /** Aimer / ne plus aimer un commentaire avec son compte. */
@@ -408,6 +413,7 @@ export async function likeComment(commentId: string, on: boolean) {
   if (!c) throw new Error('Commentaire introuvable : recharge les commentaires')
   if (on === !!c.is_liked) return
   if (on ? !c.like_command : !c.unlike_command) throw new Error('Connecte-toi puis recharge les commentaires pour aimer')
+  await clearWhy()
   await (on ? c.like() : c.unlike()).catch(withWhy)
   c.is_liked = on
 }
@@ -459,17 +465,20 @@ export async function commentReplies(commentId: string) {
 export async function subscriptionFeed(channels: LocalChannel[]): Promise<Video[]> {
   const results: Video[][] = []
   let i = 0
+  let failure: unknown
   const worker = async () => {
     while (i < channels.length) {
       const c = channels[i++]
       try {
         results.push((await playlistVideos('UU' + c.id.slice(2))).videos.slice(0, 8).map((v) => ({ ...v, channelId: c.id, channelTitle: v.channelTitle || c.title })))
-      } catch {
-        /* chaîne indisponible : on l'ignore */
+      } catch (e) {
+        failure = e // chaîne indisponible : on l'ignore
       }
     }
   }
   await Promise.all(Array.from({ length: Math.min(6, channels.length) }, worker))
+  // Aucune chaîne n'a répondu (hors connexion) : erreur visible plutôt qu'un fil vide gardé en cache.
+  if (!results.length && failure) throw failure
   return results
     .flat()
     .filter((v) => v.publishedAt)

@@ -104,7 +104,7 @@ export function GooglePane() {
                 « API et services » → « Bibliothèque » → active <strong>YouTube Data API v3</strong>.
               </li>
               <li>
-                « Écran de consentement OAuth » : type <strong>Externe</strong>, nom de l’appli « Youtmusic », ton e-mail. Dans « Utilisateurs test », ajoute <strong>ton adresse Gmail</strong>.
+                « Écran de consentement OAuth » : type <strong>Externe</strong>, nom de l’appli « Vidzik », ton e-mail. Dans « Utilisateurs test », ajoute <strong>ton adresse Gmail</strong>.
               </li>
               <li>
                 « Identifiants » → « Créer des identifiants » → <strong>ID client OAuth</strong> → type <strong>Android</strong> :

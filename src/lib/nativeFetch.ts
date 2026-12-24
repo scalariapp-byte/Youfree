@@ -15,6 +15,8 @@ function headersToObject(h: Headers) {
 
 /** Dernière erreur HTTP de YouTube (affichée au lieu d'un « code 400 » muet). */
 export let lastHttpError = ''
+/** À appeler avant une action : l'erreur lue ensuite est bien celle de cette action. */
+export const clearHttpError = () => void (lastHttpError = '')
 
 const ORIGIN = 'https://www.youtube.com'
 const cookieVal = (c: string, n: string) => c.match(new RegExp(`(?:^|;\\s*)${n.replace(/[-]/g, '\\-')}=([^;]+)`))?.[1]

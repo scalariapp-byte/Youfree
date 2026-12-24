@@ -36,31 +36,33 @@ public class YoutmusicDownloaderPlugin extends Plugin {
     public void download(PluginCall call) {
         String video = call.getString("video"), audio = call.getString("audio");
         String ext = call.getString("ext", "mp4");
-        String title = call.getString("title", "video").replaceAll("[\\\\/:*?\"<>|]", "_");
+        String title = cleanName(call.getString("title", "video"));
+        String job = call.getString("job", "");
         new Thread(() -> {
-            File v = new File(getContext().getCacheDir(), "dl_v"), a = new File(getContext().getCacheDir(), "dl_a");
-            File out = new File(getContext().getCacheDir(), "dl_out." + ext);
+            File v = null, a = null, out = null;
             try {
-                fetch(video, v, 0, 80);
-                fetch(audio, a, 80, 95);
-                progress(96, "Assemblage");
+                // Fichiers propres à ce téléchargement : deux téléchargements en même temps ne se mélangent pas.
+                v = File.createTempFile("dl_v", null, getContext().getCacheDir());
+                a = File.createTempFile("dl_a", null, getContext().getCacheDir());
+                out = File.createTempFile("dl_out", "." + ext, getContext().getCacheDir());
+                fetch(job, video, v, 0, 80);
+                fetch(job, audio, a, 80, 95);
+                progress(job, 96, "Assemblage");
                 mux(v, a, out, ext.equals("webm") ? MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM : MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
                 String path = save(out, title + "." + ext, ext.equals("webm") ? "video/webm" : "video/mp4", call.getString("folder"));
-                progress(100, "Terminé");
+                progress(job, 100, "Terminé");
                 JSObject r = new JSObject();
                 r.put("path", path);
                 call.resolve(r);
             } catch (Exception e) {
                 call.reject("Téléchargement impossible : " + e.getMessage());
             } finally {
-                v.delete();
-                a.delete();
-                out.delete();
+                for (File f : new File[] { v, a, out }) if (f != null) f.delete();
             }
         }).start();
     }
 
-    /** Enregistre un texte (export des données) dans Téléchargements/Youtmusic. */
+    /** Enregistre un texte (export des données) dans Téléchargements/Vidzik. */
     @PluginMethod
     public void saveText(PluginCall call) {
         try {
@@ -68,7 +70,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
             try (OutputStream os = new FileOutputStream(tmp)) {
                 os.write(call.getString("text", "").getBytes("UTF-8"));
             }
-            String path = save(tmp, call.getString("name", "youtmusic.json"), "application/json", call.getString("folder"));
+            String path = save(tmp, call.getString("name", "vidzik.json"), "application/json", call.getString("folder"));
             tmp.delete();
             JSObject r = new JSObject();
             r.put("path", path);
@@ -78,18 +80,31 @@ public class YoutmusicDownloaderPlugin extends Plugin {
         }
     }
 
-    private void progress(int p, String step) {
+    /** Nom de fichier accepté par Android : sans caractère interdit, 80 caractères au plus (255 octets maximum, jusqu’à 3 par caractère). */
+    private static String cleanName(String s) {
+        String n = s.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();
+        if (n.length() > 80) {
+            // La fin (« (1080p) ») est gardée ; on évite de couper un emoji en deux.
+            int cut = Character.isHighSurrogate(n.charAt(68)) ? 68 : 69;
+            n = n.substring(0, cut) + "…" + n.substring(n.length() - 8);
+        }
+        return n.isEmpty() ? "video" : n;
+    }
+
+    private void progress(String job, int p, String step) {
         JSObject o = new JSObject();
+        o.put("job", job);
         o.put("percent", p);
         o.put("step", step);
         notifyListeners("progress", o);
     }
 
     /** Téléchargement par morceaux de 8 Mo (les serveurs vidéo limitent les requêtes trop longues). */
-    private void fetch(String url, File dest, int from, int to) throws Exception {
+    private void fetch(String job, String url, File dest, int from, int to) throws Exception {
         long total = -1, done = 0, chunk = 8L << 20;
         try (OutputStream os = new FileOutputStream(dest)) {
             while (total < 0 || done < total) {
+                long before = done;
                 HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setRequestProperty("Range", "bytes=" + done + "-" + (done + chunk - 1));
                 c.setConnectTimeout(15000);
@@ -108,31 +123,40 @@ public class YoutmusicDownloaderPlugin extends Plugin {
                     }
                 }
                 c.disconnect();
-                if (total > 0) progress((int) (from + (to - from) * done / total), "Téléchargement");
+                if (total > 0) progress(job, (int) (from + (to - from) * done / total), "Téléchargement");
+                if (done == before) throw new Exception("réponse vide du serveur");
                 if (code == 200) break; // serveur sans prise en charge des plages : tout est reçu
             }
         }
     }
 
     private void mux(File v, File a, File out, int format) throws Exception {
-        MediaMuxer muxer = new MediaMuxer(out.getAbsolutePath(), format);
+        MediaMuxer muxer = null;
         MediaExtractor ev = new MediaExtractor(), ea = new MediaExtractor();
-        ev.setDataSource(v.getAbsolutePath());
-        ea.setDataSource(a.getAbsolutePath());
-        ev.selectTrack(0);
-        ea.selectTrack(0);
-        int tv = muxer.addTrack(ev.getTrackFormat(0)), ta = muxer.addTrack(ea.getTrackFormat(0));
-        muxer.start();
-        copy(ev, muxer, tv);
-        copy(ea, muxer, ta);
-        muxer.stop();
-        muxer.release();
-        ev.release();
-        ea.release();
+        try {
+            muxer = new MediaMuxer(out.getAbsolutePath(), format);
+            ev.setDataSource(v.getAbsolutePath());
+            ea.setDataSource(a.getAbsolutePath());
+            ev.selectTrack(0);
+            ea.selectTrack(0);
+            MediaFormat fv = ev.getTrackFormat(0), fa = ea.getTrackFormat(0);
+            int tv = muxer.addTrack(fv), ta = muxer.addTrack(fa);
+            muxer.start();
+            copy(ev, muxer, tv, fv);
+            copy(ea, muxer, ta, fa);
+            muxer.stop();
+        } finally {
+            // Libérés même en cas d'échec : sinon les téléchargements suivants échouent aussi.
+            if (muxer != null) muxer.release();
+            ev.release();
+            ea.release();
+        }
     }
 
-    private void copy(MediaExtractor ex, MediaMuxer m, int track) {
-        ByteBuffer buf = ByteBuffer.allocate(4 << 20);
+    private void copy(MediaExtractor ex, MediaMuxer m, int track, MediaFormat f) {
+        // Images 4K : une image peut dépasser 4 Mo.
+        int max = f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE) ? f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) : 0;
+        ByteBuffer buf = ByteBuffer.allocate(Math.max(4 << 20, max));
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
         while (true) {
             int size = ex.readSampleData(buf, 0);
@@ -171,7 +195,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
     @PluginMethod
     public void saveTextAs(PluginCall call) {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");
-        i.putExtra(Intent.EXTRA_TITLE, call.getString("name", "youtmusic.json"));
+        i.putExtra(Intent.EXTRA_TITLE, call.getString("name", "vidzik.json"));
         startActivityForResult(call, i, "onCreateDoc");
     }
 
@@ -199,6 +223,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
             Uri tree = Uri.parse(folder);
             Uri dir = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
             Uri doc = DocumentsContract.createDocument(getContext().getContentResolver(), dir, mime, name);
+            if (doc == null) throw new Exception("dossier choisi inaccessible, choisis-le à nouveau");
             try (OutputStream os = getContext().getContentResolver().openOutputStream(doc); InputStream is = new FileInputStream(src)) {
                 byte[] b = new byte[1 << 16];
                 int n;
@@ -212,17 +237,22 @@ public class YoutmusicDownloaderPlugin extends Plugin {
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
             cv.put(MediaStore.Downloads.MIME_TYPE, mime);
-            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Youtmusic");
+            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Vidzik");
             Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) throw new Exception("dossier Téléchargements inaccessible");
             try (OutputStream os = getContext().getContentResolver().openOutputStream(uri); InputStream is = new FileInputStream(src)) {
                 byte[] b = new byte[1 << 16];
                 int n;
                 while ((n = is.read(b)) > 0) os.write(b, 0, n);
+            } catch (Exception e) {
+                // Copie interrompue (stockage plein…) : pas de fichier incomplet laissé dans Téléchargements.
+                getContext().getContentResolver().delete(uri, null, null);
+                throw e;
             }
             DevicePlugin.track(getContext(), uri);
-            return "Téléchargements/Youtmusic/" + name;
+            return "Téléchargements/Vidzik/" + name;
         }
-        File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Youtmusic");
+        File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Vidzik");
         dir.mkdirs();
         File dest = new File(dir, name);
         try (InputStream is = new FileInputStream(src); OutputStream os = new FileOutputStream(dest)) {

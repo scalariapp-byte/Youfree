@@ -1,5 +1,6 @@
 // Premier lancement : toutes les options, étape par étape (langue, goûts, apparence, lecture, Shorts, filtres, données, compte).
 import { useState } from 'react'
+import { askPermission } from '../lib/notify'
 import { LANGS } from '../lib/i18n'
 import { saveSettings, useSettings } from '../lib/storage'
 import { InterestPicker } from '../components/InterestPicker'
@@ -74,7 +75,7 @@ export function Welcome() {
               </svg>
             </div>
             <h1>
-              Bienvenue sur <span className="grad">Youtmusic</span>
+              Bienvenue sur <span className="grad">Vidzik</span>
             </h1>
             <p className="lead">Tes vidéos, sans pub ni compte. Réglons l’essentiel en 30 secondes.</p>
             <ul className="perks">
@@ -133,7 +134,7 @@ export function Welcome() {
                   ))}
                 </div>
               </div>
-              <Pick label="Taille du texte" value={s.textScale} set={(v) => saveSettings({ textScale: v })} options={[[0.9, 'Petit'], [1, 'Normal'], [1.15, 'Grand']]} />
+              <Pick label="Taille du texte" value={s.textScale} set={(v) => saveSettings({ textScale: v })} options={[[90, 'Petit'], [100, 'Normal'], [110, 'Grand']]} />
               <Pick label="Fond" value={s.background} set={(v) => saveSettings({ background: v })} options={[['halo', 'Halo'], ['plain', 'Uni'], ['gradient', 'Dégradé'], ['aurora', 'Aurore']]} />
               <Sw on={s.animations} set={(v) => saveSettings({ animations: v })} label="Animations" />
             </div>
@@ -148,7 +149,7 @@ export function Welcome() {
               <Sw on={s.autoNext} set={(v) => saveSettings({ autoNext: v })} label="Vidéo suivante automatique" />
               <Sw on={s.captions} set={(v) => saveSettings({ captions: v })} label="Sous-titres" hint="Affichés quand ils existent" />
               <Sw on={s.miniPlayer !== false} set={(v) => saveSettings({ miniPlayer: v })} label="Mini-lecteur" hint="La vidéo continue en petit quand tu navigues" />
-              <Sw on={!!s.sponsorBlock} set={(v) => saveSettings({ sponsorBlock: v })} label="Sauter les sponsors" hint="Passages sponsorisés sautés automatiquement" />
+              <Sw on={s.sponsorBlock !== false} set={(v) => saveSettings({ sponsorBlock: v })} label="Sauter les sponsors" hint="Passages sponsorisés sautés automatiquement" />
               <Sw on={!!s.showDislikes} set={(v) => saveSettings({ showDislikes: v })} label="Voir les « Je n’aime pas »" />
               <Sw on={s.translateTitles} set={(v) => saveSettings({ translateTitles: v })} label="Traduire les titres en français" />
               <Pick label="Plein écran en paysage" value={s.rotateMode} set={(v) => saveSettings({ rotateMode: v })} options={[['button', 'Bouton'], ['auto', 'Auto'], ['off', 'Jamais']]} />
@@ -186,7 +187,7 @@ export function Welcome() {
             <h2>Données et notifications</h2>
             <div className="w-list">
               <Sw on={s.dataSaver} set={(v) => saveSettings({ dataSaver: v })} label="Économie de données" hint="360p max, pas de préchargement" />
-              <Sw on={s.notificationsOn} set={(v) => saveSettings({ notificationsOn: v })} label="Notifications" hint="Nouvelles vidéos de tes abonnements" />
+              <Sw on={s.notificationsOn} set={(v) => (saveSettings({ notificationsOn: v }), v && askPermission().catch(() => {}))} label="Notifications" hint="Nouvelles vidéos de tes abonnements" />
               <Pick label="Sauvegarde automatique" value={s.autoBackup} set={(v) => saveSettings({ autoBackup: v })} options={[['off', 'Non'], ['daily', 'Chaque jour'], ['weekly', 'Chaque semaine']]} />
               <Sw on={s.autoUpdate} set={(v) => saveSettings({ autoUpdate: v })} label="Me prévenir des mises à jour" />
             </div>

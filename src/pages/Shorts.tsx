@@ -46,7 +46,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
       </div>
       <div className={`short-overlay ${shortsSide === 'left' ? 'left' : ''}`}>
         <div className="short-text">
-          {v.channelTitle && (
+          {v.channelTitle && v.channelId && (
             <Link to={`/channel/${v.channelId}`} className="short-channel">
               @{v.channelTitle}
             </Link>
@@ -262,7 +262,9 @@ export function Shorts() {
     // Plusieurs thèmes différents à chaque chargement (pas deux fois le même).
     const pool = [...interests].sort(() => Math.random() - 0.5)
     const keys = pool.slice(0, token ? 2 : 4)
-    const lists = await Promise.all(keys.map((k) => getShorts(k).then((r) => r.videos, () => [] as Video[])))
+    let failure: unknown
+    const lists = await Promise.all(keys.map((k) => getShorts(k).then((r) => r.videos, (e) => ((failure = e), [] as Video[]))))
+    if (failure && !lists.some((l) => l.length)) throw failure
     const out: Video[] = []
     for (let i = 0; i < 20; i++) for (const l of lists) if (l[i]) out.push(l[i])
     // Ordre mélangé et Shorts déjà vus écartés : un fil neuf à chaque visite.
@@ -276,12 +278,19 @@ export function Shorts() {
   const [error, setError] = useState<Error | null>(null)
   const [active, setActive] = useState<string | null>(startId)
   const loading = useRef(false)
+  const [busy, setBusy] = useState(true)
+  /** Change à chaque nouvelle recherche : une page demandée avant est ignorée. */
+  const gen = useRef(0)
   const feed = useRef<HTMLDivElement>(null)
 
   // Chargement initial : la liste transmise (étagère), sinon le Short demandé, puis un fil de Shorts.
   useEffect(() => {
     let alive = true
+    gen.current++
+    loading.current = false
     setError(null)
+    setBusy(true)
+    if (q) (setItems([]), setNext(undefined))
     ;(async () => {
       try {
         let first: Video[] = []
@@ -302,26 +311,30 @@ export function Shorts() {
         feed.current?.scrollTo({ top: 0 })
       } catch (e) {
         if (alive) setError(e as Error)
+      } finally {
+        if (alive) setBusy(false)
       }
     })()
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cat, q, interests.join('.'), sopts])
+  }, [cat, q, interests.join('.'), sopts, startId])
 
   const loadMore = useCallback(async () => {
     if (!next || loading.current) return
     loading.current = true
+    const g = gen.current
     try {
       const r = await load(next)
+      if (g !== gen.current) return
       setItems((old) => {
         const seen = new Set(old.map((x) => x.id))
         return [...old, ...r.videos.filter((x) => !seen.has(x.id))]
       })
       setNext(r.next)
     } finally {
-      loading.current = false
+      if (g === gen.current) loading.current = false
     }
   }, [next, cat, q, sopts])
 
@@ -343,7 +356,7 @@ export function Shorts() {
     const cur = items.find((x) => x.id === active)
     const rec = cur && window.setTimeout(() => recordShort({ id: cur.id, title: cur.title, channelId: cur.channelId, channelTitle: cur.channelTitle, thumbnail: cur.thumbnail, views: cur.views }), 2000)
     const i = items.findIndex((x) => x.id === active)
-    if (i >= items.length - 4) loadMore()
+    if (i >= items.length - 4) loadMore().catch(() => {}) // réessayé au Short suivant
     // Précharge les flux des deux Shorts suivants : le défilement est instantané.
     if (canUseLocal() && !isSlow()) items.slice(i + 1, i + 3).forEach((x) => getStreams(x.id).catch(() => {}))
     return () => clearTimeout(rec || undefined)
@@ -399,7 +412,7 @@ export function Shorts() {
       ) : (
         grid ? (
           <div className="shorts-results">
-            {items.length === 0 && (next ? <span className="spinner" /> : <p className="muted">Recherche…</p>)}
+            {items.length === 0 && (busy || next ? <span className="spinner" /> : <p className="muted">Aucun Short trouvé pour cette recherche.</p>)}
             {applyFilters(items).map((v, i, list) => (
               <button
                 key={v.id}

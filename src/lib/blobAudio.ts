@@ -73,6 +73,7 @@ export function streamAudioUrl(url: string, mime: string, onError: (e: Error) =>
         let size = 256 << 10
         while (from < total && ms.readyState === 'open') {
           const r = await range(url, from, from + size - 1)
+          if (!r.bytes.length) throw new Error('morceau vide')
           total = r.total
           await append(r.bytes)
           from += r.bytes.length

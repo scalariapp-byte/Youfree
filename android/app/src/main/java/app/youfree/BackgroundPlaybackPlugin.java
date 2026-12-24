@@ -28,13 +28,15 @@ public class BackgroundPlaybackPlugin extends Plugin {
     @PluginMethod
     public void update(PluginCall call) {
         Intent i = new Intent(getContext(), PlaybackService.class).setAction("show");
-        i.putExtra("title", call.getString("title", "Youtmusic"));
+        i.putExtra("title", call.getString("title", "Vidzik"));
         i.putExtra("text", call.getString("text", ""));
         i.putExtra("playing", call.getBoolean("playing", true));
+        PlaybackService.starting();
         try {
             if (Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i);
             else getContext().startService(i);
         } catch (Exception e) {
+            PlaybackService.started(null);
             // Démarrage refusé en arrière-plan : la lecture continue sans notification.
         }
         call.resolve();
@@ -42,7 +44,7 @@ public class BackgroundPlaybackPlugin extends Plugin {
 
     @PluginMethod
     public void stop(PluginCall call) {
-        getContext().stopService(new Intent(getContext(), PlaybackService.class));
+        if (PlaybackService.canStopNow()) getContext().stopService(new Intent(getContext(), PlaybackService.class));
         call.resolve();
     }
 }

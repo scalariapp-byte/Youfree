@@ -94,10 +94,11 @@ export async function connectWeb() {
 /** Action avec son compte : en cas de refus, le vrai message de YouTube plutôt que « code 400 ». */
 async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>): Promise<T> {
   const y = await authed()
+  const n = await import('./nativeFetch')
+  n.clearHttpError()
   try {
     return await f(y)
   } catch (e) {
-    const n = await import('./nativeFetch')
     const why = n.lastHttpError
     // Session refusée : on dit quels cookies sont là, et qu'il faut se reconnecter.
     const hint = /^401/.test(why) ? ` — cookies : ${cookieNames(localStorage.getItem(COOKIE) ?? '')}. Reconnecte-toi dans Réglages › Compte Google.` : ''
