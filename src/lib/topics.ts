@@ -44,6 +44,10 @@ export function termsOf(it: Interest): string[] {
 const ARTIST = TOPIC + 'a:'
 // Autres orthographes courantes d'un même nom.
 const SPELLINGS: Record<string, string[]> = { 'mariah carey': ['mariah carey', 'maria carey', 'mariah carrey', 'maria carrey'] }
+/** « Jul » veut aussi dire juillet (« 4 Jul », « Jul 2026 ») et Noël en scandinave (« God Jul ») : ces cas sont gardés. */
+const PATTERNS: Record<string, string> = {
+  jul: '(?<!(?:^| )(?:\\d+(?:st|nd|rd|th)?|god|glad|gledelig|glaedelig|en|til|till|var|min|i|om|the|jan|jun|may|aug) )#?jul(?:officiel|vevo)?(?! (?:\\d|i|i dag|aug|musik|musikk|sange|sanger|kalender)( |$))',
+}
 /** « mariah carey » reconnaît aussi « #mariahcarey » et « MariahCareyVEVO ». */
 const loose = (t: string) => `#?${t.split(' ').map(esc).join(' ?')}(?:vevo)?`
 
@@ -70,16 +74,17 @@ export function topicRegex(): RegExp | null {
 
 let artistKey = ''
 let artistRe: RegExp | null = null
-/** Vrai si le texte (titre + chaîne ou artiste) nomme un artiste exclu. */
-export function namesArtist(text: string): boolean {
+/** Vrai si l'un des textes (titre, chaîne, artiste) nomme un artiste exclu. */
+export function namesArtist(...texts: string[]): boolean {
   const ids = getBlocked().filter((c) => c.id.startsWith(ARTIST)).map((c) => c.id)
   const k = ids.join('|')
   if (k !== artistKey) {
     artistKey = k
-    const terms = ids.map((i) => i.slice(ARTIST.length)).flatMap((n) => SPELLINGS[n] ?? [n]).filter(Boolean)
-    artistRe = terms.length ? new RegExp(`(^| )(${terms.map(loose).join('|')})( |$)`) : null
+    const terms = ids.map((i) => i.slice(ARTIST.length)).filter(Boolean).flatMap((n) => PATTERNS[n] ?? (SPELLINGS[n] ?? [n]).map(loose))
+    artistRe = terms.length ? new RegExp(`(?:^| )(?:${terms.join('|')})(?= |$)`) : null
   }
-  return !!artistRe && artistRe.test(` ${norm(text)} `)
+  const re = artistRe
+  return !!re && texts.some((t) => re.test(norm(t)))
 }
 
 /** Musique : retire les titres des artistes, sujets et chaînes exclus. */
@@ -88,7 +93,7 @@ export function filterTracks<T extends { title: string; artist: string; artistId
   const re = topicRegex()
   return tracks.filter((t) => {
     const text = `${t.title} ${t.artist}`
-    return !chans.some((c) => (!!c.id && c.id === t.artistId) || (!!c.title && c.title === t.artist)) && !re?.test(` ${norm(text)} `) && !namesArtist(text)
+    return !chans.some((c) => (!!c.id && c.id === t.artistId) || (!!c.title && c.title === t.artist)) && !re?.test(` ${norm(text)} `) && !namesArtist(t.title, t.artist)
   })
 }
 
@@ -97,8 +102,10 @@ const SEEDED = 'youfree:seed1'
 export function seedBlacklist() {
   try {
     if (localStorage.getItem(SEEDED)) return
-    const id = ARTIST + 'mariah carey'
-    if (!isExcluded(id)) toggleBlock({ id, title: 'Mariah Carey', thumbnail: '' })
+    for (const title of ['Mariah Carey', 'Jul', 'Aya Nakamura']) {
+      const id = ARTIST + norm(title)
+      if (!isExcluded(id)) toggleBlock({ id, title, thumbnail: '' })
+    }
     localStorage.setItem(SEEDED, '1')
   } catch {
     /* stockage indisponible */

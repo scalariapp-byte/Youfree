@@ -72,7 +72,7 @@ export function applyFilters(videos: Video[]): Video[] {
   const re = topicRegex()
   return videos.filter((v) => {
     if (!v.id || ids.has(v.channelId) || names.has(v.channelTitle)) return false
-    if (namesArtist(`${v.title} ${v.channelTitle}`)) return false
+    if (namesArtist(v.title, v.channelTitle)) return false
     if (!re) return true
     if (channelOfTopic(v.channelId)) return false
     if (re.test(` ${norm(`${v.title} ${v.channelTitle}`)} `)) {
