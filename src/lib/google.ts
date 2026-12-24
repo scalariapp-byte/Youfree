@@ -100,7 +100,7 @@ async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>)
     const n = await import('./nativeFetch')
     const why = n.lastHttpError
     // Session refusée : on dit quels cookies sont là, et qu'il faut se reconnecter.
-    const hint = /^401/.test(why) ? ` — cookies : ${cookieNames(localStorage.getItem(COOKIE) ?? '')}. Reconnecte-toi dans Réglages › Compte YouTube.` : ''
+    const hint = /^401/.test(why) ? ` — cookies : ${cookieNames(localStorage.getItem(COOKIE) ?? '')}. Reconnecte-toi dans Réglages › Compte Google.` : ''
     throw new Error(why ? `YouTube a refusé (${why})${hint}` : (e as Error).message)
   }
 }
