@@ -40,6 +40,13 @@ export function termsOf(it: Interest): string[] {
   return [...t]
 }
 
+/** Artistes exclus (id « topic:a:… ») : leurs titres et vidéos sont masqués, jamais les chaînes qui les citent. */
+const ARTIST = TOPIC + 'a:'
+// Autres orthographes courantes d'un même nom.
+const SPELLINGS: Record<string, string[]> = { 'mariah carey': ['mariah carey', 'maria carey', 'mariah carrey', 'maria carrey'] }
+/** « mariah carey » reconnaît aussi « #mariahcarey » et « MariahCareyVEVO ». */
+const loose = (t: string) => `#?${t.split(' ').map(esc).join(' ?')}(?:vevo)?`
+
 function termsFor(c: LocalChannel): string[] {
   const key = c.id.slice(TOPIC.length)
   const it = INTERESTS.find((i) => i.key === key)
@@ -51,7 +58,7 @@ let cacheKey = ''
 let cacheRe: RegExp | null = null
 /** Expression régulière de tous les sujets exclus (recalculée seulement si la liste change). */
 export function topicRegex(): RegExp | null {
-  const topics = getBlocked().filter(isTopic)
+  const topics = getBlocked().filter((c) => isTopic(c) && !c.id.startsWith(ARTIST))
   const k = topics.map((t) => t.id).join('|')
   if (k !== cacheKey) {
     cacheKey = k
@@ -59,6 +66,43 @@ export function topicRegex(): RegExp | null {
     cacheRe = terms.length ? new RegExp(`(^| )(${terms.map(esc).join('|')})( |$)`) : null
   }
   return cacheRe
+}
+
+let artistKey = ''
+let artistRe: RegExp | null = null
+/** Vrai si le texte (titre + chaîne ou artiste) nomme un artiste exclu. */
+export function namesArtist(text: string): boolean {
+  const ids = getBlocked().filter((c) => c.id.startsWith(ARTIST)).map((c) => c.id)
+  const k = ids.join('|')
+  if (k !== artistKey) {
+    artistKey = k
+    const terms = ids.map((i) => i.slice(ARTIST.length)).flatMap((n) => SPELLINGS[n] ?? [n]).filter(Boolean)
+    artistRe = terms.length ? new RegExp(`(^| )(${terms.map(loose).join('|')})( |$)`) : null
+  }
+  return !!artistRe && artistRe.test(` ${norm(text)} `)
+}
+
+/** Musique : retire les titres des artistes, sujets et chaînes exclus. */
+export function filterTracks<T extends { title: string; artist: string; artistId?: string }>(tracks: T[]): T[] {
+  const chans = getBlocked().filter((c) => !isTopic(c))
+  const re = topicRegex()
+  return tracks.filter((t) => {
+    const text = `${t.title} ${t.artist}`
+    return !chans.some((c) => (!!c.id && c.id === t.artistId) || (!!c.title && c.title === t.artist)) && !re?.test(` ${norm(text)} `) && !namesArtist(text)
+  })
+}
+
+const SEEDED = 'youfree:seed1'
+/** Liste noire de départ, ajoutée une seule fois : elle se retire dans Réglages → Filtres et langue. */
+export function seedBlacklist() {
+  try {
+    if (localStorage.getItem(SEEDED)) return
+    const id = ARTIST + 'mariah carey'
+    if (!isExcluded(id)) toggleBlock({ id, title: 'Mariah Carey', thumbnail: '' })
+    localStorage.setItem(SEEDED, '1')
+  } catch {
+    /* stockage indisponible */
+  }
 }
 
 // Chaînes rencontrées dans un sujet exclu (compteur persistant).

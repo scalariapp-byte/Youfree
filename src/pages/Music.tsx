@@ -6,7 +6,8 @@ import { ErrorBox } from '../components/ErrorBox'
 import { Icon } from '../components/Icon'
 import { playTracks, useMusic } from '../lib/music'
 import { AddToPlaylist } from '../components/AddToPlaylist'
-import { createPlaylist, deletePlaylist, renamePlaylist, setPlaylistTracks, toggleInPlaylist, usePlaylists, type LocalPlaylist } from '../lib/storage'
+import { filterTracks } from '../lib/topics'
+import { useBlocked, createPlaylist, deletePlaylist, renamePlaylist, setPlaylistTracks, toggleInPlaylist, usePlaylists, type LocalPlaylist } from '../lib/storage'
 import { saveAllOffline, useOffline } from '../lib/offline'
 import { OfflineBtn } from '../components/OfflineBtn'
 import { RobotCheck } from '../components/RobotCheck'
@@ -69,6 +70,9 @@ export function Music() {
   const explore = useAsync(async () => (await music()).musicExplore(), [], 'music:explore')
   const nav = useNavigate()
   const res = useAsync(async () => (q ? (await music()).musicSearch(q) : null), [q], q ? `music:s:${q}` : undefined)
+  useBlocked() // la page suit la liste noire
+  const found = filterTracks(res.data ?? [])
+  const shelves = [...(home.data ?? []), ...(explore.data ?? [])].map((s) => ({ ...s, items: filterTracks(s.items) })).filter((s) => s.items.length)
   return (
     <div className="page music">
       <h1 className="page-title">Musique</h1>
@@ -99,8 +103,9 @@ export function Music() {
       ) : q ? (
         res.error ? <ErrorBox error={res.error} /> : !res.data ? <span className="spinner" /> : (
           <div className="track-list">
-            {res.data.map((t, i) => (
-              <TrackRow key={t.id} t={t} list={res.data!} i={i} onAdd={setAdding} />
+            {!found.length && <p className="muted">Aucun titre (ou artiste exclu dans Réglages → Filtres et langue).</p>}
+            {found.map((t, i) => (
+              <TrackRow key={t.id} t={t} list={found} i={i} onAdd={setAdding} />
             ))}
           </div>
         )
@@ -153,7 +158,7 @@ export function Music() {
               </>
             ) : (
               <>
-        {home.error ? <ErrorBox error={home.error} /> : !home.data ? <span className="spinner" /> : [...home.data, ...(explore.data ?? [])].map((s) => (
+        {home.error ? <ErrorBox error={home.error} /> : !home.data ? <span className="spinner" /> : shelves.map((s) => (
           <section key={s.title}>
             <h2>{s.title}</h2>
             <div className="album-row">

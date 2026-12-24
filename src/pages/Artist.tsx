@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { useAsync } from '../lib/useAsync'
 import { ErrorBox } from '../components/ErrorBox'
 import { playTracks } from '../lib/music'
+import { filterTracks } from '../lib/topics'
 
 /** Page artiste : photo, bio, statistiques, titres et albums. */
 export function Artist() {
@@ -11,7 +12,7 @@ export function Artist() {
   const a = useAsync(async () => (await import('../lib/innertube')).musicArtist(id), [id], `artist:${id}`)
   if (a.error) return <div className="page"><ErrorBox error={a.error} /></div>
   if (!a.data) return <div className="page"><span className="spinner" /></div>
-  const d = a.data
+  const d = { ...a.data, sections: a.data.sections.map((s) => ({ ...s, items: filterTracks(s.items) })).filter((s) => s.items.length) }
   return (
     <div className="page artist">
       <div className="artist-hero" style={{ backgroundImage: `url(${d.thumbnail})` }}>

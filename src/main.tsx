@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './lib/log'
 import { startAutoUpdate } from './lib/update'
+import { seedBlacklist } from './lib/topics'
 import { warmUp } from './lib/youtube'
 import '@fontsource-variable/inter/opsz.css'
 import './styles.css'
@@ -16,6 +17,7 @@ try {
 } catch {
   /* stockage indisponible */
 }
+seedBlacklist()
 warmUp()
 startAutoUpdate()
 import('./lib/notify').then((n) => n.startNotifications())

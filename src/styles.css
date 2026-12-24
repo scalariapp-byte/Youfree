@@ -379,8 +379,6 @@ button.pill:hover { background: var(--surface-3); }
 }
 @media (max-width: 560px) {
   .grid { grid-template-columns: 1fr; gap: 22px; }
-  .grid .thumb, .row .thumb { border-radius: 0; }
-  .grid .card .thumb { margin: 0 -16px; }
   .row .thumb { border-radius: var(--radius-sm); }
   .row { grid-auto-columns: 78%; }
   .logo span { font-size: 1.05rem; }
@@ -1648,3 +1646,9 @@ button.c-likes.on { color: var(--accent); opacity: 1; }
 .yt-pl-head h2 { flex: 1; margin: 0; font-size: 18px; min-width: 0; }
 .c-author { color: inherit; text-decoration: none; }
 .c-author.owner strong { background: rgb(127 127 127 / .25); padding: 0 6px; border-radius: 10px; }
+
+/* Le flou d'arrière-plan n'est pas rendu sur tous les téléphones : fond presque opaque pour que barre et dock restent lisibles. */
+@media (max-width: 860px) {
+  .topbar { background: color-mix(in srgb, var(--bg) 95%, transparent); }
+  .app:not(.immersive) .tabbar.dock { background: color-mix(in srgb, var(--bg-elev) 94%, transparent); }
+}

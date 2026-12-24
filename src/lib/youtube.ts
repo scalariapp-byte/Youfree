@@ -2,7 +2,7 @@
 // sans clé ni quota. Le module lourd est chargé une seule fois, dès le démarrage.
 import { isAI, isClickbait, isHateful, isPolitical } from './quality'
 import { getBlocked, getSettings, type LocalChannel } from './storage'
-import { channelOfTopic, isTopic, norm, noteHit, topicRegex } from './topics'
+import { channelOfTopic, isTopic, norm, noteHit, topicRegex, namesArtist } from './topics'
 import { canUseLocal } from './nativeFetch'
 import { langScore, prioritize, themeQuery } from './i18n'
 
@@ -72,6 +72,7 @@ export function applyFilters(videos: Video[]): Video[] {
   const re = topicRegex()
   return videos.filter((v) => {
     if (!v.id || ids.has(v.channelId) || names.has(v.channelTitle)) return false
+    if (namesArtist(`${v.title} ${v.channelTitle}`)) return false
     if (!re) return true
     if (channelOfTopic(v.channelId)) return false
     if (re.test(` ${norm(`${v.title} ${v.channelTitle}`)} `)) {
@@ -124,6 +125,8 @@ export interface SearchCursor {
   seen: string[]
 }
 export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts, cursor?: SearchCursor): Promise<{ videos: Video[]; cursor?: SearchCursor }> {
+  // Artiste exclu : tout serait filtré, on n'enchaîne pas les pages pour rien.
+  if (namesArtist(q)) return { videos: [] }
   const { ytFilters, localFilter } = await import('./searchPlus')
   const l = await local()
   // Recherche « #mot » : d'abord la vraie page du hashtag, puis la recherche classique.
@@ -192,7 +195,7 @@ const seenShortIds = () => {
   }
 }
 
-export const suggest = async (q: string) => (q.trim() ? (await local()).suggest(q) : [])
+export const suggest = async (q: string) => (q.trim() ? (await local()).suggest(q).then((l) => l.filter((x) => !namesArtist(x))) : [])
 export const getChannel = async (id: string) => (await local()).channel(id)
 export const getPlaylistVideos = async (id: string, max = 30, token?: string) => (await local()).playlistVideos(id, max, token)
 export const getPlaylistFull = async (id: string) => (await local()).playlistFull(id)

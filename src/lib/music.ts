@@ -1,4 +1,5 @@
 // Lecteur musique : file d'attente globale, audio seul (économe en données et en batterie).
+import { filterTracks } from './topics'
 import { useSyncExternalStore } from 'react'
 import type { Track } from './innertube'
 import { getStreams } from './stream'
@@ -111,7 +112,7 @@ async function load(i: number) {
       const more = await (await import('./innertube')).musicUpNext(t.id).catch(() => [])
       if (stale()) return
       const seen = new Set(queue.map((x) => x.id))
-      queue = [...queue, ...more.filter((x) => !seen.has(x.id))]
+      queue = [...queue, ...filterTracks(more).filter((x) => !seen.has(x.id))]
     }
   } catch (e) {
     if (stale()) return
