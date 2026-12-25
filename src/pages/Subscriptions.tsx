@@ -4,6 +4,7 @@ import { VideoCard, VideoGrid, Skeletons, ShortsShelf } from '../components/Vide
 import { Avatar } from '../components/Layout'
 import { ChannelFinder } from '../components/ChannelFinder'
 import { Icon } from '../components/Icon'
+import { SyncJob, Wipe } from '../components/Sync'
 import { ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
 import { useAllSubs } from '../lib/useSubs'
@@ -25,6 +26,8 @@ export function Subscriptions() {
     return (
       <div className="page">
         <h1 className="page-title">Abonnements</h1>
+        <SyncJob />
+        <Wipe kind="subs" />
         <ChannelFinder />
       </div>
     )
@@ -52,6 +55,8 @@ export function Subscriptions() {
         <ChannelFinder />
       ) : tab === 'channels' ? (
         <div>
+          <SyncJob />
+          <Wipe kind="subs" />
           <div className="pref notif-master">
             <span>
               <strong>

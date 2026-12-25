@@ -26,7 +26,7 @@ let synced: string[] = load(SYNCED, [])
 const toast = (detail: string) => window.dispatchEvent(new CustomEvent('youfree:toast', { detail }))
 const mark = (id: string, on: boolean) => {
   synced = synced.filter((x) => x !== id)
-  if (on) synced = [id, ...synced].slice(0, 2000)
+  if (on) synced = [id, ...synced].slice(0, 5000)
   save(SYNCED, synced)
 }
 
@@ -83,6 +83,13 @@ export function likeFromYouTube(v: StoredVideo, on: boolean) {
   if (!on && here && synced.includes(v.id)) setLikedLocal(v, false)
   if (on !== synced.includes(v.id)) mark(v.id, on)
 }
+
+/** J'aime connus de YouTube, et ceux qui attendent d'être envoyés. */
+export const likeBase = () => synced
+export const setLikeBase = (l: string[]) => save(SYNCED, (synced = l.slice(0, 5000)))
+export const likesWaiting = () => Object.keys(queue)
+/** « Tout supprimer » : les J'aime pas encore partis ne partent plus (les retraits, si). */
+export const cancelLikes = () => save(QUEUE, (queue = Object.fromEntries(Object.entries(queue).filter(([, on]) => !on))))
 
 /** Changement de compte : les envois en attente et les confirmations ne valent plus. */
 export function forgetLikes() {

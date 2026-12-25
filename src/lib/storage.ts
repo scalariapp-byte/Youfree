@@ -288,6 +288,9 @@ export function setLikedLocal(v: StoredVideo, on: boolean) {
   write('liked', on ? [v, ...l] : l)
 }
 
+/** Remplace une liste entière (synchronisation, « Tout supprimer »). Rien n'est envoyé. */
+export const replaceList = (key: 'subs' | 'liked' | 'watchLater' | 'playlists', list: LocalChannel[] | StoredVideo[] | LocalPlaylist[]) => write(key, list)
+
 // ---- Playlists musique
 export interface PlaylistTrack {
   id: string

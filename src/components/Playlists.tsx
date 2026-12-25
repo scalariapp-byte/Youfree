@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from './Icon'
 import { DragList } from './DragList'
+import { SyncJob, Wipe } from './Sync'
 import { Sheet } from './Sheet'
 import { ImportSheet, ImportStatus } from './ImportSheet'
 import { OfflineBtn } from './OfflineBtn'
@@ -88,13 +89,15 @@ export function Playlists({ open, onOpen }: { open: string | null; onOpen: (id: 
         <button className="btn ghost" onClick={() => setImp(true)}>
           <Icon name="download" size={16} /> Importer
         </button>
-        {lists.length > 1 && (
+        {lists.length > 0 && (
           <button className={`btn ghost ${edit ? 'on' : ''}`} onClick={() => setEdit(!edit)}>
             <Icon name={edit ? 'check' : 'menu'} size={16} /> {edit ? 'Terminé' : 'Ranger'}
           </button>
         )}
       </div>
       <ImportStatus />
+      <SyncJob />
+      <Wipe kind="lists" />
       {!edit && lists.length > 5 && (
         <label className="ms-search lib-search">
           <Icon name="search" size={16} />
@@ -121,7 +124,7 @@ export function Playlists({ open, onOpen }: { open: string | null; onOpen: (id: 
       )}
       {!lists.length && <p className="muted">Aucune playlist. Crée-en une, ou récupère celles de Spotify et de YouTube avec « Importer ».</p>}
       {!!lists.length && !sorted.length && <p className="muted">Aucune playlist trouvée.</p>}
-      {edit ? (
+      {edit && lists.length > 0 ? (
         <>
           <p className="muted small-hint">Glisse ⠿ pour changer l’ordre. ★ épingle en tête, le dossier regroupe.</p>
           <DragList

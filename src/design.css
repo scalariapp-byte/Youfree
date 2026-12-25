@@ -277,3 +277,12 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .so-bar { display: flex; padding: 4px 4px 6px; }
 .so-bar button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 0; border: 0; background: none; color: var(--text); font-size: .66rem; }
 .so-picks { margin: 16px 0; }
+
+/* Synchronisation et « Tout supprimer » */
+.sync-line, .wipe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.sync-line small { flex: 1; min-width: 130px; }
+.sync-job { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; margin: 0 0 12px; border-radius: 16px; background: var(--surface); }
+.sync-job i { display: block; height: 4px; border-radius: 4px; background: var(--surface-3); overflow: hidden; }
+.sync-job b { display: block; height: 100%; background: var(--accent); }
+.sync-job strong, .sync-job small { white-space: normal; }
+.confirm-box .warn { color: #ff6961; }

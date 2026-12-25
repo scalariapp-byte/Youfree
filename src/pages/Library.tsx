@@ -12,6 +12,7 @@ import { Playlists } from '../components/Playlists'
 import { Sheet } from '../components/Sheet'
 import { Avatar } from '../components/Layout'
 import { Icon } from '../components/Icon'
+import { SyncJob, Wipe } from '../components/Sync'
 import { useZone } from '../lib/layout'
 import { getPlaylistFull } from '../lib/youtube'
 import { useAccount, ytPlaylists, type YtPlaylist } from '../lib/google'
@@ -134,6 +135,12 @@ export function Library() {
           ) : (
             <p className="muted">Aucun Short regardé pour l’instant.</p>
           ))}
+        {open === 'liked' && (
+          <>
+            <SyncJob />
+            <Wipe kind="likes" />
+          </>
+        )}
         {open === 'liked' &&
           (liked.length ? (
             !!liked.filter(match).length && <VideoGrid>

@@ -66,7 +66,8 @@ function Site({ net }: { net: Net }) {
     if (!native) return
     void import('../lib/music').then((m) => m.pauseMusic())
     const fail = Pane.addListener('fail', (o) => o.net === net && setFailed(true))
-    const ro = new ResizeObserver(() => void Pane.bounds(rect()).catch(() => {}))
+    // La page peut déjà être retirée quand la taille change : rien à placer.
+    const ro = new ResizeObserver(() => box.current && void Pane.bounds(rect()).catch(() => {}))
     ro.observe(box.current!)
     ro.observe(document.documentElement)
     // Connexion faite dans la page : l'appli le remarque.

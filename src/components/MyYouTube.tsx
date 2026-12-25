@@ -8,7 +8,9 @@ import { ErrorBox } from './ErrorBox'
 import { Infinite } from './Infinite'
 import { Skeletons, VideoCard, VideoGrid } from './VideoCard'
 import { Avatar } from './Layout'
-import { bigFace, recheck, syncSubs, useAccount } from '../lib/google'
+import { SyncLine, Wipe } from './Sync'
+import { useSync } from '../lib/sync'
+import { bigFace, recheck, useAccount } from '../lib/google'
 import { getAccountVideos, getChannel, getPlaylistFull, type Video } from '../lib/youtube'
 import { usePages } from '../lib/usePages'
 import { useAsync } from '../lib/useAsync'
@@ -26,7 +28,9 @@ export function MyYouTube({ playlists, view, onView }: { playlists: ReactNode; v
   const cid = acc?.mode === 'web' ? acc.channelId : ''
   const c = useAsync(() => (cid ? getChannel(cid) : Promise.resolve(undefined)), [cid], cid ? `ch:${cid}` : undefined).data
   const [busy, setBusy] = useState(false)
-  const [tries, setTry] = useState(0)
+  const [checks, setTry] = useState(0)
+  // Suppression finie : les listes sont relues.
+  const tries = checks + (useSync().job ? 1000 : 0)
   if (acc?.mode !== 'web' || acc.expired)
     return (
       <div className="yt-connect">
@@ -35,22 +39,12 @@ export function MyYouTube({ playlists, view, onView }: { playlists: ReactNode; v
         <GoogleConnect />
       </div>
     )
-  const sync = async () => {
-    setBusy(true)
-    try {
-      const n = await syncSubs()
-      toast(n ? `${n} abonnements récupérés` : 'Aucun abonnement trouvé sur ta chaîne')
-    } catch (e) {
-      toast(`Abonnements : ${(e as Error).message}`)
-    }
-    setBusy(false)
-  }
   const check = async () => {
     setBusy(true)
     try {
       const ok = await recheck()
       toast(ok ? 'Compte reconnu par YouTube' : 'Session fermée : reconnecte-toi')
-      if (ok) setTry(tries + 1)
+      if (ok) setTry(checks + 1)
     } catch (e) {
       toast((e as Error).message)
     }
@@ -68,6 +62,7 @@ export function MyYouTube({ playlists, view, onView }: { playlists: ReactNode; v
           Compte
         </button>
       </div>
+      <SyncLine />
       <Sheet open={sheet} onClose={() => setSheet(false)} title="Compte YouTube">
         <GoogleConnect />
         <div className="yt-acts">
@@ -89,11 +84,7 @@ export function MyYouTube({ playlists, view, onView }: { playlists: ReactNode; v
           </button>
         ))}
       </div>
-      {tab === 'subs' && (
-        <button className="btn ghost sync" disabled={busy} onClick={sync}>
-          {busy ? 'Récupération…' : 'Copier mes abonnements dans l’appli'}
-        </button>
-      )}
+      {tab === 'subs' ? <Wipe kind="subs" /> : tab === 'LL' ? <Wipe kind="likes" /> : tab === 'lists' ? <Wipe kind="lists" /> : null}
       {tab === 'mine' ? <MyChannelPane key={acc.channelId + tries} /> : tab === 'lists' ? <Fragment key={acc.channelId + tries}>{playlists}</Fragment> : tab === 'LL' || tab === 'WL' ? <Fixed key={tab + acc.channelId + tries} id={tab} /> : <Feed key={tab + acc.channelId + tries} kind={tab} who={acc.channelId} />}
     </>
   )

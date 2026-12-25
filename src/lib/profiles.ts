@@ -21,7 +21,7 @@ export const COLORS = ['#0a84ff', '#ff375f', '#30d158', '#ff9f0a', '#bf5af2', '#
 const KEY = 'youfree:profiles'
 const PENDING = 'youfree:switch'
 /** Tout ce qui appartient à une personne. Le reste (caches, lecteur, mises à jour) sert à tous. */
-const OWN = ['settings', 'history', 'watchLater', 'subs', 'liked', 'blocked', 'playlists', 'shortsHistory', 'google', 'tiktok', 'ytcookie', 'recentSearches', 'searchOpts', 'shortsOpts', 'seenShorts', 'likeQueue', 'likeSynced', 'myComments', 'topicHits', 'importJobs', 'homeLast', 'lastSeen', 'seed1', 'quickStart'].map((k) => 'youfree:' + k)
+const OWN = ['settings', 'history', 'watchLater', 'subs', 'liked', 'blocked', 'playlists', 'shortsHistory', 'google', 'tiktok', 'ytcookie', 'recentSearches', 'searchOpts', 'shortsOpts', 'seenShorts', 'likeQueue', 'likeSynced', 'sync', 'jobs', 'undo', 'myComments', 'topicHits', 'importJobs', 'homeLast', 'lastSeen', 'seed1', 'quickStart'].map((k) => 'youfree:' + k)
 type Data = Record<string, string>
 
 const Web = registerPlugin<{ use(o: { id: string }): Promise<void>; remove(o: { id: string }): Promise<void> }>('WebLogin')

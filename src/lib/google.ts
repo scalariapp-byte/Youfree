@@ -189,6 +189,7 @@ export async function switchChannel(c: YtIdentity) {
   set({ ...asAccount(c, account?.channels ?? [c]), index: account?.index })
   await linkChannel().catch(() => {})
   ;(await import('./likes')).forgetLikes()
+  void import('./sync').then((m) => m.syncIfDue())
 }
 
 /** Lit les chaînes du compte et choisit : celle d'avant (reconnexion), sinon l'active, sinon la première qui existe. */
@@ -279,7 +280,7 @@ export async function connectWeb() {
   const p = await import('./profiles')
   p.editProfile(p.currentProfile().id, { yt: { name: acc.name, avatar: bigFace(acc.avatar) } })
   await linkChannel().catch(() => {})
-  void syncSubs().catch(() => {})
+  void import('./sync').then((m) => m.syncIfDue())
   return account ?? acc
 }
 /** Action avec son compte : en cas de refus, le vrai message de YouTube plutôt que « code 400 ». */
@@ -354,6 +355,7 @@ export const useAccount = () =>
     () => account,
   )
 export const isConnected = () => !!account
+export const accountNow = () => account
 
 /** Erreur de configuration : identifiant OAuth Android pas encore créé dans Google Cloud. */
 export const isConfigError = (e: unknown) => /CONFIG:|code 10/.test((e as Error)?.message ?? '')
@@ -452,7 +454,6 @@ export interface YtPlaylist {
 export const canUseYtPlaylists = () => isWeb()
 /** Mes playlists YouTube (« À regarder plus tard » en premier). */
 export async function ytPlaylists(): Promise<YtPlaylist[]> {
-  const r: any = await web((y) => y.actions.execute('/browse', { browseId: 'FEplaylist_aggregation', parse: false }))
   const out: YtPlaylist[] = [{ id: 'WL', title: 'À regarder plus tard', thumbnail: '', count: '' }]
   const t = (x: any) => x?.content ?? x?.simpleText ?? x?.runs?.map((r: any) => r.text).join('') ?? ''
   const walk = (o: any, d = 0) => {
@@ -472,9 +473,19 @@ export async function ytPlaylists(): Promise<YtPlaylist[]> {
         out.push({ id: g.playlistId, title: t(g.title), thumbnail: g.thumbnail?.thumbnails?.[0]?.url ?? '', count: t(g.videoCountShortText) || t(g.videoCountText) })
       return
     }
+    const token = o.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token
+    if (token) next = token
     for (const v of Object.values(o)) walk(v, d + 1)
   }
-  walk(r.data ?? r)
+  let next = ''
+  for (let page = 0; page < 10; page++) {
+    const r: any = await web((y) => y.actions.execute('/browse', { ...(next ? { continuation: next } : { browseId: 'FEplaylist_aggregation' }), parse: false }))
+    const before = out.length
+    const was = next
+    next = ''
+    walk(r.data ?? r)
+    if (!next || next === was || out.length === before) break
+  }
   // Les playlists automatiques (J'aime) ne peuvent pas recevoir de vidéos à la main.
   return out.filter((p) => p.id !== 'LL' && p.title)
 }
@@ -507,19 +518,20 @@ export function readChannels(json: any) {
   walk(json)
   return { list: [...found.values()].filter((c) => c.title), next }
 }
-/** Ajoute à l'appli les abonnements de ta chaîne YouTube (rien n'est envoyé à YouTube). Renvoie leur nombre. */
-export async function syncSubs() {
-  const all: { id: string; title: string; thumbnail: string }[] = []
+/** Tous les abonnements de la chaîne connectée. `complete` : la liste a été lue jusqu'au bout. */
+export async function readSubs() {
+  const all = new Map<string, { id: string; title: string; thumbnail: string }>()
   let next = ''
-  for (let page = 0; page < 20; page++) {
+  for (let page = 0; page < 60; page++) {
     const r: any = await web((y) => y.actions.execute('/browse', { ...(next ? { continuation: next } : { browseId: 'FEchannels' }), parse: false }))
     const c = readChannels(r.data ?? r)
-    all.push(...c.list)
-    if (!c.next || c.next === next || !c.list.length) break
+    c.list.forEach((x) => all.set(x.id, x))
+    // Une suite vide est une lecture coupée, jamais la fin de la liste.
+    if (!c.next) return { list: [...all.values()], complete: !next || !!c.list.length }
+    if (c.next === next || !c.list.length) break
     next = c.next
   }
-  ;(await import('./storage')).importLocalSubs(all)
-  return all.length
+  return { list: [...all.values()], complete: false }
 }
 /** Une page du compte : recommandations, historique, abonnements récents. */
 export async function accountPage(kind: 'home' | 'history' | 'subs'): Promise<any> {

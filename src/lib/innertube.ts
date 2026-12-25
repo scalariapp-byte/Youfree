@@ -377,20 +377,29 @@ export async function playlistVideos(playlistId: string, _max = 30, pageToken?: 
 }
 
 /** Playlist YouTube entière (jusqu'à 500 vidéos) avec son titre, pour l'importer. */
-export async function playlistFull(playlistId: string) {
+export async function playlistFull(playlistId: string, max = 500) {
   // Connecté : les playlists privées et « À regarder plus tard » se lisent avec ton compte.
   const client = (await (await import('./google')).authedClientOrNull()) ?? (await yt())
   // Playlist publique : lisible même si la session du compte est refusée. J'aime et Plus tard : seulement avec le compte.
   const p: any = /^(LL|WL)$/.test(playlistId) ? await (await import('./google')).withAccount((y) => y.getPlaylist(playlistId)) : await client.getPlaylist(playlistId).catch(async () => (await yt()).getPlaylist(playlistId))
   const title: string = txt(p.info?.title) || 'Playlist importée'
-  let videos = toVideos(p.videos)
+  // YouTube ajoute parfois des « vidéos recommandées » sous une petite playlist : elles n'en font pas partie.
+  let unread = 0
+  const own = (x: any) => {
+    const nodes = [...x.videos].filter((v: any) => v.style !== 'PLAYLIST_VIDEO_RENDERER_STYLE_RECOMMENDED_VIDEO')
+    // Un Short aimé compte comme une vidéo.
+    const list = nodes.flatMap((n: any) => toVideos([n.type === 'LockupView' && n.content_type === 'SHORT' ? Object.create(n, { content_type: { value: 'VIDEO' } }) : n]))
+    unread += nodes.length - list.length
+    return list
+  }
+  let videos = own(p)
   let cur = p
-  while (cur.has_continuation && videos.length < 500) {
+  while (cur.has_continuation && videos.length < max) {
     cur = await cur.getContinuation()
-    videos = [...videos, ...toVideos(cur.videos)]
+    videos = [...videos, ...own(cur)]
   }
   // Deux pages peuvent se recouvrir : chaque vidéo une seule fois.
-  return { title, videos: [...new Map(videos.map((v) => [v.id, v])).values()] }
+  return { title, videos: [...new Map(videos.map((v) => [v.id, v])).values()], complete: !cur.has_continuation && !unread }
 }
 
 export async function comments(id: string): Promise<Comment[]> {
