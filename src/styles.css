@@ -1693,3 +1693,11 @@ button.c-likes.on { color: var(--accent); opacity: 1; }
 .imp-status b { display: block; height: 100%; background: var(--accent); transition: width .3s; }
 .bat-row { position: relative; }
 .bat-row > .icon-btn { position: absolute; right: 4px; top: 4px; }
+
+/* Résultat du diagnostic d'un réseau */
+.so-diag section { padding: 10px 0; border-top: 1px solid var(--line, rgba(128, 128, 128, 0.25)); }
+.so-diag h4 { margin: 0; font-size: 15px; }
+.so-diag ul { margin: 6px 0 0; padding-left: 22px; line-height: 1.45; }
+.so-diag li { overflow-wrap: anywhere; }
+.so-diag .btn { margin-top: 12px; }
+.so-picks .btn.big + .btn.big { margin-top: 8px; }

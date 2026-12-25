@@ -33,6 +33,7 @@ interface SocialPlugin {
   go(o: { net: Net; what: string; url: string }): Promise<void>
   back(o: { net: Net }): Promise<{ done: boolean }>
   pick(o: { net: Net; on: boolean }): Promise<{ json: string }>
+  scan(o: { net: Net; what?: 'comment' }): Promise<{ json: string; light: number }>
   state(o: { net: Net }): Promise<{ logged: boolean }>
   logout(o: { net: Net }): Promise<void>
   addListener(e: 'fail', f: (o: { net: Net }) => void): Promise<PluginListenerHandle>

@@ -171,6 +171,33 @@ public class SocialPlugin extends Plugin implements SocialPane.Host {
         });
     }
 
+    /** Diagnostic : forme de la page affichée (jamais son contenu) et part de points clairs à l'écran. */
+    @PluginMethod
+    public void scan(PluginCall call) {
+        String what = "comment".equals(call.getString("what", "")) ? "'comment'" : "";
+        getActivity().runOnUiThread(() -> {
+            WebView w = SocialPane.web(call.getString("net", ""));
+            if (w == null) {
+                call.reject("Page fermée");
+                return;
+            }
+            int light = what.isEmpty() ? SocialPane.light(w) : -1;
+            w.evaluateJavascript("window.__ecrinScan?window.__ecrinScan(" + what + "):''", v -> {
+                String json = "";
+                try {
+                    Object s = new JSONTokener(v).nextValue();
+                    if (s instanceof String) json = (String) s;
+                } catch (Exception e) {
+                    // Page en cours de chargement.
+                }
+                JSObject o = new JSObject();
+                o.put("json", json);
+                o.put("light", light);
+                call.resolve(o);
+            });
+        });
+    }
+
     @PluginMethod
     public void state(PluginCall call) {
         JSObject o = new JSObject();

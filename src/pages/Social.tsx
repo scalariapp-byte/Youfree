@@ -7,9 +7,10 @@ import { ZoneEditor } from '../components/ZoneEditor'
 import { useZone } from '../lib/layout'
 import { isNative } from '../lib/nativeFetch'
 import { confOf, darkNow, isNet, NETS, noteNet, pageOf, savePicks, Social as Pane, type Net } from '../lib/social'
+import { diagnose, reportText, type Look } from '../lib/netscan'
 import { useSettings, type SocialPick } from '../lib/storage'
 import { connectTikTok, disconnectTikTok, useTikTok } from '../lib/tiktok'
-import { toast } from '../lib/toast'
+import { copyText, toast } from '../lib/toast'
 
 const BAR: Record<string, [icon: string, label: string]> = { foryou: ['home', 'Pour toi'], explore: ['search', 'Explorer'], following: ['subs', 'Suivis'], upload: ['plus', 'Publier'], messages: ['comment', 'Messages'], profile: ['user', 'Profil'] }
 
@@ -33,6 +34,9 @@ function Site({ net }: { net: Net }) {
   const [logged, setLogged] = useState(true)
   const [busy, setBusy] = useState(false)
   const [sure, setSure] = useState(false)
+  const [diag, setDiag] = useState('')
+  const [found, setFound] = useState<Look[] | null>(null)
+  const halt = useRef(false)
   const box = useRef<HTMLDivElement>(null)
   const opened = useRef('')
   const picks = s.socialPicks?.[net] ?? []
@@ -56,7 +60,7 @@ function Site({ net }: { net: Net }) {
   }, [net, asked, where, dark])
 
   // La page du site est posée par-dessus l'appli : elle s'efface dès qu'une feuille s'ouvre.
-  const covered = tune || failed || busy
+  const covered = tune || failed || busy || !!found
   useEffect(() => {
     if (!native) return
     if (covered) return void Pane.hide()
@@ -97,7 +101,28 @@ function Site({ net }: { net: Net }) {
     }
     await Pane.config({ net, conf: confOf(net) }).catch(() => {})
   }
+  const inspect = async (here: boolean) => {
+    setTune(false)
+    halt.current = false
+    setDiag('Diagnostic…')
+    // La feuille se ferme, la page revient à l'écran.
+    await new Promise((r) => setTimeout(r, 900))
+    try {
+      const l = await diagnose(net, { here, dark, logged, off: confOf(net).off, stop: () => halt.current || !box.current, step: (n, i, all) => setDiag(all > 1 ? `Diagnostic ${i}/${all} : ${n}` : 'Diagnostic de cette page') })
+      if (box.current && l.length) setFound(l)
+    } catch (e) {
+      toast((e as Error).message)
+    }
+    setDiag('')
+  }
+  // Demandé depuis la page Diagnostic.
+  useEffect(() => {
+    if (native && params.get('diag')) void inspect(false)
+    return () => void (halt.current = true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const back = async () => {
+    if (diag) return void (halt.current = true)
     if (picking) return endPick(false)
     if (native && !failed && (await Pane.back({ net }).catch(() => ({ done: false }))).done) return
     if (history.state?.idx > 0) nav(-1)
@@ -141,6 +166,13 @@ function Site({ net }: { net: Net }) {
               Terminé
             </button>
           </>
+        ) : diag ? (
+          <>
+            <span className="so-hint">{diag}</span>
+            <button className="btn small ghost" onClick={() => (halt.current = true)}>
+              Arrêter
+            </button>
+          </>
         ) : (
           <>
             <NetSwitch at={net} />
@@ -150,7 +182,7 @@ function Site({ net }: { net: Net }) {
           </>
         )}
       </div>
-      {native && net === 'tiktok' && !logged && !picking && (
+      {native && net === 'tiktok' && !logged && !picking && !diag && (
         <button className="so-login" onClick={() => void login()}>
           Se connecter à TikTok pour aimer, suivre et commenter
         </button>
@@ -167,7 +199,7 @@ function Site({ net }: { net: Net }) {
           </div>
         ) : null}
       </div>
-      {net === 'tiktok' && keys.length > 0 && !picking && (
+      {net === 'tiktok' && keys.length > 0 && !picking && !diag && (
         <nav className="so-bar">
           {keys.map((k) => (
             <button key={k} onClick={() => go(k)}>
@@ -201,6 +233,17 @@ function Site({ net }: { net: Net }) {
             </div>
           </div>
         )}
+        {native && (
+          <div className="so-picks">
+            <label>Diagnostic : cherche ce qui est coupé, caché, vide ou lent</label>
+            <button className="btn big" onClick={() => void inspect(false)}>
+              Tout vérifier sur {NETS[net].name}
+            </button>
+            <button className="btn big ghost" onClick={() => void inspect(true)}>
+              Vérifier seulement cette page
+            </button>
+          </div>
+        )}
         <ZoneEditor zone={net} />
         {net === 'tiktok' && <ZoneEditor zone="tiktokBar" />}
         <ZoneEditor zone="nets" />
@@ -208,6 +251,31 @@ function Site({ net }: { net: Net }) {
           <button className="link danger" onClick={() => void logout()}>
             {sure ? 'Confirmer la déconnexion' : `Déconnecter ${NETS[net].name}`}
           </button>
+        )}
+      </Sheet>
+      <Sheet open={!!found} onClose={() => setFound(null)} title={`Diagnostic ${NETS[net].name}`}>
+        {found && (
+          <div className="so-diag">
+            <p className="muted">{found.some((l) => l.bad.length) ? `${found.reduce((n, l) => n + l.bad.length, 0)} problème(s) trouvé(s).` : 'Aucun problème trouvé.'} Le rapport ne contient ni nom, ni message, ni publication.</p>
+            {found.map((l) => (
+              <section key={l.name}>
+                <h4>
+                  {l.bad.length ? '⚠️' : l.info.startsWith('pas testé') ? '–' : '✅'} {l.name}
+                </h4>
+                {l.bad.length > 0 && (
+                  <ul>
+                    {l.bad.map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
+                )}
+                {l.info.startsWith('pas testé') && <p className="muted">{l.info}</p>}
+              </section>
+            ))}
+            <button className="btn big" onClick={() => void copyText(reportText(net, found, logged), 'Rapport copié')}>
+              Copier le rapport
+            </button>
+          </div>
         )}
       </Sheet>
     </div>

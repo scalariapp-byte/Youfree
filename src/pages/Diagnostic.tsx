@@ -8,6 +8,7 @@ import { getHistory, getSettings } from '../lib/storage'
 import { netCap } from '../lib/net'
 import { getLog } from '../lib/log'
 import { useNavigate } from 'react-router-dom'
+import { NETS, type Net } from '../lib/social'
 import { startTapDiag, stopTapDiag, tapDiagOn, tapEntries, tapVerdict } from '../lib/tapdiag'
 
 interface Step {
@@ -32,6 +33,24 @@ const typesOf = (nodes: any[] = []) => {
   return Object.entries(counts)
     .map(([t, c]) => `${t}×${c}`)
     .join(', ')
+}
+
+/** Un diagnostic par réseau : ses pages défilent à l'écran, puis le résultat s'affiche. */
+function NetTests() {
+  const nav = useNavigate()
+  return (
+    <section className="diag ok">
+      <strong>Réseaux</strong>
+      <p className="muted">Ouvre les pages une par une (30 à 60 secondes) et liste ce qui est coupé, caché, vide ou lent. Le rapport ne contient ni nom, ni message, ni publication.</p>
+      <div className="row-btns">
+        {(Object.keys(NETS) as Net[]).map((n) => (
+          <button key={n} className="btn" onClick={() => nav(`/social/${n}?diag=1`)}>
+            {NETS[n].name}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
 }
 
 export function Diagnostic() {
@@ -210,6 +229,7 @@ export function Diagnostic() {
           </button>
         )}
       </div>
+      {isNative() && <NetTests />}
       <TapTest />
       {steps.map((s, i) => (
         <section key={i} className={`diag ${s.status}`}>

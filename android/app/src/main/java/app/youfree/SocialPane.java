@@ -328,6 +328,30 @@ final class SocialPane {
         return s == null ? null : s.web;
     }
 
+    /** Part de l'écran très claire, de 0 à 100 ; -1 si on ne peut pas la mesurer. L'image n'est pas gardée. */
+    static int light(WebView w) {
+        android.graphics.Bitmap b = null;
+        try {
+            int n = 40, m = 72;
+            if (w.getWidth() < 1 || w.getHeight() < 1) return -1;
+            b = android.graphics.Bitmap.createBitmap(n, m, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(b);
+            c.scale((float) n / w.getWidth(), (float) m / w.getHeight());
+            c.translate(-w.getScrollX(), -w.getScrollY());
+            w.draw(c);
+            int hit = 0;
+            for (int y = 0; y < m; y++) for (int x = 0; x < n; x++) {
+                int p = b.getPixel(x, y);
+                if (Color.alpha(p) > 200 && Color.red(p) > 225 && Color.green(p) > 225 && Color.blue(p) > 225) hit++;
+            }
+            return hit * 100 / (n * m);
+        } catch (RuntimeException e) {
+            return -1;
+        } finally {
+            if (b != null) b.recycle();
+        }
+    }
+
     static boolean back(String net) {
         WebView w = web(net);
         if (w == null || !w.canGoBack()) return false;

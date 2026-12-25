@@ -84,10 +84,15 @@
       '[data-e2e="recommend-list-item-container"] section,[data-e2e="feed-video"]{border-radius:0!important}' +
       SIDE +
       '[data-e2e="anchoring-chrome-host"]{left:0!important;right:0!important;width:100vw!important}' +
-      '[data-e2e="user-page"]{padding-inline:12px!important;box-sizing:border-box;width:100vw!important;max-width:100vw!important}' +
+      '[data-e2e="user-page"]{padding-inline:12px!important;box-sizing:border-box!important;width:100vw!important;max-width:100vw!important}' +
+      // Onglets d'un profil : ils glissent au doigt au lieu d'être coupés.
+      '[data-e2e="user-page"] div:has(>[data-e2e="favorites-tab"]){overflow-x:auto!important;max-width:100%!important;scrollbar-width:none}' +
+      '[data-e2e="user-page"] div:has(>[data-e2e="favorites-tab"])>*{flex-shrink:0!important}' +
+      '.user-profile-header div:has(>div>[data-e2e="user-more"]){gap:8px 6px!important}' +
       '.user-profile-header *{max-width:100%;box-sizing:border-box}' +
       '.user-profile-header div{flex-wrap:wrap;justify-content:center;min-width:0}',
-    instagram: '', facebook: '',
+    // Une rangée d'Instagram est plus large que l'écran : la page glissait sur le côté.
+    instagram: 'html{overflow-x:hidden!important}', facebook: '',
   }
 
   var sheet = document.createElement('style')
@@ -345,6 +350,105 @@
   window.addEventListener('touchstart', onTouch, { capture: true, passive: true })
   window.addEventListener('touchend', offTouch, { capture: true, passive: true })
   window.addEventListener('touchcancel', function () { finger = null }, { capture: true, passive: true })
+
+  // ---------- Diagnostic (demandé depuis l'appli) : la forme de la page, jamais son contenu.
+  // Aucun nom, message, texte de publication ni adresse complète n'en sort.
+  var KNOWN = /^(j.aime|je n.aime plus|like|unlike|commenter|commentaires?|comment|partager|share|enregistrer|save|fermer|close|menu|plus|more|options|autres options|more options|retour|back|suivre|follow|accueil|home|recherche|rechercher|search|reels|messages?|messenger|notifications|profil|profile|explorer|explore|nouvelle publication|cr[ée]er|envoyer|send|post|publier|volume|muet|son|audio|lecture|play|pause|emoji|stories|vid[ée]os?|watch|marketplace|groupes|ami\(?e?\)?s|friends|param[èe]tres|settings)$/i
+  var PATHS = /^(foryou|explore|following|friends|messages|upload|tiktokstudio|live|video|photo|search|reels?|p|direct|inbox|accounts|login|stories|watch|notifications|marketplace|groups|bookmarks|challenge|checkpoint|consent)$/
+  var broken = 0
+  window.addEventListener('error', function (e) { if (e.message) broken++ })
+  function nameOf(e) {
+    var a = e.closest('[data-e2e]')
+    if (a && a.contains(e) && a.getBoundingClientRect().width < innerWidth * 0.6) return a.getAttribute('data-e2e').slice(0, 40)
+    var l = e.getAttribute('aria-label') || (e.querySelector('svg[aria-label]') || e).getAttribute('aria-label') || ''
+    if (KNOWN.test(l.trim())) return l.trim()
+    var r = e.getBoundingClientRect(), x = (r.left + r.right) / 2 / innerWidth, y = (r.top + r.bottom) / 2 / innerHeight
+    var what = /^(INPUT|TEXTAREA)$/.test(e.tagName) || e.isContentEditable ? 'champ de texte' : e.tagName === 'A' ? 'lien' : 'bouton'
+    return what + ' ' + (y < 0.33 ? 'en haut' : y > 0.66 ? 'en bas' : 'au milieu') + (x < 0.33 ? ' à gauche' : x > 0.66 ? ' à droite' : '')
+  }
+  function seen(e) {
+    var r = e.getBoundingClientRect()
+    if (r.width < 4 || r.height < 4 || r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return null
+    if (e.checkVisibility && !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null
+    return r
+  }
+  /** Rangée qui glisse sur le côté : y dépasser est normal. */
+  function slides(e) {
+    for (var p = e.parentElement; p && p !== document.body; p = p.parentElement)
+      if (p.scrollWidth > p.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(p).overflowX)) return true
+    return false
+  }
+  function scan() {
+    var W = innerWidth, H = innerHeight, i, r
+    var out = { path: '/' + location.pathname.split('/').filter(Boolean).slice(0, 2).map(function (p) { return PATHS.test(p) ? p : p[0] === '@' ? '@…' : '…' }).join('/'), w: W, h: H, cut: [], under: [], over: [], bugs: broken }
+    var add = function (l, v) { if (l.length < 6 && l.indexOf(v) < 0) l.push(v) }
+    out.wide = getComputedStyle(document.documentElement).overflowX === 'hidden' ? 0 : Math.max(0, document.documentElement.scrollWidth - W)
+    var all = document.querySelectorAll('[id*="captcha" i],[class*="captcha" i]')
+    out.puzzle = [].some.call(all, function (e) { r = seen(e); return r && r.width > 150 && r.height > 100 })
+    var dlg = [].filter.call(document.querySelectorAll('[role="dialog"],[aria-modal="true"]'), function (e) { r = seen(e); return r && r.width > W * 0.5 && r.height > 120 })
+    out.dialog = !dlg.length ? '' : dlg.some(function (d) { return d.querySelector('input[type="password"],a[href*="/login"],[data-e2e="login-modal"],[data-e2e="channel-item"]') || /login/i.test(d.id + ' ' + (d.getAttribute('data-e2e') || '')) }) ? 'connexion' : dlg.some(function (d) { return d.querySelector('a[href^="intent:"],a[href*="play.google.com"]') }) ? 'appli' : 'autre'
+    out.login = !!document.querySelector('input[type="password"]') || /^\/(accounts\/)?login/.test(location.pathname)
+    out.fail = /[ée]prouvons des difficult|rencontrons des probl[èe]mes|une erreur (s.est produite|est survenue)|un probl[èe]me est survenu|something went wrong|page (isn.t|n.est pas) (available|disponible)|having trouble playing/i.test(document.body ? document.body.innerText.slice(0, 20000) : '')
+    var hits = document.querySelectorAll('button,a[href],[role="button"],[role="tab"],input,textarea,[contenteditable="true"]')
+    var n = 0
+    for (i = 0; i < hits.length && n < 250; i++) {
+      var e = hits[i]
+      if (!(r = seen(e)) || r.width > W * 1.5) continue
+      n++
+      if ((r.right > W + 6 || r.left < -6) && !slides(e)) { add(out.cut, nameOf(e)); continue }
+      if (r.top < 0 || r.bottom > H) continue
+      var top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+      if (top && !dlg.length && !out.puzzle && !e.contains(top) && !top.contains(e)) {
+        // Autre chose est posé dessus : gênant seulement si ça se voit.
+        var c = getComputedStyle(top), solid = /^(IMG|VIDEO|SVG|PATH|INPUT|TEXTAREA|BUTTON)$/i.test(top.tagName) || (c.backgroundColor !== 'rgba(0, 0, 0, 0)' && c.backgroundColor !== 'transparent')
+        if (solid && !slides(e)) add(out.under, nameOf(e))
+      }
+      if (/^(INPUT|TEXTAREA)$/.test(e.tagName) || e.isContentEditable) {
+        var s = getComputedStyle(e), a = r.left + parseFloat(s.paddingLeft), b = r.right - parseFloat(s.paddingRight)
+        for (var j = 0; j < hits.length; j++) {
+          var o = hits[j], q
+          if (o === e || !/^(BUTTON|A|DIV)$/.test(o.tagName) || o.contains(e) || e.contains(o) || !(q = seen(o))) continue
+          if (Math.min(b, q.right) - Math.max(a, q.left) > 8 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 8) add(out.over, nameOf(o))
+        }
+      }
+    }
+    out.hits = n
+    var vs = [].filter.call(document.querySelectorAll('video'), function (v) { r = seen(v); return r && r.height > H * 0.3 })
+    out.videos = vs.length
+    out.dead = vs.filter(function (v) { return v.error }).length
+    out.wait = vs.length > 0 && !vs.some(function (v) { return v.readyState > 1 })
+    // Vidéo en hauteur entourée de bandes.
+    out.band = vs.reduce(function (m, v) {
+      if (!v.videoWidth || v.videoWidth >= v.videoHeight * 0.8) return m
+      r = v.getBoundingClientRect()
+      return r.width < W * 0.95 && r.height > H * 0.5 ? Math.max(m, Math.round(W - r.width)) : m
+    }, 0)
+    var im = [].filter.call(document.images, function (e) { return seen(e) && e.complete && e.currentSrc })
+    out.images = im.length
+    out.lost = im.filter(function (e) { return !e.naturalWidth }).length
+    var left = function (k) { return off[k] && RULES[net][k] ? [].filter.call(document.querySelectorAll(RULES[net][k]), function (e) { return seen(e) }).length : 0 }
+    out.left = Object.keys(off).filter(left)
+    if (off.ads && net !== 'tiktok' && [].some.call(document.querySelectorAll(net === 'instagram' ? 'article' : '[data-tracking-duration-id]'), function (e) { return seen(e) && hasAd(e) })) out.left.push('ads')
+    var has = function (k) { return RULES[net][k] && [].some.call(document.querySelectorAll(RULES[net][k]), function (e) { return e.getClientRects().length }) }
+    out.acts = ['like', 'comment', 'share'].filter(function (k) { return !off[k] && has(k) })
+    out.empty = !dlg.length && !vs.length && im.length < 2 && (document.body ? document.body.innerText.trim().length : 0) < 40
+    var t = performance.getEntriesByType('navigation')[0]
+    out.ms = t ? Math.round(t.domContentLoadedEventEnd) : 0
+    return out
+  }
+  window.__ecrinScan = function (what) {
+    if (what === 'comment') {
+      var l = document.querySelectorAll(RULES[net].comment || 'x-rien')
+      for (var i = 0; i < l.length; i++) {
+        var r = seen(l[i])
+        if (!r || r.top < 0 || r.bottom > innerHeight) continue
+        ;(l[i].closest('button,[role="button"],a') || l[i]).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }))
+        return 'true'
+      }
+      return 'false'
+    }
+    try { return JSON.stringify(scan()) } catch (e) { return JSON.stringify({ error: String(e && e.message).slice(0, 120) }) }
+  }
 
   var slept = null
   window.__ecrinQuiet = function () {
