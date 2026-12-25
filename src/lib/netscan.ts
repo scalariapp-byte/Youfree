@@ -28,6 +28,7 @@ export interface Scan {
   acts: string[]
   empty: boolean
   ms: number
+  parts?: string[]
 }
 export interface Look {
   name: string
@@ -80,6 +81,7 @@ export function verdict(s: Scan, o: { light: number; dark: boolean; feed?: boole
   else if (s.dialog === 'connexion') bad.push('Une fenêtre de connexion couvre la page')
   if (s.dialog === 'appli') bad.push('Une fenêtre « ouvre l’appli » couvre la page')
   if (s.fail) bad.push('Le site affiche un message d’erreur')
+  if (!s.empty && !s.hits) bad.push('Aucun bouton à l’écran')
   if (s.wide > 3) bad.push(`La page dépasse de l’écran (${s.wide} points de trop en largeur)`)
   if (s.cut.length) bad.push(`Coupé au bord : ${list(s.cut)}`)
   if (s.under.length) bad.push(`Caché sous autre chose : ${list(s.under)}`)
@@ -115,7 +117,7 @@ async function settled(net: Net, stop: () => boolean) {
     got = now
     const s = now.s
     const key = JSON.stringify([s.path, s.hits, s.images, s.videos, s.dialog, s.wait])
-    if (s.puzzle || (key === last && !s.empty && !s.wait)) break
+    if (s.puzzle || (key === last && !s.empty && !s.wait && s.hits)) break
     last = key
   }
   return got
@@ -145,7 +147,7 @@ export async function diagnose(net: Net, o: { here?: boolean; dark: boolean; off
     out.push({
       name: st.name,
       bad: verdict(s, { light, dark: o.dark, off: o.off, net, logged: o.logged, feed: st.feed }),
-      info: s.error ? '' : `${s.path} · ${s.w}×${s.h} · ${s.hits} boutons · ${s.videos} vidéo(s) · ${s.images} images · ${s.ms} ms · blanc ${light} % · erreurs ${s.bugs}`,
+      info: s.error ? '' : `${s.path} · ${s.w}×${s.h} · ${s.hits} boutons · ${s.videos} vidéo(s) · ${s.images} images · ${s.ms} ms · blanc ${light} % · erreurs ${s.bugs}${s.parts?.length ? ` · ${s.parts.join(' ')}` : ''}`,
     })
     // Vérification demandée : on n'insiste pas.
     if (s.puzzle) break

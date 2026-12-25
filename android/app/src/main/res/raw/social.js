@@ -12,10 +12,11 @@
   // Ce que chaque interrupteur masque.
   var RULES = {
     tiktok: {
-      like: 'button:has([data-e2e="like-icon"]),button:has([data-e2e="browse-like-icon"])',
-      comment: 'button:has([data-e2e="comment-icon"]),button:has([data-e2e="browse-comment-icon"])',
-      favorite: 'button:has([data-e2e="favorite-icon"]),button:has([data-e2e="undefined-icon"])',
-      share: 'button:has([data-e2e="share-icon"]),button:has([data-e2e="browse-share-icon"]),[data-e2e="share-btn"]',
+      // Selon la présentation, l'icône est dans le bouton ou le contient.
+      like: '[data-e2e="like-icon"],button:has([data-e2e="like-icon"]),button:has([data-e2e="browse-like-icon"])',
+      comment: '[data-e2e="comment-icon"],button:has([data-e2e="comment-icon"]),button:has([data-e2e="browse-comment-icon"])',
+      favorite: '[data-e2e="favorite-icon"],button:has([data-e2e="favorite-icon"]),button:has([data-e2e="undefined-icon"])',
+      share: '[data-e2e="share-icon"],button:has([data-e2e="share-icon"]),button:has([data-e2e="browse-share-icon"]),[data-e2e="share-btn"]',
       follow: '[data-e2e="cinema-video-info-follow"],[data-e2e="feed-follow"],[data-e2e="browse-follow"]',
       desc: '[data-e2e="anchoring-description-layer"]',
       counts: '[data-e2e="like-count"],[data-e2e="comment-count"],[data-e2e="favorite-count"],[data-e2e="share-count"]',
@@ -85,10 +86,13 @@
       SIDE +
       '[data-e2e="anchoring-chrome-host"]{left:0!important;right:0!important;width:100vw!important}' +
       '[data-e2e="user-page"]{padding-inline:12px!important;box-sizing:border-box!important;width:100vw!important;max-width:100vw!important}' +
+      // Vidéos d'un profil : trois par rangée, comme dans l'appli de TikTok (ses cases de 184 points débordaient).
+      '[data-e2e="user-page"] [data-e2e="user-post-item-list"]{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important;width:100%!important;max-width:100%!important;min-width:0!important}' +
+      '[data-e2e="user-page"] [data-e2e="user-post-item-list"]>*{width:auto!important;min-width:0!important;max-width:none!important}' +
       // Onglets d'un profil : ils glissent au doigt au lieu d'être coupés.
       '[data-e2e="user-page"] div:has(>[data-e2e="favorites-tab"]){overflow-x:auto!important;max-width:100%!important;scrollbar-width:none}' +
       '[data-e2e="user-page"] div:has(>[data-e2e="favorites-tab"])>*{flex-shrink:0!important}' +
-      '.user-profile-header div:has(>div>[data-e2e="user-more"]){gap:8px 6px!important}' +
+      '.user-profile-header div:has(>div>[data-e2e="user-more"]){gap:8px 4px!important}' +
       '.user-profile-header *{max-width:100%;box-sizing:border-box}' +
       '.user-profile-header div{flex-wrap:wrap;justify-content:center;min-width:0}',
     // Une rangée d'Instagram est plus large que l'écran : la page glissait sur le côté.
@@ -176,7 +180,25 @@
         else if (hit.getAttribute('data-ecrin') === 'gone') hit.removeAttribute('data-ecrin')
       }
     }
-    if (net === 'tiktok') rail()
+    if (net === 'tiktok') { rail(); fit() }
+  }
+  /** Colonne J'aime, commentaires… plus loin que le bord : ramenée dans l'écran, quelle que soit la présentation. */
+  function fit() {
+    if (studio()) return
+    var l = document.querySelectorAll('[data-e2e="like-icon"],[data-e2e="comment-icon"],[data-e2e="favorite-icon"],[data-e2e="share-icon"]')
+    for (var i = 0; i < l.length; i++) {
+      var r = l[i].getBoundingClientRect(), out = Math.ceil(r.right - innerWidth)
+      if (!r.width || r.bottom < 0 || r.top > innerHeight || (out <= 0 && r.left >= 0)) continue
+      // La colonne : le plus grand bloc étroit autour de l'icône.
+      var col = l[i]
+      while (col.parentElement && col.parentElement.getBoundingClientRect().width < innerWidth * 0.4) col = col.parentElement
+      var c = col.getBoundingClientRect(), by = c.right > innerWidth ? innerWidth - 8 - c.right : c.left < 0 ? 8 - c.left : 0
+      var was = col.__ecrinBy || 0
+      // Un bloc entièrement hors de l'écran est la vidéo d'à côté, pas une colonne coupée.
+      if (!by || c.left >= innerWidth || c.right <= 0 || Math.abs(was + by) > innerWidth * 0.5) continue
+      col.__ecrinBy = was + by
+      col.style.setProperty('translate', Math.round(was + by) + 'px')
+    }
   }
   /** La colonne de gauche de TikTok : les mêmes boutons sont en bas, dans l'appli. */
   function rail() {
@@ -395,13 +417,16 @@
       var e = hits[i]
       if (!(r = seen(e)) || r.width > W * 1.5) continue
       n++
-      if ((r.right > W + 6 || r.left < -6) && !slides(e)) { add(out.cut, nameOf(e)); continue }
+      if ((r.right > W + 6 || r.left < -6) && !slides(e)) {
+        // Lien dans un texte replié (« plus ») : coupé exprès.
+        if (getComputedStyle(e).display === 'inline') continue
+        add(out.cut, nameOf(e) + ' (' + Math.round(r.left) + '→' + Math.round(r.right) + ')'); continue }
       if (r.top < 0 || r.bottom > H) continue
       var top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2)
       if (top && !dlg.length && !out.puzzle && !e.contains(top) && !top.contains(e)) {
         // Autre chose est posé dessus : gênant seulement si ça se voit.
         var c = getComputedStyle(top), solid = /^(IMG|VIDEO|SVG|PATH|INPUT|TEXTAREA|BUTTON)$/i.test(top.tagName) || (c.backgroundColor !== 'rgba(0, 0, 0, 0)' && c.backgroundColor !== 'transparent')
-        if (solid && !slides(e)) add(out.under, nameOf(e))
+        if (solid && !slides(e)) add(out.under, nameOf(e) + ' (sous : ' + ((top.closest('[data-e2e]') || top).getAttribute('data-e2e') || top.tagName.toLowerCase()).slice(0, 30) + ')')
       }
       if (/^(INPUT|TEXTAREA)$/.test(e.tagName) || e.isContentEditable) {
         var s = getComputedStyle(e), a = r.left + parseFloat(s.paddingLeft), b = r.right - parseFloat(s.paddingRight)
@@ -432,6 +457,12 @@
     var has = function (k) { return RULES[net][k] && [].some.call(document.querySelectorAll(RULES[net][k]), function (e) { return e.getClientRects().length }) }
     out.acts = ['like', 'comment', 'share'].filter(function (k) { return !off[k] && has(k) })
     out.empty = !dlg.length && !vs.length && im.length < 2 && (document.body ? document.body.innerText.trim().length : 0) < 40
+    // Pièces de TikTok présentes à l'écran : des noms fixes de son code, les mêmes pour tout le monde.
+    out.parts = []
+    ;[].forEach.call(document.querySelectorAll('[data-e2e]'), function (e) {
+      var k = e.getAttribute('data-e2e')
+      if (out.parts.length < 45 && /^[a-z][a-z-]{2,40}$/.test(k) && out.parts.indexOf(k) < 0 && seen(e)) out.parts.push(k)
+    })
     var t = performance.getEntriesByType('navigation')[0]
     out.ms = t ? Math.round(t.domContentLoadedEventEnd) : 0
     return out
@@ -442,7 +473,7 @@
       for (var i = 0; i < l.length; i++) {
         var r = seen(l[i])
         if (!r || r.top < 0 || r.bottom > innerHeight) continue
-        ;(l[i].closest('button,[role="button"],a') || l[i]).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }))
+        ;(l[i].closest('button,[role="button"],a') || l[i].querySelector('button,[role="button"]') || l[i]).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }))
         return 'true'
       }
       return 'false'
