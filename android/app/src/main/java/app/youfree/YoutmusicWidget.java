@@ -32,7 +32,7 @@ public class YoutmusicWidget extends AppWidgetProvider {
         String sub = p.getString("subtitle", "");
         String route = p.getString("route", "");
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_youtmusic);
-        v.setTextViewText(R.id.w_label, title.isEmpty() ? "Vidzik" : "Reprendre" + (sub.isEmpty() ? "" : " · " + sub));
+        v.setTextViewText(R.id.w_label, title.isEmpty() ? "Écrin" : "Reprendre" + (sub.isEmpty() ? "" : " · " + sub));
         v.setTextViewText(R.id.w_title, title.isEmpty() ? "Ouvrir l’appli" : title);
         v.setOnClickPendingIntent(R.id.w_resume, open(ctx, 1, route.isEmpty() ? "home" : route));
         v.setOnClickPendingIntent(R.id.w_search, open(ctx, 2, "voice"));

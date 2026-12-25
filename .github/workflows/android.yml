@@ -76,8 +76,8 @@ jobs:
             echo "APK de test, construit depuis $GITHUB_SHA."
             echo "Sur le téléphone : télécharge youfree.apk, ouvre-le et autorise l'installation depuis cette source."
           } > notes.md
-          gh release view android-latest > /dev/null 2>&1 || gh release create android-latest --prerelease --target "$GITHUB_SHA" --title "Vidzik Android (dernière version)" --notes-file notes.md
+          gh release view android-latest > /dev/null 2>&1 || gh release create android-latest --prerelease --target "$GITHUB_SHA" --title "Écrin Android (dernière version)" --notes-file notes.md
           # L'APK d'abord, puis le fichier de version : personne n'est prévenu avant que l'APK soit prêt.
           gh release upload android-latest youfree.apk --clobber
           gh release upload android-latest version.json --clobber
-          gh release edit android-latest --prerelease --title "Vidzik Android (dernière version)" --notes-file notes.md
+          gh release edit android-latest --prerelease --title "Écrin Android (dernière version)" --notes-file notes.md

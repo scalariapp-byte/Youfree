@@ -34,7 +34,7 @@ import java.net.URL;
 public class PlaybackService extends Service {
     static final String CHANNEL = "lecture";
     /** Ce qui est joué, donné par la page. */
-    static String title = "Vidzik", text = "", art = "";
+    static String title = "Écrin", text = "", art = "";
     static boolean playing = false, queue = false;
     static long position = 0, duration = 0;
 
@@ -91,7 +91,7 @@ public class PlaybackService extends Service {
     public void onCreate() {
         super.onCreate();
         live = this;
-        session = new MediaSession(this, "Vidzik");
+        session = new MediaSession(this, "Écrin");
         session.setCallback(new MediaSession.Callback() {
             @Override
             public void onPlay() {
@@ -131,7 +131,7 @@ public class PlaybackService extends Service {
             }
         });
         session.setActive(true);
-        wake = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vidzik:lecture");
+        wake = ((PowerManager) getSystemService(POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ecrin:lecture");
         wake.setReferenceCounted(false);
         IntentFilter f = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(noisy, f, Context.RECEIVER_NOT_EXPORTED);
@@ -187,7 +187,7 @@ public class PlaybackService extends Service {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Lecture", NotificationManager.IMPORTANCE_LOW));
         Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Notification.Builder b = (Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this))
-            .setSmallIcon(R.drawable.ic_stat_vidzik)
+            .setSmallIcon(R.drawable.ic_stat_ecrin)
             .setContentTitle(title)
             .setContentText(text)
             .setShowWhen(false)

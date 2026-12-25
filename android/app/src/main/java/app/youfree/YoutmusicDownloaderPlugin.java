@@ -62,7 +62,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
         }).start();
     }
 
-    /** Enregistre un texte (export des données) dans Téléchargements/Vidzik. */
+    /** Enregistre un texte (export des données) dans Téléchargements/Ecrin. */
     @PluginMethod
     public void saveText(PluginCall call) {
         try {
@@ -70,7 +70,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
             try (OutputStream os = new FileOutputStream(tmp)) {
                 os.write(call.getString("text", "").getBytes("UTF-8"));
             }
-            String path = save(tmp, call.getString("name", "vidzik.json"), "application/json", call.getString("folder"));
+            String path = save(tmp, call.getString("name", "ecrin.json"), "application/json", call.getString("folder"));
             tmp.delete();
             JSObject r = new JSObject();
             r.put("path", path);
@@ -195,7 +195,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
     @PluginMethod
     public void saveTextAs(PluginCall call) {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");
-        i.putExtra(Intent.EXTRA_TITLE, call.getString("name", "vidzik.json"));
+        i.putExtra(Intent.EXTRA_TITLE, call.getString("name", "ecrin.json"));
         startActivityForResult(call, i, "onCreateDoc");
     }
 
@@ -237,7 +237,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
             cv.put(MediaStore.Downloads.MIME_TYPE, mime);
-            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Vidzik");
+            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ecrin");
             Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
             if (uri == null) throw new Exception("dossier Téléchargements inaccessible");
             try (OutputStream os = getContext().getContentResolver().openOutputStream(uri); InputStream is = new FileInputStream(src)) {
@@ -250,9 +250,9 @@ public class YoutmusicDownloaderPlugin extends Plugin {
                 throw e;
             }
             DevicePlugin.track(getContext(), uri);
-            return "Téléchargements/Vidzik/" + name;
+            return "Téléchargements/Ecrin/" + name;
         }
-        File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Vidzik");
+        File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Ecrin");
         dir.mkdirs();
         File dest = new File(dir, name);
         try (InputStream is = new FileInputStream(src); OutputStream os = new FileOutputStream(dest)) {

@@ -38,7 +38,7 @@ public class BackgroundPlaybackPlugin extends Plugin {
 
     @PluginMethod
     public void update(PluginCall call) {
-        PlaybackService.title = call.getString("title", "Vidzik");
+        PlaybackService.title = call.getString("title", "Écrin");
         PlaybackService.text = call.getString("text", "");
         PlaybackService.art = call.getString("art", "");
         PlaybackService.playing = Boolean.TRUE.equals(call.getBoolean("playing", true));

@@ -89,7 +89,7 @@ export function ImportSheet({ open, onClose }: { open: boolean; onClose: () => v
             </span>
             <span>
               <strong>Se connecter à Spotify</strong>
-              <small>Toutes tes playlists et tes titres likés. Tu te connectes sur le site de Spotify ; Vidzik ne voit pas ton mot de passe.</small>
+              <small>Toutes tes playlists et tes titres likés. Tu te connectes sur le site de Spotify ; Écrin ne voit pas ton mot de passe.</small>
             </span>
           </button>
           <button

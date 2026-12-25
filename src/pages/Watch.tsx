@@ -103,9 +103,9 @@ export function Watch() {
       recordWatch(toStored(v))
       updateWidget(decode(v.title), v.channelTitle, `watch/${v.id}`)
     }
-    if (v) document.title = `${decode(v.title)} · Vidzik`
+    if (v) document.title = `${decode(v.title)} · Écrin`
     return () => {
-      document.title = 'Vidzik'
+      document.title = 'Écrin'
     }
   }, [v])
 

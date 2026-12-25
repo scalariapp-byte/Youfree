@@ -26,7 +26,7 @@ export function BatteryRow({ closable }: { closable?: boolean }) {
     <button className="pref" onClick={() => void askBattery()}>
       <span>
         Garder la musique quand l’appli est fermée
-        <small>Autorise Vidzik à continuer en arrière-plan : sans cela, certains téléphones coupent le son pour économiser la batterie.</small>
+        <small>Autorise Écrin à continuer en arrière-plan : sans cela, certains téléphones coupent le son pour économiser la batterie.</small>
       </span>
       <Icon name="fwd" size={16} />
     </button>

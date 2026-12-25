@@ -37,7 +37,7 @@ export async function uninstallApp(everything: boolean) {
   let note = ''
   if (everything) {
     const r = await Device.deleteFiles()
-    if (r.failed) note = `${r.failed} fichier(s) n’ont pas pu être supprimés (enregistrés par une ancienne installation) : supprime-les dans Fichiers › Téléchargements › Vidzik (ou Youtmusic, l’ancien nom).`
+    if (r.failed) note = `${r.failed} fichier(s) n’ont pas pu être supprimés (enregistrés par une ancienne installation) : supprime-les dans Fichiers › Téléchargements › Ecrin (ou Vidzik, Youtmusic, les anciens noms).`
     try {
       const keep = Object.keys(localStorage).filter((k) => !k.startsWith('youfree:'))
       const saved = keep.map((k) => [k, localStorage.getItem(k)!] as const)
@@ -107,7 +107,7 @@ export async function autoBackup(force = false): Promise<string | null> {
   // Un fichier par compte.
   const { currentProfile } = await import('./profiles')
   const who = currentProfile().id === 'main' ? '' : `${currentProfile().name.replace(/[^\p{L}\p{N}]+/gu, '-')}-`
-  const name = `vidzik-sauvegarde-auto-${who}${new Date().toISOString().slice(0, 10)}.json`
+  const name = `ecrin-sauvegarde-auto-${who}${new Date().toISOString().slice(0, 10)}.json`
   const r = await files.saveText({ name, text: exportAll(), folder: s.folderUri || undefined })
   saveSettings({ lastBackup: Date.now() })
   return r.path

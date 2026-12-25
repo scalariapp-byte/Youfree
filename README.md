@@ -1,4 +1,4 @@
-# Vidzik
+# Écrin
 
 Application Android au style macOS pour regarder YouTube **sans pub, sans compte, sans clé** : le téléphone interroge YouTube et lit les flux lui-même. Aucun serveur intermédiaire.
 

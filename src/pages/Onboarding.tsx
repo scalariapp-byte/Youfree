@@ -2,7 +2,7 @@ import { Logo } from '../components/Layout'
 import { APK } from '../lib/update'
 
 
-/** Affiché dans un navigateur : Vidzik fonctionne dans l'application Android. */
+/** Affiché dans un navigateur : Écrin fonctionne dans l'application Android. */
 export function Onboarding() {
   return (
     <div className="page onboarding">

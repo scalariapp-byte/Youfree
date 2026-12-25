@@ -74,14 +74,10 @@ export function Welcome() {
         {step === 0 && (
           <>
             <div className="welcome-logo">
-              <svg viewBox="0 0 64 64" width="96" height="96" aria-hidden>
-                <rect width="64" height="64" rx="18" fill="var(--accent)" />
-                <circle cx="32" cy="32" r="16" fill="none" stroke="#fff" strokeWidth="5" className="ring" />
-                <path d="M28 24v16l12-8z" fill="#fff" />
-              </svg>
+              <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="96" height="96" alt="" />
             </div>
             <h1>
-              Bienvenue sur <span className="grad">Vidzik</span>
+              Bienvenue sur <span className="grad">Écrin</span>
             </h1>
             <p className="lead">Tes vidéos, sans pub ni compte. Réglons l’essentiel en 30 secondes.</p>
             <ul className="perks">

@@ -15,9 +15,9 @@ import { suggest } from '../lib/youtube'
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <Link to="/" className="logo" aria-label="Accueil Vidzik">
+    <Link to="/" className="logo" aria-label="Accueil Écrin">
       <img className="logo-icon" src={`${import.meta.env.BASE_URL}favicon.svg`} width="32" height="32" alt="" />
-      {!compact && <span>Vidzik</span>}
+      {!compact && <span>Écrin</span>}
     </Link>
   )
 }

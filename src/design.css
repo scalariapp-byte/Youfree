@@ -1,4 +1,4 @@
-/* ============ Vidzik : la direction visuelle ============
+/* ============ Écrin : la direction visuelle ============
    Une seule idée : l'image d'abord. Fond encre, aucun cadre autour du contenu, blanc = choisi,
    couleur du compte = une action ou une progression. Titres en Bricolage Grotesque, texte en Inter. */
 :root {
@@ -233,3 +233,4 @@ html[data-videos] .immersive .tabbar.dock:not(.dock-hidden) { background: rgb(17
 .google-web { box-shadow: none !important; margin-bottom: 14px; }
 .album img { box-shadow: none; }
 .album small + button, .album small button, .album .link { margin-left: 8px; }
+.grad { background: none; color: inherit; animation: none; }
