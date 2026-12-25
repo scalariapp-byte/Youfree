@@ -6,11 +6,11 @@ import { ChannelFinder } from '../components/ChannelFinder'
 import { Icon } from '../components/Icon'
 import { SyncJob, Wipe } from '../components/Sync'
 import { ErrorBox } from '../components/ErrorBox'
-import { useAsync } from '../lib/useAsync'
+import { expire, useAsync } from '../lib/useAsync'
 import { useAllSubs } from '../lib/useSubs'
 import { saveSettings, toggleLocalSub, useSettings, useBlocked } from '../lib/storage'
 import { askPermission } from '../lib/notify'
-import { getSubscriptionFeed, splitShorts } from '../lib/youtube'
+import { applyFilters, getSubscriptionFeed, splitShorts } from '../lib/youtube'
 
 export function Subscriptions() {
   const { all, loading } = useAllSubs()
@@ -20,7 +20,7 @@ export function Subscriptions() {
   const [force, setForce] = useState(0)
   const [filterQ, setFilterQ] = useState('')
   const key = all.map((c) => c.id).join(',')
-  const feed = useAsync(() => (all.length ? getSubscriptionFeed(all, force > 0) : Promise.resolve([])), [key, force, blocked.length])
+  const feed = useAsync(() => (all.length ? getSubscriptionFeed(all, force > 0) : Promise.resolve([])), [key, force, blocked.length], `feed:${key}`)
 
   if (!all.length && !loading)
     return (
@@ -46,7 +46,7 @@ export function Subscriptions() {
           Chaînes ({all.length})
         </button>
         {tab === 'feed' && (
-          <button className="chip" onClick={() => setForce((f) => f + 1)} title="Ignorer le cache de 15 min">
+          <button className="chip" onClick={() => (expire(`feed:${key}`), setForce((f) => f + 1))} title="Ignorer le cache de 15 min">
             ↻ Actualiser
           </button>
         )}
@@ -114,9 +114,9 @@ export function Subscriptions() {
         <Skeletons />
       ) : (
         <>
-          {settings.showShorts && <ShortsShelf shorts={splitShorts(feed.data).shorts} title="Shorts de tes abonnements" more={false} />}
+          {settings.showShorts && <ShortsShelf shorts={splitShorts(applyFilters(feed.data)).shorts} title="Shorts de tes abonnements" more={false} />}
           <VideoGrid>
-            {splitShorts(feed.data).videos.map((v) => (
+            {splitShorts(applyFilters(feed.data)).videos.map((v) => (
               <VideoCard key={v.id} video={v} />
             ))}
           </VideoGrid>

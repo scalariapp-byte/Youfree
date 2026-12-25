@@ -85,7 +85,7 @@ export function MyYouTube({ playlists, view, onView }: { playlists: ReactNode; v
         ))}
       </div>
       {tab === 'subs' ? <Wipe kind="subs" /> : tab === 'LL' ? <Wipe kind="likes" /> : tab === 'lists' ? <Wipe kind="lists" /> : null}
-      {tab === 'mine' ? <MyChannelPane key={acc.channelId + tries} /> : tab === 'lists' ? <Fragment key={acc.channelId + tries}>{playlists}</Fragment> : tab === 'LL' || tab === 'WL' ? <Fixed key={tab + acc.channelId + tries} id={tab} /> : <Feed key={tab + acc.channelId + tries} kind={tab} who={acc.channelId} />}
+      {tab === 'mine' ? <MyChannelPane key={acc.channelId + tries} /> : tab === 'lists' ? <Fragment key={acc.channelId + tries}>{playlists}</Fragment> : tab === 'LL' || tab === 'WL' ? <Fixed key={tab + acc.channelId + tries} id={tab} who={acc.channelId} /> : <Feed key={tab + acc.channelId + tries} kind={tab} who={acc.channelId} />}
     </>
   )
 }
@@ -98,7 +98,7 @@ const Grid = ({ list }: { list: Video[] }) => (
 )
 function Feed({ kind, who }: { kind: 'home' | 'subs' | 'history'; who: string }) {
   const key = `yt:${kind}:${who}`
-  const first = useAsync(() => getAccountVideos(kind), [key])
+  const first = useAsync(() => getAccountVideos(kind), [key], key)
   const { videos, next, more } = usePages(key, first.data, (n) => getAccountVideos(kind, n))
   if (first.error) return <ErrorBox error={first.error} />
   if (!first.data) return <Skeletons n={6} />
@@ -116,8 +116,8 @@ function Feed({ kind, who }: { kind: 'home' | 'subs' | 'history'; who: string })
     </>
   )
 }
-function Fixed({ id }: { id: string }) {
-  const r = useAsync(() => getPlaylistFull(id).then((x) => x.videos), [id])
+function Fixed({ id, who }: { id: string; who: string }) {
+  const r = useAsync(() => getPlaylistFull(id).then((x) => x.videos), [id], `yt:${id}:${who}`)
   if (r.error) return <ErrorBox error={r.error} />
   if (!r.data) return <Skeletons n={6} />
   return r.data.length ? <Grid list={r.data} /> : <p className="muted">Liste vide sur ton compte YouTube.</p>

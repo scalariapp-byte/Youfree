@@ -44,6 +44,21 @@
   // L'icône est dans un bouton : c'est lui qui part, pas seulement le dessin.
   var BUTTON = { instagram: { like: 1, comment: 1, share: 1, favorite: 1 } }
 
+  // TikTok a deux présentations du fil. Celle-ci pose les boutons à côté de la vidéo, avec une largeur minimale
+  // qui déborde d'un téléphone : la vidéo prend tout l'écran, les boutons passent dessus.
+  var CARD = 'html:not([data-ecrin-studio]) article[data-e2e="recommend-list-item-container"]:not(:has([data-e2e="anchoring-ambient"]))'
+  var ACTS = CARD + '>div>*:not([data-e2e="feed-video"]):not(:has([data-e2e="feed-video"]))'
+  var SIDE =
+    CARD + '{height:100vh!important;min-height:100vh!important;max-width:100vw!important;padding:0!important;margin:0!important;gap:0!important;align-items:stretch!important}' +
+    CARD + '>div{position:relative!important;display:block!important;width:100vw!important;max-width:100vw!important;height:100%!important;margin:0!important}' +
+    CARD + '>div>div:has([data-e2e="feed-video"]){position:static!important;width:100%!important;max-width:none!important;height:100%!important;max-height:none!important}' +
+    CARD + ' [data-e2e="feed-video"]{position:absolute!important;inset:0!important;width:100vw!important;min-width:0!important;max-width:none!important;height:100%!important;min-height:0!important;max-height:none!important;border-radius:0!important;background:#000!important}' +
+    CARD + ' [data-e2e="feed-video"] video{width:100%!important;height:100%!important;object-fit:contain!important}' +
+    CARD + ' [data-e2e="feed-video"] div:has(>div>[data-e2e="multiline-text-content"]){max-width:calc(100vw - 92px)!important}' +
+    ACTS + '{position:absolute!important;inset:auto 6px 84px auto!important;width:52px!important;margin:0!important;z-index:5;filter:drop-shadow(0 1px 3px rgba(0,0,0,.55))}' +
+    // Le doigt fait défiler : les flèches cacheraient les boutons.
+    'html:not([data-ecrin-studio]):not(:has([data-e2e="anchoring-player-column"])) :is([data-e2e="feed-navigation-prev"],[data-e2e="feed-navigation-next"]){display:none!important}'
+
   var LAYOUT = {
     tiktok:
       '[data-ecrin="rail"]{display:none!important}' +
@@ -59,6 +74,7 @@
       '#column-list-container{padding:0!important;width:100vw!important}' +
       '[data-e2e="recommend-list-item-container"]{width:100vw!important;max-width:100vw!important;padding:0!important}' +
       '[data-e2e="recommend-list-item-container"] section,[data-e2e="feed-video"]{border-radius:0!important}' +
+      SIDE +
       '[data-e2e="anchoring-chrome-host"]{left:0!important;right:0!important;width:100vw!important}' +
       '[data-e2e="user-page"]{padding-inline:12px!important;box-sizing:border-box;width:100vw!important;max-width:100vw!important}' +
       '.user-profile-header *{max-width:100%;box-sizing:border-box}' +
@@ -247,7 +263,21 @@
     e.click()
     return true
   }
-  window.__ecrinQuiet = function () { document.querySelectorAll('video,audio').forEach(function (m) { m.pause() }) }
+  var slept = null
+  window.__ecrinQuiet = function () {
+    document.querySelectorAll('video,audio').forEach(function (m) {
+      if (!m.paused) slept = m
+      m.pause()
+    })
+  }
+  /** Site remontré : la vidéo en cours repart ; page préparée à l'avance : la première démarre. */
+  window.__ecrinWake = function () {
+    var first = slept === null && net === 'tiktok' && !window.__ecrinSeen
+    window.__ecrinSeen = 1
+    var m = slept && slept.isConnected ? slept : first ? document.querySelector('[data-e2e="feed-video"] video') : null
+    slept = null
+    if (m && m.paused) setTimeout(function () { if (m.isConnected && m.paused && !document.hidden) m.play().catch(function () {}) }, 250)
+  }
   window.__ecrinSet = function (c) {
     conf = c || {}
     off = {}

@@ -26,6 +26,7 @@ export interface Conf {
 }
 interface SocialPlugin {
   show(o: Rect & { net: Net; url: string; open: boolean; dark: boolean; conf: Conf }): Promise<void>
+  preload(o: Rect & { net: Net; url: string; dark: boolean; conf: Conf }): Promise<void>
   bounds(o: Rect): Promise<void>
   config(o: { net: Net; conf: Conf }): Promise<void>
   hide(): Promise<void>
@@ -38,6 +39,30 @@ interface SocialPlugin {
 }
 export const Social = registerPlugin<SocialPlugin>('Social')
 
+/** Les sites suivent le thème de l'appli. */
+export const darkNow = (theme: string) => (theme === 'light' ? false : theme === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : true)
+const LAST = 'youfree:lastNet'
+export const noteNet = (net: Net) => {
+  try {
+    localStorage.setItem(LAST, JSON.stringify({ net, at: Date.now() }))
+  } catch {
+    /* stockage plein */
+  }
+}
+/** Le réseau ouvert dernièrement est préparé en arrière-plan, en Wi-Fi seulement : au toucher, il est déjà là. */
+export async function preloadNet() {
+  if (!isNative()) return
+  let last: { net?: unknown; at?: number } | null = null
+  try {
+    last = JSON.parse(localStorage.getItem(LAST) || 'null')
+  } catch {
+    /* illisible */
+  }
+  const c = (navigator as { connection?: { type?: string; saveData?: boolean } }).connection
+  if (!last || !isNet(last.net) || Date.now() - (last.at ?? 0) > 7 * 86400_000 || c?.saveData || (c?.type && c.type !== 'wifi' && c.type !== 'ethernet')) return
+  if (location.hash.startsWith('#/social')) return
+  await Social.preload({ net: last.net, url: NETS[last.net].home, dark: darkNow(getSettings().theme), conf: confOf(last.net), x: 0, y: 48, w: innerWidth, h: innerHeight - 110, vw: innerWidth })
+}
 export const confOf = (net: Net): Conf => {
   const s = getSettings()
   return { off: arrange(net, s.layout?.[net]).hidden, picks: picksOf(s.socialPicks?.[net]).map((p) => p.sel) }

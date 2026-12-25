@@ -6,7 +6,7 @@ import { Sheet } from '../components/Sheet'
 import { ZoneEditor } from '../components/ZoneEditor'
 import { useZone } from '../lib/layout'
 import { isNative } from '../lib/nativeFetch'
-import { confOf, isNet, NETS, pageOf, savePicks, Social as Pane, type Net } from '../lib/social'
+import { confOf, darkNow, isNet, NETS, noteNet, pageOf, savePicks, Social as Pane, type Net } from '../lib/social'
 import { useSettings, type SocialPick } from '../lib/storage'
 import { connectTikTok, disconnectTikTok, useTikTok } from '../lib/tiktok'
 import { toast } from '../lib/toast'
@@ -36,7 +36,7 @@ function Site({ net }: { net: Net }) {
   const box = useRef<HTMLDivElement>(null)
   const opened = useRef('')
   const picks = s.socialPicks?.[net] ?? []
-  const dark = s.theme === 'light' ? false : s.theme === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : true
+  const dark = darkNow(s.theme)
   const native = isNative()
 
   const rect = () => {
@@ -64,6 +64,7 @@ function Site({ net }: { net: Net }) {
   }, [native, covered, show])
   useEffect(() => {
     if (!native) return
+    noteNet(net)
     void import('../lib/music').then((m) => m.pauseMusic())
     const fail = Pane.addListener('fail', (o) => o.net === net && setFailed(true))
     // La page peut déjà être retirée quand la taille change : rien à placer.

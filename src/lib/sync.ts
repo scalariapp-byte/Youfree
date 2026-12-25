@@ -6,6 +6,7 @@ import { accountNow, readSubs, withAccount, YtError, ytPlaylists } from './googl
 import { getLiked, getLocalSubs, getPlaylists, getSettings, getWatchLater, replaceList, saveSettings, updatePlaylist, upsertPlaylist, type LocalChannel, type LocalPlaylist, type PlaylistTrack, type StoredVideo } from './storage'
 import { cancelLikes, likeBase, likesWaiting, setLikeBase } from './likes'
 import { toast } from './toast'
+import { forget } from './useAsync'
 
 export type Kind = 'subs' | 'likes' | 'lists'
 /** Ce que YouTube contenait à la dernière lecture : sépare « ajouté là-bas » de « retiré ici ». */
@@ -242,6 +243,7 @@ export function wipe(kind: Kind, onYouTube: boolean) {
   if (kind === 'likes') cancelLikes()
   replaceList(LISTS[kind], [])
   if (onYouTube && who) {
+    forget('yt:')
     if (!linked) setBase({ ...EMPTY, who })
     setJobs([...jobs.filter((j) => j.kind !== kind), { who, act: 'wipe', kind, ids: linked ? [...first] : [], done: 0, failed: 0, tried: [] }])
     void run()
@@ -366,6 +368,7 @@ export async function run() {
           }
           const what = { subs: 'abonnements', likes: 'J’aime', lists: 'playlists' }[j.kind]
           toast(`YouTube : ${j.done} ${what} ${j.act === 'wipe' ? 'supprimés' : 'envoyés'}${j.failed ? `, ${j.failed} refusé${j.failed > 1 ? 's' : ''}` : ''}`)
+          forget('yt:')
           setJobs(jobs.slice(1))
           continue
         }

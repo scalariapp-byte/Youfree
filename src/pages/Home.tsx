@@ -11,7 +11,7 @@ import { Empty, ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
 import { useAllSubs } from '../lib/useSubs'
 import { useHistory, useSettings, useBlocked } from '../lib/storage'
-import { getAccountVideos, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts } from '../lib/youtube'
+import { applyFilters, getAccountVideos, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts } from '../lib/youtube'
 import type { Video } from '../lib/youtube'
 import { useAccount } from '../lib/google'
 import { INTERESTS } from '../lib/interests'
@@ -107,7 +107,8 @@ export function Home() {
   const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(settings.interests, 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
 
 
-  const subs = splitShorts(feed.data ?? [])
+  // Chaîne ou sujet masqué depuis la dernière lecture : jamais montré, même depuis la copie gardée.
+  const subs = splitShorts(applyFilters(feed.data ?? []))
   // Abonnements : 3 vidéos max par chaîne, chaînes en alternance, 12 au total (rangée compacte).
   const subsMix = (() => {
     const by = new Map<string, Video[]>()
@@ -134,8 +135,8 @@ export function Home() {
       /* stockage plein : l'accueil fonctionne sans cette copie */
     }
   }, [fresh])
-  const pop = splitShorts(shuffle(onlyLang(popular.data?.videos ?? (cat ? [] : last), settings.lang)))
-  const shelf = settings.showShorts ? onlyLang([...subs.shorts, ...pop.shorts, ...(shorts.data?.videos ?? [])], settings.lang).filter((v, i, a) => a.findIndex((x) => x.id === v.id) === i) : []
+  const pop = splitShorts(shuffle(onlyLang(applyFilters(popular.data?.videos ?? (cat ? [] : last)), settings.lang)))
+  const shelf = settings.showShorts ? onlyLang([...subs.shorts, ...pop.shorts, ...applyFilters(shorts.data?.videos ?? [])], settings.lang).filter((v, i, a) => a.findIndex((x) => x.id === v.id) === i) : []
 
   const first = pop.videos.slice(0, 4).map((v) => v.id).join(',')
   useEffect(() => {
@@ -197,6 +198,11 @@ export function Home() {
           <Link to="/settings?pane=interests" className="chip" aria-label="Modifier mes goûts">
             <Icon name="plus" size={16} />
           </Link>
+        </div>
+      )}
+      {(popular.old || (popular.error && pop.videos.length > 0)) && (
+        <div className="notice error" role="status">
+          {navigator.onLine ? 'YouTube ne répond pas' : 'Hors connexion'} : voici les vidéos de la dernière fois.
         </div>
       )}
       {shown.length ? shown : (

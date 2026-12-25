@@ -111,6 +111,12 @@ final class SocialPane {
         CookieManager cm = WebProfiles.cookies();
         if (cm != null) cm.setAcceptThirdPartyCookies(w, true);
         w.setWebChromeClient(new WebChromeClient() {
+            /** Sans image, Android met une grosse flèche grise sur chaque vidéo qui charge. */
+            @Override
+            public android.graphics.Bitmap getDefaultVideoPoster() {
+                return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
+            }
+
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 host.choose(cb, p);
@@ -159,16 +165,62 @@ final class SocialPane {
     }
 
     static void show(Activity a, WebView page, String net, String url, boolean open, boolean night, String js, String conf, float x, float y, float w, float h, float vw, Host host) {
+        frame(a, page, night);
+        Site s = site(a, net, js, host);
+        config(net, js, conf);
+        for (Map.Entry<String, Site> e : sites.entrySet()) {
+            boolean on = e.getKey().equals(net);
+            WebView v = e.getValue().web;
+            v.setVisibility(on ? View.VISIBLE : View.GONE);
+            if (on) {
+                v.onResume();
+                v.evaluateJavascript("window.__ecrinWake&&window.__ecrinWake()", null);
+            } else quiet(v);
+        }
+        current = net;
+        bounds(page, x, y, w, h, vw);
+        box.setVisibility(View.VISIBLE);
+        if (open || !s.loaded) {
+            s.loaded = true;
+            s.web.loadUrl(url);
+        }
+    }
+
+    /** Page préparée sans être montrée : au toucher, elle est déjà là. Seulement pour un compte connecté. */
+    static void preload(Activity a, WebView page, String net, String url, boolean night, String js, String conf, float x, float y, float w, float h, float vw, Host host) {
+        if (box != null || !logged(net)) return;
+        frame(a, page, night);
+        box.setVisibility(View.INVISIBLE);
+        Site s = site(a, net, js, host);
+        config(net, js, conf);
+        bounds(page, x, y, w, h, vw);
+        s.loaded = true;
+        s.web.loadUrl(url);
+        // Chargée : elle ne travaille plus tant qu'on ne l'ouvre pas.
+        s.web.postDelayed(() -> {
+            if (sites.get(net) == s && !showing()) quiet(s.web);
+        }, 20000);
+    }
+
+    private static void frame(Activity a, WebView page, boolean night) {
         if (night != dark || (box != null && box.getContext() != a)) destroy();
         dark = night;
-        if (box == null) {
-            box = new FrameLayout(a);
-            ((ViewGroup) page.getParent()).addView(box);
-        }
+        if (box != null) return;
+        box = new FrameLayout(a);
+        ((ViewGroup) page.getParent()).addView(box);
+    }
+
+    /** Trois sites gardés sur un téléphone à grande mémoire, deux sinon. */
+    private static int room(Activity a) {
+        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+        ((android.app.ActivityManager) a.getSystemService(android.content.Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
+        return m.totalMem > 5_500_000_000L ? 3 : 2;
+    }
+
+    private static Site site(Activity a, String net, String js, Host host) {
         Site s = sites.get(net);
         if (s == null) {
-            // Deux sites gardés au plus : le téléphone n'a pas à porter trois grosses pages.
-            if (sites.size() >= 2) for (String k : new HashSet<>(sites.keySet())) if (!k.equals(current)) drop(k);
+            if (sites.size() >= room(a)) for (String k : new HashSet<>(sites.keySet())) if (!k.equals(current)) drop(k);
             s = new Site();
             s.web = new WebView(themed(a));
             sites.put(net, s);
@@ -211,20 +263,7 @@ final class SocialPane {
             });
             box.addView(s.web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
-        config(net, js, conf);
-        for (Map.Entry<String, Site> e : sites.entrySet()) {
-            boolean on = e.getKey().equals(net);
-            e.getValue().web.setVisibility(on ? View.VISIBLE : View.GONE);
-            if (on) e.getValue().web.onResume();
-            else quiet(e.getValue().web);
-        }
-        current = net;
-        bounds(page, x, y, w, h, vw);
-        box.setVisibility(View.VISIBLE);
-        if (open || !s.loaded) {
-            s.loaded = true;
-            s.web.loadUrl(url);
-        }
+        return s;
     }
 
     private static void inject(Site s, String net, String js) {
@@ -276,7 +315,9 @@ final class SocialPane {
 
     static void resume() {
         Site s = sites.get(current);
-        if (showing() && s != null) s.web.onResume();
+        if (!showing() || s == null) return;
+        s.web.onResume();
+        s.web.evaluateJavascript("window.__ecrinWake&&window.__ecrinWake()", null);
     }
 
     static WebView web(String net) {

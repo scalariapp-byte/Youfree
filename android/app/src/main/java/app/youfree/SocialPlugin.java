@@ -87,6 +87,17 @@ public class SocialPlugin extends Plugin implements SocialPane.Host {
     }
 
     @PluginMethod
+    public void preload(PluginCall call) {
+        String net = call.getString("net", ""), url = call.getString("url", "");
+        getActivity().runOnUiThread(() -> {
+            if (WebProfiles.supported() && SocialPane.known(net, url))
+                SocialPane.preload(getActivity(), bridge.getWebView(), net, url, Boolean.TRUE.equals(call.getBoolean("dark", true)), js, conf(call),
+                    f(call, "x"), f(call, "y"), f(call, "w"), f(call, "h"), f(call, "vw"), this);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
     public void bounds(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             SocialPane.bounds(bridge.getWebView(), f(call, "x"), f(call, "y"), f(call, "w"), f(call, "h"), f(call, "vw"));

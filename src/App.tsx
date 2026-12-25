@@ -21,8 +21,9 @@ const Artist = lazy(() => import('./pages/Artist').then((m) => ({ default: m.Art
 const Social = lazy(() => import('./pages/Social').then((m) => ({ default: m.Social })))
 const Diagnostic = lazy(() => import('./pages/Diagnostic').then((m) => ({ default: m.Diagnostic })))
 
-// Précharge les pages les plus utilisées dès que l'accueil est affiché.
+// Précharge les pages dès que l'accueil est affiché.
 setTimeout(() => [import('./pages/Watch'), import('./pages/Shorts'), import('./pages/Search')].forEach((p) => p.catch(() => {})), 1500)
+setTimeout(() => [import('./pages/Social'), import('./pages/Library'), import('./pages/Subscriptions'), import('./pages/Music'), import('./pages/Channel')].forEach((p) => p.catch(() => {})), 2500)
 
 /** Une page neuve par vidéo ou artiste : rien ne reste de l'élément précédent (titre, J'aime, suite…). */
 function WatchPage() {

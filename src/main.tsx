@@ -12,11 +12,8 @@ import '@fontsource-variable/bricolage-grotesque/wght.css'
 import './styles.css'
 import './design.css'
 
-// Cache des pages vidé à chaque ouverture (réglages, historique, abonnements et traductions conservés).
+// Les pages de la dernière fois restent affichées pendant que les nouvelles arrivent (voir useAsync) : plus d'attente à l'ouverture.
 try {
-  Object.keys(localStorage)
-    .filter((k) => k.startsWith('youfree:cache:') || k === 'youfree:homeLast')
-    .forEach((k) => localStorage.removeItem(k))
   sessionStorage.clear()
 } catch {
   /* stockage indisponible */
@@ -31,6 +28,7 @@ import('./lib/google')
   .then(() => import('./lib/sync'))
   .then((m) => m.syncIfDue())
   .catch(() => {})
+import('./lib/ahead').then((a) => a.startAhead())
 import('./lib/notify').then((n) => n.startNotifications())
 // Musique restée en route après la fermeture de la fenêtre : on la reprend ici.
 import('./lib/background').then((b) => b.resumeFromClosed())

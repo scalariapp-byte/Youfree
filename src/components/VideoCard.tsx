@@ -2,7 +2,7 @@ import { Children, memo, useState } from 'react'
 import { VideoMenu } from './VideoActions'
 import { Link } from 'react-router-dom'
 import { getVideos, type Video } from '../lib/youtube'
-import { prefetch } from '../lib/useAsync'
+import { prefetch, seedCache } from '../lib/useAsync'
 import { getStreams } from '../lib/stream'
 import { canUseLocal } from '../lib/nativeFetch'
 import { isSlow } from '../lib/net'
@@ -57,7 +57,7 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, on
     [full && full.views ? `${compact(full.views)} vues` : '', full?.publishedAt ? ago(full.publishedAt) : ''].filter(Boolean).join(' · ')
 
   return (
-    <article className="card" onPointerDown={() => warm(video.id)} onPointerMove={cancelWarm} onPointerCancel={cancelWarm}>
+    <article className="card" onPointerDown={() => (full && !full.isShort && seedCache(`v:${video.id}`, full), warm(video.id))} onPointerMove={cancelWarm} onPointerCancel={cancelWarm}>
       <Link to={`/watch/${video.id}${resume ? `?t=${resume}` : ''}`} className="thumb" viewTransition>
         <Thumb id={video.id} fallback={video.thumbnail} />
         {full?.live ? <span className="badge live">EN DIRECT</span> : video.durationSec > 0 && <span className="badge">{duration(video.durationSec)}</span>}
