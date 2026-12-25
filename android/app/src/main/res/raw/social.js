@@ -33,12 +33,14 @@
       stories: 'div[role="menu"]:has(a[href^="/stories/"]),div:has(> ul a[href^="/stories/"])',
       reels: 'a[href="/reels/"]', search: 'a[href="/explore/"]', messages: 'a[href^="/direct/"]', live: 'a[href*="/live/"]',
       shop: 'a[href*="/shop"]',
+      app: 'a[href^="intent:"],a[href*="play.google.com/store/apps"]',
     },
     facebook: {
       stories: 'a[href*="/stories/"],[data-tracking-duration-id]:has([aria-label*="tory"])',
       reels: '[role="button"][aria-label*="Reels"],a[href*="/reel"]',
       shop: 'a[href*="/marketplace"],[role="button"][aria-label*="Marketplace"]',
       live: 'a[href*="/live"],a[href*="/watch/live"]',
+      app: 'a[href^="intent:"],a[href*="play.google.com/store/apps"]',
     },
   }
   // L'icône est dans un bouton : c'est lui qui part, pas seulement le dessin.
@@ -112,6 +114,38 @@
     return false
   }
   var OPENAPP = /^(ouvrir l.appli(cation)?|ouvrir (instagram|tiktok|facebook)|utiliser l.appli(cation)?|open app|use the app|t[ée]l[ée]charger l.appli(cation)?|t[ée]l[ée]chargez facebook pour android.*)$/i
+  /** « Ouvrir l'appli » : la fenêtre qui le propose est fermée par sa croix, la bande qui le porte part en entier. */
+  function noApp(b) {
+    b.setAttribute('data-ecrin', 'gone')
+    if (net === 'tiktok') return
+    var box = b.closest('[role="dialog"],[aria-modal="true"]')
+    if (box) {
+      // Une fenêtre où l'on écrit (connexion, message) n'est jamais fermée.
+      if (box.__ecrinShut || box.querySelector('input,textarea')) return
+      box.__ecrinShut = true
+      // La page peut s'afficher avant de répondre au toucher : quelques essais, tant que la fenêtre est là.
+      var left = 3
+      var shut = function () {
+        if (!off.app || !box.isConnected || !box.getClientRects().length) return
+        var x = null
+        for (var e = box, i = 0; !x && e && e !== document.body && i < 8; e = e.parentElement, i++) x = e.querySelector('[aria-label="Fermer"],[aria-label="Close"]')
+        if (!x) return
+        // La croix ne répond pas : la fenêtre, avec son voile gris, est masquée.
+        if (!left--) { (box.closest('.fixed-container') || box).setAttribute('data-ecrin', 'gone'); return }
+        x = x.closest('button,[role="button"]') || x
+        x.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }))
+        setTimeout(shut, 700)
+      }
+      shut()
+      return
+    }
+    var text = (b.textContent || '').trim(), top = null
+    for (var e = b.parentElement; e && e !== document.body; e = e.parentElement) {
+      if ((e.textContent || '').trim() !== text || e.getBoundingClientRect().height > 90) break
+      top = e
+    }
+    if (top) top.setAttribute('data-ecrin', 'gone')
+  }
   function sweep() {
     var i, l
     if (net === 'instagram' || net === 'facebook') {
@@ -124,7 +158,7 @@
       }
       if (off.app) {
         l = document.querySelectorAll('a,button,[role="button"]')
-        for (i = 0; i < l.length; i++) if (OPENAPP.test((l[i].textContent || '').trim())) l[i].setAttribute('data-ecrin', 'gone')
+        for (i = 0; i < l.length; i++) if (OPENAPP.test((l[i].textContent || '').trim())) noApp(l[i])
       }
     }
     var b = BUTTON[net] || {}
