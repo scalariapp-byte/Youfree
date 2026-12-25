@@ -4,6 +4,7 @@ import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
 import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
 import { MyChannelPane } from '../components/MyChannel'
+import { MyYouTube } from '../components/MyYouTube'
 import { Playlists } from '../components/Playlists'
 import { Sheet } from '../components/Sheet'
 import { Icon } from '../components/Icon'
@@ -55,14 +56,13 @@ export function Library() {
     later: { icon: 'clock', color: '#ff9f0a', label: 'Plus tard', count: `${later.length} à voir` },
     liked: { icon: 'like', color: '#30d158', label: 'J’aime', count: `${liked.length} vidéo${liked.length > 1 ? 's' : ''}` },
     playlists: { icon: 'menu', color: '#bf5af2', label: 'Playlists', count: `${playlists.length} playlist${playlists.length > 1 ? 's' : ''}` },
-    yt: { icon: 'play', color: '#ff3b30', label: 'Playlists YouTube', count: acc?.name || 'Ton compte' },
+    yt: { icon: 'play', color: '#ff3b30', label: 'Mon YouTube', count: web ? acc?.name || 'Connecté' : 'Se connecter' },
     mine: { icon: 'user', color: '#64d2ff', label: 'Ma chaîne', count: myChannel ? myChannel.title : 'Ajouter' },
   }
   const asked = params.get('tab') ?? ''
-  const open = asked in tiles && (asked !== 'yt' || web) ? (asked as Tab) : null
+  const open = asked in tiles ? (asked as Tab) : null
   const order = lz.keys.filter((k): k is Tab => k in tiles)
-  // Les playlists de ton compte YouTube, juste après les playlists de l'appli.
-  if (web) order.splice(Math.max(0, order.indexOf('playlists')) + 1, 0, 'yt')
+  order.unshift('yt')
   const nq = norm(q.trim())
   const match = (v: { title: string; channelTitle?: string }) => !nq || norm(`${v.title} ${v.channelTitle ?? ''}`).includes(nq)
 
@@ -100,7 +100,7 @@ export function Library() {
         )}
         {open === 'mine' && <MyChannelPane />}
         {open === 'playlists' && <Playlists open={params.get('p')} onOpen={(id) => (id ? setParams({ tab: 'playlists', p: id }, { state: { pushed: true } }) : pushed ? nav(-1) : setParams({ tab: 'playlists' }, { replace: true }))} />}
-        {open === 'yt' && <YtPlaylists />}
+        {open === 'yt' && <MyYouTube playlists={<YtPlaylists />} />}
         {open === 'history' &&
           (history.length ? (
             byPeriod(history.filter(match)).map(([label, list]) => (
@@ -166,15 +166,22 @@ export function Library() {
 
   return (
     <div className="page lib">
-      <h1 className="page-title">Bibliothèque</h1>
+      <div className="lib-head">
+        <h1 className="page-title">Bibliothèque</h1>
+        <Link to="/settings" className="icon-btn" aria-label="Réglages">
+          <Icon name="settings" />
+        </Link>
+      </div>
       <div className="lib-tiles">
         {order.map((k) => (
           <button key={k} className="lib-tile" onClick={() => setOpen(k)}>
-            <span className="lib-ico" style={{ background: tiles[k].color }}>
+            <span className="lib-ico" style={{ ['--c' as string]: tiles[k].color }}>
               <Icon name={tiles[k].icon} size={20} />
             </span>
-            <strong>{tiles[k].label}</strong>
-            <small>{tiles[k].count}</small>
+            <span className="lib-text">
+              <strong>{tiles[k].label}</strong>
+              <small>{tiles[k].count}</small>
+            </span>
           </button>
         ))}
       </div>

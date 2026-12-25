@@ -20,7 +20,7 @@ export const ZONES = {
     label: 'Réglages › L’essentiel',
     items: [['dark', 'Mode sombre'], ['oled', 'Noir pur (OLED)'], ['shorts', 'Afficher les Shorts'], ['translate', 'Traduire en français'], ['lang', 'Seulement ma langue'], ['ai', 'Masquer les vidéos IA'], ['bait', 'Masquer les putaclics'], ['hate', 'Masquer humiliation et haine'], ['politics', 'Masquer la politique'], ['notifs', 'Notifications'], ['saver', 'Économie de données'], ['update', 'Mises à jour']],
   },
-  search: { label: 'Raccourcis de la recherche', items: [['filters', 'Filtres'], ['kind', 'Vidéos / Shorts / Tout'], ['popular', 'Populaires'], ['recent', 'Récentes']] },
+  search: { label: 'Raccourcis de la recherche', items: [['filters', 'Filtres'], ['kind', 'Vidéos / Shorts / Tout'], ['exact', 'Mots exacts'], ['popular', 'Populaires'], ['recent', 'Récentes']] },
 } as const satisfies Record<string, { label: string; items: readonly (readonly [string, string])[]; fixed?: boolean }>
 
 export type Zone = keyof typeof ZONES

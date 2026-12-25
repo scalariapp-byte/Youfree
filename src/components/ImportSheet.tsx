@@ -102,7 +102,7 @@ export function ImportSheet({ open, onClose }: { open: boolean; onClose: () => v
                     toast(`${r.done} playlists YouTube récupérées${r.failed.length ? `, ${r.failed.length} illisibles` : ''}`)
                     close()
                   })
-                : (close(), nav('/settings?pane=google'))
+                : (close(), nav('/library?tab=yt'))
             }
           >
             <span className="imp-ico" style={{ background: '#ff3b30', color: '#fff' }}>

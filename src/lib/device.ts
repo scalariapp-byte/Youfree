@@ -104,7 +104,10 @@ export async function autoBackup(force = false): Promise<string | null> {
   const every = s.autoBackup === 'weekly' ? 7 * 864e5 : 864e5
   if (!force && Date.now() - (s.lastBackup || 0) < every) return null
   const files = registerPlugin<{ saveText(o: { name: string; text: string; folder?: string }): Promise<{ path: string }> }>('YoutmusicDownloader')
-  const name = `vidzik-sauvegarde-auto-${new Date().toISOString().slice(0, 10)}.json`
+  // Un fichier par compte.
+  const { currentProfile } = await import('./profiles')
+  const who = currentProfile().id === 'main' ? '' : `${currentProfile().name.replace(/[^\p{L}\p{N}]+/gu, '-')}-`
+  const name = `vidzik-sauvegarde-auto-${who}${new Date().toISOString().slice(0, 10)}.json`
   const r = await files.saveText({ name, text: exportAll(), folder: s.folderUri || undefined })
   saveSettings({ lastBackup: Date.now() })
   return r.path

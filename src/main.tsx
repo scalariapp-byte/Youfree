@@ -5,9 +5,12 @@ import { Crash } from './components/Crash'
 import './lib/log'
 import { startAutoUpdate } from './lib/update'
 import { seedBlacklist } from './lib/topics'
+import { resumeSwitch } from './lib/profiles'
 import { warmUp } from './lib/youtube'
 import '@fontsource-variable/inter/opsz.css'
+import '@fontsource-variable/bricolage-grotesque/wght.css'
 import './styles.css'
+import './design.css'
 
 // Cache des pages vidé à chaque ouverture (réglages, historique, abonnements et traductions conservés).
 try {
@@ -18,6 +21,7 @@ try {
 } catch {
   /* stockage indisponible */
 }
+void resumeSwitch()
 seedBlacklist()
 warmUp()
 startAutoUpdate()

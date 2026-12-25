@@ -14,6 +14,8 @@ export interface SearchOpts {
   audience: 'all' | 'adult' | 'family'
   myLang: boolean
   hideSeen: boolean
+  /** Seulement les vidéos qui contiennent toute la recherche. */
+  exact: boolean
 }
 export const DEFAULT_OPTS: SearchOpts = {
   kind: 'videos',
@@ -25,18 +27,19 @@ export const DEFAULT_OPTS: SearchOpts = {
   audience: 'all',
   myLang: false,
   hideSeen: false,
+  exact: false,
 }
 export const SHORTS_OPTS: SearchOpts = { ...DEFAULT_OPTS, kind: 'shorts' }
 
 /** Nombre de filtres actifs (badge du bouton Filtres). */
 export const activeCount = (o: SearchOpts, base: SearchOpts) =>
-  (['date', 'duration', 'sort', 'minViews', 'audience', 'myLang', 'hideSeen'] as const).filter((k) => o[k] !== base[k]).length + o.features.length + (o.kind !== base.kind ? 1 : 0)
+  (['date', 'duration', 'sort', 'minViews', 'audience', 'myLang', 'hideSeen', 'exact'] as const).filter((k) => o[k] !== base[k]).length + o.features.length + (o.kind !== base.kind ? 1 : 0)
 
 // Contenus pour enfants (exclus avec « Adultes ») / contenus pour adultes (exclus avec « Famille »).
 // (\b ne marche pas à côté d'une lettre accentuée : « bébé » n'était pas reconnu.)
 const KIDS = /(?<![\p{L}\d])(comptines?|enfants?|kids?|children|nursery|cartoons?|dessins? anim[ée]s?|b[ée]b[ée]s?|baby|maternelle|cocomelon|peppa|paw patrol|pat['’]? ?patrouille|t['’]?choupi|trotro|masha|lullaby|berceuse|toddler|preschool|jouets?|toys?|surprise eggs?|[œo]ufs? surprise)(?![\p{L}\d])/iu
 
-export function localFilter(list: Video[], o: SearchOpts, ctx: { seen: Set<string>; mine: (v: Video) => boolean }) {
+export function localFilter(list: Video[], o: SearchOpts, ctx: { seen: Set<string>; mine: (v: Video) => boolean; exact?: (v: Video) => boolean }) {
   return list.filter((v) => {
     const text = `${v.title} ${v.channelTitle}`
     if (o.kind === 'shorts' && !(v.isShort || (v.durationSec > 0 && v.durationSec <= 180))) return false
@@ -45,6 +48,7 @@ export function localFilter(list: Video[], o: SearchOpts, ctx: { seen: Set<strin
     if (o.minViews && !v.views && o.minViews >= 10000) return false
     if (o.audience === 'adult' && KIDS.test(text)) return false
     if (o.audience === 'family' && MATURE.test(text)) return false
+    if (o.exact && ctx.exact && !ctx.exact(v)) return false
     if (o.hideSeen && ctx.seen.has(v.id)) return false
     if (o.myLang && !ctx.mine(v)) return false
     return true

@@ -4,6 +4,7 @@ import { askPermission } from '../lib/notify'
 import { LANGS } from '../lib/i18n'
 import { saveSettings, useSettings } from '../lib/storage'
 import { InterestPicker } from '../components/InterestPicker'
+import { currentProfile, endQuickStart, isQuickStart } from '../lib/profiles'
 import { Icon } from '../components/Icon'
 import { GoogleConnect } from '../components/GoogleAccount'
 
@@ -40,11 +41,16 @@ function Pick<T extends string | number>({ label, value, set, options }: { label
 
 export function Welcome() {
   const s = useSettings()
-  const [step, setStep] = useState(0)
+  // Nouveau compte : seulement les goûts et la connexion YouTube (l'apparence est déjà réglée).
+  const [quick] = useState(isQuickStart)
+  const seq = quick ? [2, 8, 9] : Array.from({ length: STEPS }, (_, i) => i)
+  const [at, setStep] = useState(0)
+  const step = seq[at]
+  const last = at === seq.length - 1
   const [dir, setDir] = useState(1)
   const [interests, setInterests] = useState<string[]>(s.interests)
-  const go = (n: number) => (setDir(n > step ? 1 : -1), setStep(n))
-  const finish = () => saveSettings({ interests, onboarded: true })
+  const go = (n: number) => (setDir(n > at ? 1 : -1), setStep(n))
+  const finish = () => (endQuickStart(), saveSettings({ interests, onboarded: true }))
 
   return (
     <div className="welcome">
@@ -53,14 +59,14 @@ export function Welcome() {
         <span />
         <span />
       </div>
-      {step > 0 && step < STEPS - 1 && (
+      {(at > 0 || quick) && !last && (
         <button className="welcome-skip" onClick={finish}>
           Passer
         </button>
       )}
       <div className="welcome-dots">
-        {Array.from({ length: STEPS }, (_, i) => (
-          <i key={i} className={i === step ? 'on' : i < step ? 'done' : ''} />
+        {seq.map((k, i) => (
+          <i key={k} className={i === at ? 'on' : i < at ? 'done' : ''} />
         ))}
       </div>
 
@@ -114,7 +120,7 @@ export function Welcome() {
 
         {step === 2 && (
           <>
-            <h2>Qu’est-ce qui t’intéresse ?</h2>
+            <h2>{quick ? `${currentProfile().name}, qu’est-ce qui t’intéresse ?` : 'Qu’est-ce qui t’intéresse ?'}</h2>
             <p className="lead">Sois précis : ton accueil et tes Shorts seront composés avec. Modifiable dans les paramètres.</p>
             <InterestPicker value={interests} onChange={setInterests} instant />
           </>
@@ -219,15 +225,15 @@ export function Welcome() {
       </div>
 
       <div className="welcome-nav">
-        {step > 0 ? (
-          <button className="btn ghost" onClick={() => go(step - 1)}>
+        {at > 0 ? (
+          <button className="btn ghost" onClick={() => go(at - 1)}>
             Retour
           </button>
         ) : (
           <span />
         )}
-        {step < STEPS - 1 ? (
-          <button className="btn big" onClick={() => go(step + 1)}>
+        {!last ? (
+          <button className="btn big" onClick={() => go(at + 1)}>
             {step === 0 ? 'C’est parti' : 'Continuer'}
           </button>
         ) : (

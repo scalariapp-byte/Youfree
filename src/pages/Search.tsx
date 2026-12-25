@@ -7,6 +7,7 @@ import { Infinite } from '../components/Infinite'
 import { FilterButton, FiltersSheet } from '../components/SearchFilters'
 import { searchPlus, splitShorts, type SearchCursor, type Video } from '../lib/youtube'
 import { cachedSearch, shortsOf } from '../lib/searchCache'
+import { parseQuery } from '../lib/relevance'
 import { Icon } from '../components/Icon'
 import { DEFAULT_OPTS, type SearchOpts } from '../lib/searchPlus'
 
@@ -111,6 +112,17 @@ function ShortsShelf({ list, done, more }: { list: Video[]; done: boolean; more:
   )
 }
 
+/** Place de la première vidéo qui ne contient pas toute la recherche (après au moins une exacte). */
+const nearFrom = (l: Video[]) => {
+  const i = l.findIndex((v) => !v.exact)
+  return i > 0 ? i : -1
+}
+const Near = ({ q }: { q: string }) => (
+  <h3 className="near-head">
+    Proches de « {q} »
+  </h3>
+)
+
 export function Search() {
   const [params] = useSearchParams()
   const q = params.get('q') ?? ''
@@ -130,6 +142,7 @@ export function Search() {
     }
   }
   const split = splitShorts(items)
+  const strict = parseQuery(q).strict && !opts.exact
   const shelf = (() => {
     const ids = new Set<string>()
     return [...split.shorts, ...shorts.items].filter((v) => !ids.has(v.id) && (ids.add(v.id), true))
@@ -158,6 +171,10 @@ export function Search() {
           </button>
         ))}
               </>
+            ) : k === 'exact' ? (
+        <button className={`chip ${opts.exact ? 'on' : ''}`} onClick={() => apply({ ...opts, exact: !opts.exact })}>
+          Exact
+        </button>
             ) : k === 'popular' ? (
         <button className={`chip ${opts.sort === 'popularity' ? 'on' : ''}`} onClick={() => apply({ ...opts, sort: opts.sort === 'popularity' ? 'relevance' : 'popularity' })}>
           Populaires
@@ -180,8 +197,11 @@ export function Search() {
           {opts.kind === 'shorts' ? (
             split.shorts.length > 0 && (
               <div className="shorts-grid search-shorts">
-                {split.shorts.map((v) => (
-                  <ShortCard key={v.id} video={v} list={split.shorts} />
+                {split.shorts.map((v, i) => (
+                  <Fragment key={v.id}>
+                    {strict && nearFrom(split.shorts) === i && <Near q={q} />}
+                    <ShortCard video={v} list={split.shorts} />
+                  </Fragment>
                 ))}
               </div>
             )
@@ -190,12 +210,24 @@ export function Search() {
           )}
           {split.videos.length > 0 && (
             <VideoGrid>
-              {split.videos.map((v) => (
-                <VideoCard key={v.id} video={v} />
+              {split.videos.map((v, i) => (
+                <Fragment key={v.id}>
+                  {strict && nearFrom(split.videos) === i && <Near q={q} />}
+                  <VideoCard video={v} />
+                </Fragment>
               ))}
             </VideoGrid>
           )}
-          {done && items.length === 0 && shelf.length === 0 && <p className="muted">Aucun résultat avec ces filtres.</p>}
+          {done && items.length === 0 && shelf.length === 0 && (
+            <p className="muted">
+              Aucun résultat avec ces filtres.{' '}
+              {opts.exact && (
+                <button className="link" onClick={() => apply({ ...opts, exact: false })}>
+                  Voir aussi les vidéos proches
+                </button>
+              )}
+            </p>
+          )}
           {done && items.length > 0 && <p className="muted end-note">Fin des résultats.</p>}
           <Infinite hasMore={!done} onMore={more} />
         </>

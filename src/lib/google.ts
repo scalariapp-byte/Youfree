@@ -48,6 +48,8 @@ interface WebLoginPlugin {
   login(): Promise<void>
   logout(): Promise<void>
   cookies(): Promise<{ cookie: string }>
+  /** Ouvre youtube.com sans l'afficher : le site renouvelle la session. */
+  refresh(): Promise<void>
 }
 const WebLogin = registerPlugin<WebLoginPlugin>('WebLogin')
 const COOKIE = 'youfree:ytcookie'
@@ -174,6 +176,10 @@ export async function connectWeb() {
   const acc = await loadIdentities(before)
   // Autre compte que le précédent : ses J'aime en attente ne partent pas sur celui-ci.
   if (before && before.channelId !== acc.channelId) (await import('./likes')).forgetLikes()
+  // Le compte de l'appli porte la chaîne reliée, et récupère ses abonnements.
+  const p = await import('./profiles')
+  p.editProfile(p.currentProfile().id, { yt: { name: acc.name, avatar: acc.avatar } })
+  void syncSubs().catch(() => {})
   // Ta chaîne devient « Ma chaîne » dans la Bibliothèque.
   if (acc.channelId) {
     const { saveSettings, getSettings } = await import('./storage')
@@ -197,7 +203,10 @@ async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>)
       if (status === 401) {
         // Rien n'a été fait : session recréée avec les cookies du moment, puis un seul nouvel essai.
         webClient = null
-        if (!again) continue
+        if (!again) {
+          await WebLogin.refresh().catch(() => {})
+          continue
+        }
         if (account) set({ ...account, expired: true })
         import('./log').then((l) => l.log('compte', `Session refusée`))
         throw new YtError(LOST, 401)
@@ -299,6 +308,8 @@ export async function disconnect() {
   ;(await import('./likes')).forgetLikes()
   if (token) await Native.clearToken({ token }).catch(() => {})
   token = ''
+  const p = await import('./profiles')
+  p.editProfile(p.currentProfile().id, { yt: undefined })
   set(null)
 }
 
@@ -373,4 +384,45 @@ export async function addToYtPlaylist(playlistId: string, videoId: string) {
 }
 export async function createYtPlaylist(title: string, videoId: string, privacy: 'PRIVATE' | 'UNLISTED' | 'PUBLIC' = 'PRIVATE') {
   await web((y) => y.playlist.create(title, [videoId], privacy))
+}
+
+// ---- Contenu du compte
+/** Chaînes trouvées dans une réponse de YouTube, et jeton de la page suivante. */
+export function readChannels(json: any) {
+  const found = new Map<string, { id: string; title: string; thumbnail: string }>()
+  let next = ''
+  const t = (x: any) => x?.simpleText ?? x?.content ?? x?.runs?.map((r: any) => r.text).join('') ?? ''
+  const walk = (o: any, d = 0) => {
+    if (!o || typeof o !== 'object' || d > 60) return
+    const c = o.channelRenderer ?? o.gridChannelRenderer
+    if (c?.channelId) {
+      const th = c.thumbnail?.thumbnails ?? []
+      const url = String(th[th.length - 1]?.url ?? '')
+      if (!found.has(c.channelId)) found.set(c.channelId, { id: c.channelId, title: t(c.title), thumbnail: url.startsWith('//') ? 'https:' + url : url })
+      return
+    }
+    const token = o.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token
+    if (token) next = token
+    for (const v of Object.values(o)) walk(v, d + 1)
+  }
+  walk(json)
+  return { list: [...found.values()].filter((c) => c.title), next }
+}
+/** Ajoute à l'appli les abonnements de ta chaîne YouTube (rien n'est envoyé à YouTube). Renvoie leur nombre. */
+export async function syncSubs() {
+  const all: { id: string; title: string; thumbnail: string }[] = []
+  let next = ''
+  for (let page = 0; page < 20; page++) {
+    const r: any = await web((y) => y.actions.execute('/browse', { ...(next ? { continuation: next } : { browseId: 'FEchannels' }), parse: false }))
+    const c = readChannels(r.data ?? r)
+    all.push(...c.list)
+    if (!c.next || c.next === next || !c.list.length) break
+    next = c.next
+  }
+  ;(await import('./storage')).importLocalSubs(all)
+  return all.length
+}
+/** Une page du compte : recommandations, historique, abonnements récents. */
+export async function accountPage(kind: 'home' | 'history' | 'subs') {
+  return web(async (y) => (kind === 'home' ? y.getHomeFeed() : kind === 'history' ? y.getHistory() : y.getSubscriptionsFeed()) as Promise<any>)
 }

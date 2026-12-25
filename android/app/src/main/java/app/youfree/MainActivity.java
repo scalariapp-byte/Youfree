@@ -60,6 +60,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WebLoginPlugin.class);
         super.onCreate(savedInstanceState);
         if (getBridge() == null) return;
+        WebProfiles.start(this);
         // Accès offerts par Capacitor à toutes les pages intégrées, lecteurs tiers compris (écrire des cookies) : inutilisés ici.
         getBridge().getWebView().removeJavascriptInterface("CapacitorCookiesAndroidInterface");
         getBridge().getWebView().removeJavascriptInterface("CapacitorHttpAndroidInterface");

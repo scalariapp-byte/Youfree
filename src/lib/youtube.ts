@@ -23,6 +23,8 @@ export interface Video {
   live: boolean
   /** Format vertical court (Shorts). */
   isShort?: boolean
+  /** Résultat de recherche contenant toute la recherche. */
+  exact?: boolean
   channelAvatar?: string
 }
 
@@ -130,6 +132,9 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
   // Artiste exclu : tout serait filtré, on n'enchaîne pas les pages pour rien.
   if (namesArtist(q)) return { videos: [] }
   const { ytFilters, localFilter } = await import('./searchPlus')
+  const { parseQuery, relevance, isExact, rank, rephrase } = await import('./relevance')
+  const want = parseQuery(q)
+  const exact = (v: Video) => isExact(want, relevance(want, v))
   const l = await local()
   // Recherche « #mot » : d'abord la vraie page du hashtag, puis la recherche classique.
   const tags = q.match(/#[\p{L}\p{N}_]+/gu) ?? []
@@ -138,6 +143,7 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
   const watched = new Set([...getHistoryIds(), ...seenShortIds()])
   const lang = getSettings().lang
   const out: Video[] = []
+  const ctx = { seen: watched, mine: (v: Video) => langScore(`${v.title} ${v.channelTitle}`, lang) > 0, exact }
   // Plusieurs pages si les filtres en retirent beaucoup (au moins 8 résultats par chargement).
   for (let tries = 0; tries < 4 && out.length < 8; tries++) {
     const query = c.queries[c.qi] ?? q
@@ -155,7 +161,7 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
       // Une vidéo du hashtag qui ne contient pas les autres mots de la recherche est quand même gardée.
       const fresh = applyFilters(r.videos).filter((v) => !seen.has(v.id))
       fresh.forEach((v) => seen.add(v.id))
-      out.push(...localFilter(fresh, o, { seen: watched, mine: (v) => langScore(`${v.title} ${v.channelTitle}`, lang) > 0 }))
+      out.push(...localFilter(fresh, o, ctx))
       if (r.next) c.token = r.next
       else {
         c.tag = false
@@ -165,7 +171,13 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
     }
     const fresh = applyFilters(r.videos).filter((v) => !seen.has(v.id))
     fresh.forEach((v) => seen.add(v.id))
-    out.push(...localFilter(fresh, o, { seen: watched, mine: (v) => langScore(`${v.title} ${v.channelTitle}`, lang) > 0 }))
+    out.push(...localFilter(fresh, o, ctx))
+    // Première page : si peu de vidéos contiennent vraiment toute la recherche, on la reformule pour les trouver.
+    if (!cursor && !c.token && c.qi === 0 && c.variant === 0 && out.filter(exact).length < 8) {
+      const more = await Promise.all(rephrase(q).map((x) => l.searchRaw(x, ytFilters(o, 0)).then((y) => y.videos, () => [] as Video[])))
+      const extra = applyFilters(more.flat()).filter((v) => exact(v) && !seen.has(v.id) && seen.add(v.id))
+      out.push(...localFilter(extra, o, ctx))
+    }
     if (r.next) c.token = r.next
     else {
       // Plus de page : autre tri, puis recherches associées.
@@ -175,12 +187,13 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
         c.variant = 0
         if (c.queries.length === 1) c.queries = [q, ...(await l.suggest(q).catch(() => [] as string[])).filter((x) => x.toLowerCase() !== q.toLowerCase()).slice(0, 12)]
         c.qi++
-        if (c.qi >= c.queries.length) return { videos: out, cursor: undefined }
+        if (c.qi >= c.queries.length) return { videos: rank(want, out), cursor: undefined }
       }
     }
   }
   c.seen = [...seen].slice(-1500)
-  return { videos: o.sort === 'recent' ? out.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || '')) : out, cursor: c }
+  const sorted = o.sort === 'recent' ? out.sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || '')) : out
+  return { videos: rank(want, sorted), cursor: c }
 }
 const getHistoryIds = () => {
   try {
@@ -207,6 +220,11 @@ export const getComments = async (id: string) => (await local()).comments(id)
 export const getShorts = async (cat?: string, token?: string) => filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token))
 export const getOtherChannels = async (id: string) => (await local()).otherChannels(id)
 export const findChannels = async (q: string) => (await local()).searchChannels(q)
+/** Contenu du compte YouTube connecté, filtré comme le reste. */
+export const getAccountVideos = async (kind: 'home' | 'history' | 'subs', token?: string) => {
+  const r = await (await local()).accountVideos(kind, token)
+  return { videos: applyFilters(r.videos), next: r.next }
+}
 export const getChannelShorts = async (id: string) => (await local()).channelShorts(id)
 
 const FEED_CACHE = 'youfree:feed'

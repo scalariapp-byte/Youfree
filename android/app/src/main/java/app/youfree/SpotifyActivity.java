@@ -13,7 +13,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.webkit.CookieManager;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -116,6 +115,7 @@ public class SpotifyActivity extends Activity {
         root.addView(top);
 
         web = new WebView(this);
+        WebProfiles.attach(web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -125,7 +125,6 @@ public class SpotifyActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setBuiltInZoomControls(true);
         s.setDisplayZoomControls(false);
-        CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -292,7 +291,7 @@ public class SpotifyActivity extends Activity {
     @Override
     protected void onDestroy() {
         main.removeCallbacksAndMessages(null);
-        CookieManager.getInstance().flush();
+        if (WebProfiles.cookies() != null) WebProfiles.cookies().flush();
         if (web != null) web.destroy();
         super.onDestroy();
     }

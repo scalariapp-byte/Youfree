@@ -11,8 +11,11 @@ import { Empty, ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
 import { useAllSubs } from '../lib/useSubs'
 import { useHistory, useSettings, useBlocked } from '../lib/storage'
-import { getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts } from '../lib/youtube'
+import { getAccountVideos, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts } from '../lib/youtube'
 import type { Video } from '../lib/youtube'
+import { useAccount } from '../lib/google'
+import { INTERESTS } from '../lib/interests'
+import { Icon } from '../components/Icon'
 import { Onboarding } from './Onboarding'
 import { onlyLang } from '../lib/i18n'
 
@@ -58,6 +61,19 @@ async function forYou(interests: string[]) {
   return { videos: out, next: undefined }
 }
 
+/** Compte YouTube connecté : ses vraies recommandations d'abord, mêlées aux thèmes choisis dans l'appli. */
+async function personal(account: string, interests: string[]) {
+  const themes = interests.length ? forYou(interests) : getTrending()
+  if (!account) return themes
+  const [yt, th] = await Promise.all([getAccountVideos('home').then((r) => r.videos, () => [] as Video[]), themes.catch((e) => ({ videos: [] as Video[], error: e as Error }))])
+  if (!yt.length && 'error' in th) throw th.error
+  const out: Video[] = []
+  for (let i = 0, k = 0; i < yt.length || k < th.videos.length; ) {
+    out.push(...yt.slice(i, (i += 2)), ...th.videos.slice(k, ++k))
+  }
+  return { videos: out.filter((v, i) => out.findIndex((x) => x.id === v.id) === i), next: undefined }
+}
+
 function PopularFallback({ videos }: { videos: Video[] }) {
   return (
     <section>
@@ -79,12 +95,14 @@ export function Home() {
   const settings = useSettings()
   const blocked = useBlocked()
   const { all, loading } = useAllSubs()
-  const cat: string | undefined = undefined
+  const [cat, setCat] = useState<string | undefined>()
+  const acc = useAccount()
+  const mine = acc?.mode === 'web' && !acc.expired ? acc.channelId || 'moi' : ''
   const key = all.map((c) => c.id).join(',')
 
   const feed = useAsync(() => (all.length ? getSubscriptionFeed(all) : Promise.resolve([])), [key, blocked.length], `feed:${key}`)
   const mix = !cat && settings.interests.length > 0
-  const popular = useAsync(() => (mix ? forYou(settings.interests) : getTrending(cat)), [cat, settings.region, blocked.length, settings.interests.join('.')], `pop:${settings.lang}:${settings.region}:${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
+  const popular = useAsync(() => (cat ? getTrending(cat) : personal(mine, mix ? settings.interests : [])), [cat, mine, settings.region, blocked.length, settings.interests.join('.')], `pop:${settings.lang}:${settings.region}:${mine}:${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
   const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(settings.interests, 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
 
 
@@ -108,14 +126,14 @@ export function Home() {
   })()
   const fresh = popular.data?.videos
   useEffect(() => {
-    if (!fresh?.length) return
+    if (!fresh?.length || cat) return
     try {
       localStorage.setItem('youfree:homeLast', JSON.stringify(fresh.slice(0, 40)))
     } catch {
       /* stockage plein : l'accueil fonctionne sans cette copie */
     }
   }, [fresh])
-  const pop = splitShorts(shuffle(onlyLang(popular.data?.videos ?? last, settings.lang)))
+  const pop = splitShorts(shuffle(onlyLang(popular.data?.videos ?? (cat ? [] : last), settings.lang)))
   const shelf = settings.showShorts ? onlyLang([...subs.shorts, ...pop.shorts, ...(shorts.data?.videos ?? [])], settings.lang).filter((v, i, a) => a.findIndex((x) => x.id === v.id) === i) : []
 
   const first = pop.videos.slice(0, 4).map((v) => v.id).join(',')
@@ -131,7 +149,7 @@ export function Home() {
     subs: !cat && settings.sections.subs && (all.length > 0 || loading) && (
         <section key="n">
           <div className="section-head">
-            <h2>Nouveautés de tes abonnements</h2>
+            <h2>Abonnements</h2>
             <Link to="/subscriptions">Tout voir</Link>
           </div>
           {feed.error ? <ErrorBox error={feed.error} /> : !feed.data ? <Skeletons n={3} /> : (
@@ -145,7 +163,7 @@ export function Home() {
       ),
     popular: (cat || settings.sections.popular) && <section key="p">
         <div className="section-head">
-          <h2>{cat ? 'Populaire dans ce thème' : mix ? 'Pour toi' : 'Populaire en ce moment'}</h2>
+          <h2>{cat ? (INTERESTS.find((i) => i.key === cat)?.label ?? 'Ce thème') : mix ? 'Pour toi' : 'Populaire en ce moment'}</h2>
           <Link to="/trending">Explorer</Link>
         </div>
         {popular.error && !pop.videos.length ? <ErrorBox error={popular.error} /> : !pop.videos.length ? (popular.loading ? <Skeletons n={8} /> : <Empty>Aucune vidéo avec tes filtres et tes centres d’intérêt.</Empty>) : (
@@ -160,7 +178,25 @@ export function Home() {
   const order = [...new Set([...settings.homeOrder, 'continue', 'shorts', 'subs', 'popular'])]
   const shown = order.map((k) => blocks[k]).filter(Boolean)
   return (
-    <div className="page">
+    <div className="page home">
+      {settings.interests.length > 0 && (
+        <div className="chips home-chips">
+          <button className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>
+            Tout
+          </button>
+          {settings.interests.slice(0, 20).map((k) => {
+            const i = INTERESTS.find((x) => x.key === k)
+            return i ? (
+              <button key={k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => setCat(cat === k ? undefined : k)}>
+                {i.label}
+              </button>
+            ) : null
+          })}
+          <Link to="/settings?pane=interests" className="chip" aria-label="Modifier mes goûts">
+            <Icon name="plus" size={16} />
+          </Link>
+        </div>
+      )}
       {shown.length ? shown : (
         <>
           <div className="notice">Toutes les sections de l’accueil sont masquées. <Link to="/settings?pane=home">Les réactiver</Link></div>

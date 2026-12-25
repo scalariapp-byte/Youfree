@@ -107,6 +107,9 @@ export function FiltersSheet({ open, onClose, value: applied, onChange, base }: 
         <div className="filter-row">
           <label>Affinage</label>
           <div className="filter-opts">
+            <button className={`chip ${value.exact ? 'on' : ''}`} onClick={() => set('exact', !value.exact)}>
+              Tous les mots présents
+            </button>
             <button className={`chip ${value.myLang ? 'on' : ''}`} onClick={() => set('myLang', !value.myLang)}>
               Seulement dans ma langue
             </button>

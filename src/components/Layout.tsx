@@ -7,6 +7,7 @@ import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-
 import { useAllSubs } from '../lib/useSubs'
 import { useSettings } from '../lib/storage'
 import { Icon } from './Icon'
+import { AccountButton } from './AccountSheet'
 import { UpdateBanner } from './UpdateBanner'
 import { MusicBar } from './MusicBar'
 import { ShareSheet } from './ShareSheet'
@@ -46,7 +47,7 @@ export function useTheme() {
     const mq = matchMedia('(prefers-color-scheme: dark)')
     const bar = () => {
       const dark = theme === 'dark' || (theme === 'system' && mq.matches)
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#1e1e1e' : '#f5f5f7')
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#111113' : '#fbfaf8')
     }
     bar()
     mq.addEventListener('change', bar)
@@ -187,7 +188,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const { all } = useAllSubs()
   const { showShorts } = useSettings()
   const [searching, setSearching] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  // La recherche affichée reste écrite dans la barre : on la relit et on la corrige d'un toucher.
+  const asked = pathname === '/search' ? (new URLSearchParams(search).get('q') ?? '') : ''
   const immersive = pathname.startsWith('/shorts')
   const { tabs } = useSettings()
   const nav = [NAV[0], ...tabs.map((t) => NAV.find((n) => n.to === t)).filter((n): n is (typeof NAV)[number] => !!n && n.to !== '/')].filter((n) => showShorts || n.to !== '/shorts')
@@ -225,15 +228,13 @@ export function Layout({ children }: { children: ReactNode }) {
           <>
             <button className="search-fake mobile-only" onClick={() => setSearching(true)} aria-label="Rechercher">
               <Icon name="search" size={17} />
-              <span>Rechercher</span>
+              <span className={asked ? 'asked' : ''}>{asked || 'Rechercher'}</span>
             </button>
             <div className="search-desktop">
               <SearchBar />
             </div>
             <div className="topbar-actions">
-              <Link to="/settings" className="icon-btn" aria-label="Réglages">
-                <Icon name="settings" />
-              </Link>
+              <AccountButton />
             </div>
           </>
         )}
@@ -245,6 +246,9 @@ export function Layout({ children }: { children: ReactNode }) {
             <Icon name={n.icon} /> <span>{n.label}</span>
           </NavLink>
         ))}
+        <NavLink to="/settings">
+          <Icon name="settings" /> <span>Réglages</span>
+        </NavLink>
         <NavLink to="/trending">
           <Icon name="trend" /> <span>Tendances</span>
         </NavLink>

@@ -95,7 +95,7 @@ export function Music() {
           <div className="section-head">
             <h2>Mes playlists</h2>
             <Link to="/library?tab=playlists" className="link">
-              Tout gérer ›
+              Tout gérer
             </Link>
           </div>
           <ImportStatus />

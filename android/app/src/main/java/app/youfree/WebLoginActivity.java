@@ -88,14 +88,18 @@ public class WebLoginActivity extends Activity {
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
 
         web = new WebView(this);
+        WebProfiles.attach(web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         // Google refuse les « WebView » : on se présente comme Chrome mobile (même moteur).
         String ua = s.getUserAgentString().replace("; wv", "").replaceAll("Version/[\\d.]+ ", "");
         s.setUserAgentString(ua);
-        CookieManager cm = CookieManager.getInstance();
-        cm.setAcceptCookie(true);
+        CookieManager cm = WebProfiles.cookies();
+        if (cm == null) {
+            finish();
+            return;
+        }
         cm.setAcceptThirdPartyCookies(web, true);
         web.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -131,7 +135,8 @@ public class WebLoginActivity extends Activity {
         if (done) return;
         String host = Uri.parse(url).getHost();
         if (host == null || !(host.equals("youtube.com") || host.endsWith(".youtube.com"))) return;
-        CookieManager cm = CookieManager.getInstance();
+        CookieManager cm = WebProfiles.cookies();
+        if (cm == null) return;
         cm.flush();
         String c = cm.getCookie("https://www.youtube.com");
         if (c == null || !(c.contains("SAPISID=") || c.contains("__Secure-3PAPISID="))) return;

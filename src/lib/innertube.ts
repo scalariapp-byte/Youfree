@@ -736,3 +736,9 @@ export async function videoMusic(id: string, isShort = false): Promise<SongHint[
     }
   return out.slice(0, 8)
 }
+
+/** Vidéos du compte connecté : recommandations de YouTube, historique, nouveautés des abonnements. */
+export async function accountVideos(kind: 'home' | 'history' | 'subs', pageToken?: string) {
+  const r: any = pageToken && continuations.has(pageToken) ? await resume(pageToken) : await (await import('./google')).accountPage(kind)
+  return { videos: toVideos(r.videos ?? r.contents?.contents), next: remember(r) }
+}
