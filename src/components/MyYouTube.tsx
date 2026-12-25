@@ -3,7 +3,8 @@ import { GoogleConnect } from './GoogleAccount'
 import { ErrorBox } from './ErrorBox'
 import { Infinite } from './Infinite'
 import { Skeletons, VideoCard, VideoGrid } from './VideoCard'
-import { syncSubs, useAccount } from '../lib/google'
+import { Avatar } from './Layout'
+import { bigFace, recheck, syncSubs, useAccount } from '../lib/google'
 import { getAccountVideos, getPlaylistFull, type Video } from '../lib/youtube'
 import { usePages } from '../lib/usePages'
 import { useAsync } from '../lib/useAsync'
@@ -17,6 +18,7 @@ export function MyYouTube({ playlists }: { playlists: ReactNode }) {
   const acc = useAccount()
   const [tab, setTab] = useState<Tab>('home')
   const [busy, setBusy] = useState(false)
+  const [tries, setTry] = useState(0)
   if (acc?.mode !== 'web' || acc.expired)
     return (
       <div className="yt-connect">
@@ -35,8 +37,29 @@ export function MyYouTube({ playlists }: { playlists: ReactNode }) {
     }
     setBusy(false)
   }
+  const check = async () => {
+    setBusy(true)
+    try {
+      const ok = await recheck()
+      toast(ok ? 'Compte reconnu par YouTube' : 'Session fermée : reconnecte-toi')
+      if (ok) setTry(tries + 1)
+    } catch (e) {
+      toast((e as Error).message)
+    }
+    setBusy(false)
+  }
   return (
     <>
+      <div className="yt-me">
+        <Avatar src={bigFace(acc.avatar)} name={acc.name} size={44} />
+        <span className="sm-text">
+          <strong>{acc.name}</strong>
+          <small>{acc.handle || 'Connecté'}</small>
+        </span>
+        <button className="btn ghost small" disabled={busy} onClick={check}>
+          {busy ? 'Vérification…' : 'Vérifier'}
+        </button>
+      </div>
       <div className="chips">
         {TABS.map(([k, l]) => (
           <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>
@@ -49,7 +72,7 @@ export function MyYouTube({ playlists }: { playlists: ReactNode }) {
           {busy ? 'Récupération…' : 'Copier mes abonnements dans l’appli'}
         </button>
       )}
-      {tab === 'lists' ? playlists : tab === 'LL' || tab === 'WL' ? <Fixed key={tab} id={tab} /> : <Feed key={tab + acc.channelId} kind={tab} who={acc.channelId} />}
+      {tab === 'lists' ? playlists : tab === 'LL' || tab === 'WL' ? <Fixed key={tab + tries} id={tab} /> : <Feed key={tab + acc.channelId + tries} kind={tab} who={acc.channelId} />}
     </>
   )
 }
@@ -66,7 +89,13 @@ function Feed({ kind, who }: { kind: 'home' | 'subs' | 'history'; who: string })
   const { videos, next, more } = usePages(key, first.data, (n) => getAccountVideos(kind, n))
   if (first.error) return <ErrorBox error={first.error} />
   if (!first.data) return <Skeletons n={6} />
-  if (!videos.length && !next) return <p className="muted">Rien ici pour l’instant sur ton compte YouTube.</p>
+  if (!videos.length && !next) return <p className="muted">
+        {kind === 'home'
+          ? 'Ton compte est bien connecté, mais YouTube n’a rien à recommander : il faut avoir regardé quelques vidéos avec ce compte, et ne pas avoir coupé l’historique YouTube.'
+          : kind === 'history'
+            ? 'Historique vide ou coupé sur ce compte YouTube.'
+            : 'Aucune vidéo récente : ce compte YouTube n’a peut-être pas encore d’abonnement.'}
+      </p>
   return (
     <>
       {videos.length > 0 && <Grid list={videos} />}

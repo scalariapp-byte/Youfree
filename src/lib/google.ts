@@ -20,6 +20,8 @@ export interface Account {
   handle?: string
   /** Chaîne secondaire (compte de marque) : à préciser à YouTube, sinon l'action part sur la chaîne principale. */
   pageId?: string
+  /** Rang du compte Google dans le navigateur (0 presque toujours). */
+  index?: string
   /** Toutes les chaînes du compte (choix dans les réglages). */
   channels?: YtIdentity[]
   /** Session refusée par YouTube : il faut se reconnecter. */
@@ -48,8 +50,10 @@ interface WebLoginPlugin {
   login(): Promise<void>
   logout(): Promise<void>
   cookies(): Promise<{ cookie: string }>
-  /** Ouvre youtube.com sans l'afficher : le site renouvelle la session. */
-  refresh(): Promise<void>
+  /** Demande faite par le navigateur où le compte est connecté. */
+  request(o: { url: string; headers: Record<string, string>; body: string }): Promise<{ status: number; body: string }>
+  /** Ouvre une page de YouTube sans l'afficher : connecté ou non, et son contenu. */
+  page(o: { path: '' | 'signin' | 'profile' | 'feed/history' | 'feed/subscriptions'; data?: boolean }): Promise<{ loggedIn: boolean; index: string; data?: string }>
 }
 const WebLogin = registerPlugin<WebLoginPlugin>('WebLogin')
 const COOKIE = 'youfree:ytcookie'
@@ -70,15 +74,55 @@ async function freshCookie() {
 }
 // Même navigateur annoncé dans l'en-tête et dans la requête (avant : « Dalvik » d'un côté, un navigateur au hasard de l'autre).
 const UA = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? '140'}.0.0.0 Safari/537.36`
+/** YouTube ne refuse pas une session inconnue : il répond « 200 », page vide, avec ce repère à 0. */
+export const seenAsStranger = (body: string) => /"key":\s*"logged_in",\s*"value":\s*"0"/.test(body)
 const authedFetch: typeof fetch = async (input, init) => {
-  const { localFetch } = await import('./nativeFetch')
+  const { localFetch, noteHttpError, sidAuth } = await import('./nativeFetch')
   const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))
   headers.set('User-Agent', UA)
-  if (/^https:\/\/www\.youtube\.com\/youtubei\//.test(input instanceof Request ? input.url : String(input))) {
-    headers.set('Cookie', await freshCookie())
-    if (account?.pageId) headers.set('X-Goog-PageId', account.pageId)
+  const url = input instanceof Request ? input.url : String(input)
+  if (!/^https:\/\/www\.youtube\.com\/youtubei\//.test(url)) return localFetch(input, { ...init, headers })
+  const cookie = await freshCookie()
+  headers.set('X-Goog-Authuser', account?.index ?? '0')
+  if (account?.pageId) headers.set('X-Goog-PageId', account.pageId)
+  else headers.delete('X-Goog-PageId')
+  let res: Response
+  try {
+    if (typeof init?.body !== 'string') throw new Error('contenu non pris en charge')
+    const h: Record<string, string> = {}
+    headers.forEach((v, k) => /^(content-type|accept|x-goog-|x-youtube-)/.test(k) && (h[k] = v))
+    h['authorization'] = await sidAuth(cookie)
+    h['x-origin'] = 'https://www.youtube.com'
+    const r = await WebLogin.request({ url, headers: h, body: init.body })
+    if (r.status >= 400) noteHttpError(r.status, url, r.body)
+    res = new Response(r.status === 204 ? null : r.body, { status: r.status >= 200 && r.status <= 599 ? r.status : 500, headers: { 'content-type': 'application/json' } })
+  } catch (e) {
+    // Réponse perdue : un commentaire ou une playlist sont peut-être déjà créés, les renvoyer les doublerait.
+    if ((e as Error).message === 'Pas de réponse' && /\/(comment|playlist|browse\/edit_playlist)/.test(new URL(url).pathname)) throw new YtError('YouTube n’a pas répondu. Vérifie si c’est passé avant de recommencer.', 0)
+    // Navigateur intégré muet : ancien chemin, avec une copie des cookies.
+    headers.set('Cookie', cookie)
+    res = await localFetch(input, { ...init, headers })
   }
-  return localFetch(input, { ...init, headers })
+  if (res.ok && seenAsStranger(await res.clone().text())) throw new YtError(STRANGER, 401)
+  return res
+}
+const STRANGER = 'YouTube n’a pas reconnu ton compte. Réessaie dans un instant, ou reconnecte-toi.'
+/** Demande à YouTube si le compte est connecté, et rouvre sa session si Google le permet. Null : on ne sait pas (réseau). */
+let checking: Promise<boolean | null> | null = null
+const checkSession = () => (checking ??= lookSession().finally(() => (checking = null)))
+async function lookSession(): Promise<boolean | null> {
+  let r = await WebLogin.page({ path: '' }).catch(() => null)
+  if (r && !r.loggedIn) r = await WebLogin.page({ path: 'signin' }).catch(() => null)
+  import('./log').then((l) => l.log('compte', `Session YouTube : ${r ? (r.loggedIn ? 'connectée, rang ' + r.index : 'fermée') : 'injoignable'}`))
+  if (!r) return null
+  if (r.loggedIn && account && /^\d{1,2}$/.test(r.index) && r.index !== (account.index ?? '0')) set({ ...account, index: r.index })
+  return r.loggedIn
+}
+/** Contenu d'une page de YouTube telle que le compte connecté la voit. */
+async function seePage(path: 'profile' | '' | 'feed/history' | 'feed/subscriptions') {
+  const r = await WebLogin.page({ path, data: true })
+  if (!r.loggedIn || !r.data) throw new YtError(STRANGER, 401)
+  return JSON.parse(r.data)
 }
 const LOST = 'Session YouTube expirée : reconnecte-toi dans Réglages › Compte Google.'
 async function authed() {
@@ -123,6 +167,13 @@ export function readIdentities(json: any): YtIdentity[] {
   walk(json)
   return out
 }
+/** Ma chaîne, lue sur sa propre page (youtube.com/profile). */
+export function readOwnPage(json: any): YtIdentity[] {
+  const c = json?.metadata?.channelMetadataRenderer
+  if (!/^UC[\w-]{22}$/.test(c?.externalId ?? '')) return []
+  const handle = String(c.vanityChannelUrl ?? '').match(/@[^/?]+$/)?.[0] ?? ''
+  return [{ name: String(c.title || 'Ma chaîne'), handle, avatar: String(c.avatar?.thumbnails?.[0]?.url ?? ''), channelId: c.externalId, pageId: '', selected: true, hasChannel: true }]
+}
 const asAccount = (c: YtIdentity | undefined, channels: YtIdentity[]): Account => ({
   name: c?.name ?? 'Compte YouTube',
   avatar: c?.avatar ?? '',
@@ -135,7 +186,7 @@ const asAccount = (c: YtIdentity | undefined, channels: YtIdentity[]): Account =
 /** Agir avec une autre chaîne du même compte Google. */
 export async function switchChannel(c: YtIdentity) {
   webClient = null
-  set(asAccount(c, account?.channels ?? [c]))
+  set({ ...asAccount(c, account?.channels ?? [c]), index: account?.index })
   await linkChannel().catch(() => {})
   ;(await import('./likes')).forgetLikes()
 }
@@ -143,16 +194,19 @@ export async function switchChannel(c: YtIdentity) {
 /** Lit les chaînes du compte et choisit : celle d'avant (reconnexion), sinon l'active, sinon la première qui existe. */
 async function loadIdentities(before: Account | null) {
   let all: YtIdentity[] = []
+  const ask = (args: object) => web((y) => y.actions.execute('/account/accounts_list', { ...args, parse: false })).then((r: any) => readIdentities(r.data ?? r))
   try {
-    const r: any = await (await authed()).actions.execute('/account/accounts_list', { parse: false })
-    all = readIdentities(r.data ?? r)
+    // La demande du menu « Changer de compte » du site ; sans ces précisions, la liste peut être vide.
+    all = await ask({ requestType: 'ACCOUNTS_LIST_REQUEST_TYPE_CHANNEL_SWITCHER', callCircumstance: 'SWITCHING_USERS_FULL' })
+    if (!all.length) all = await ask({})
   } catch {
     /* compte connecté mais infos indisponibles */
   }
+  if (!all.length && !account?.expired) all = await seePage('profile').then(readOwnPage, () => [])
   const usable = all.filter((c) => c.hasChannel)
   const same = (c: YtIdentity) => !!before && (before.channelId ? c.channelId === before.channelId : !!before.handle && c.handle === before.handle)
   const pick = usable.find(same) ?? usable.find((c) => c.selected) ?? usable[0] ?? all[0]
-  const acc = asAccount(pick, usable)
+  const acc = { ...asAccount(pick, usable), index: account?.index, expired: account?.expired }
   webClient = null
   set(acc)
   return acc
@@ -201,10 +255,10 @@ export async function openStudio(page = '', title = 'YouTube Studio') {
 /** Compte connecté avant cette version : ses chaînes n'ont jamais été lues. */
 export async function upgradeAccount() {
   if (account?.mode !== 'web' || account.expired) return
-  if (account.channels) return linkOld().catch(() => {})
+  if (account.channels?.length && (account.channelId || account.handle)) return linkOld().catch(() => {})
   const before = account
   const r = await loadIdentities(before)
-  if (!r.channels?.length) set(before)
+  if (!r.channels?.length) set({ ...before, expired: account?.expired, index: account?.index })
   await linkOld().catch(() => {})
 }
 
@@ -218,6 +272,7 @@ export async function connectWeb() {
   // Sans chaîne précisée pendant la lecture de la liste.
   set({ name: 'Compte YouTube', avatar: '', channelId: '', mode: 'web' })
   const acc = await loadIdentities(before)
+  if (acc.expired) throw new Error('Google t’a connecté, mais YouTube n’a pas gardé la session. Réessaie ; si ça recommence, mets à jour « Android System WebView » dans le Play Store.')
   // Autre compte que le précédent : ses J'aime en attente ne partent pas sur celui-ci.
   if (before && before.channelId !== acc.channelId) (await import('./likes')).forgetLikes()
   // Le compte de l'appli porte le logo et la chaîne reliée, et récupère ses abonnements.
@@ -239,14 +294,15 @@ async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>)
       return r
     } catch (e) {
       const why = n.lastHttpError
-      const status = Number(why.match(/^\d+/)?.[0] ?? (e as Error).message.match(/status code (\d+)/)?.[1] ?? 0)
+      const status = e instanceof YtError && e.status ? e.status : Number(why.match(/^\d+/)?.[0] ?? (e as Error).message.match(/status code (\d+)/)?.[1] ?? 0)
       if (status === 401) {
-        // Rien n'a été fait : session recréée avec les cookies du moment, puis un seul nouvel essai.
+        // Rien n'a été fait : YouTube dit lui-même si le compte est connecté, puis un seul nouvel essai.
         webClient = null
-        if (!again) {
-          await WebLogin.refresh().catch(() => {})
-          continue
-        }
+        const inside = again ? true : await checkSession()
+        if (inside === null) throw new YtError('YouTube injoignable, réessaie dans un instant', 0)
+        if (inside && !again) continue
+        // Connecté pour le site, inconnu pour l'interface : la connexion n'est pas en cause, inutile de la refaire.
+        if (inside) throw new YtError(STRANGER, 409)
         if (account) set({ ...account, expired: true })
         import('./log').then((l) => l.log('compte', `Session refusée`))
         throw new YtError(LOST, 401)
@@ -255,6 +311,8 @@ async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>)
     }
   }
 }
+/** Lecture qui n'existe qu'avec le compte. */
+export const withAccount = web
 // Connecté par le navigateur : toujours ce chemin (avant, cookie perdu = bascule sur l'autre connexion, jamais configurée).
 const isWeb = () => account?.mode === 'web'
 /** Prêt à agir ? Connexion native : jeton demandé sans ouvrir d'écran sauf si l'utilisateur vient d'appuyer. */
@@ -392,8 +450,7 @@ export interface YtPlaylist {
 export const canUseYtPlaylists = () => isWeb()
 /** Mes playlists YouTube (« À regarder plus tard » en premier). */
 export async function ytPlaylists(): Promise<YtPlaylist[]> {
-  const y = await authed()
-  const r: any = await y.actions.execute('/browse', { browseId: 'FEplaylist_aggregation', parse: false })
+  const r: any = await web((y) => y.actions.execute('/browse', { browseId: 'FEplaylist_aggregation', parse: false }))
   const out: YtPlaylist[] = [{ id: 'WL', title: 'À regarder plus tard', thumbnail: '', count: '' }]
   const t = (x: any) => x?.content ?? x?.simpleText ?? x?.runs?.map((r: any) => r.text).join('') ?? ''
   const walk = (o: any, d = 0) => {
@@ -463,6 +520,28 @@ export async function syncSubs() {
   return all.length
 }
 /** Une page du compte : recommandations, historique, abonnements récents. */
-export async function accountPage(kind: 'home' | 'history' | 'subs') {
-  return web(async (y) => (kind === 'home' ? y.getHomeFeed() : kind === 'history' ? y.getHistory() : y.getSubscriptionsFeed()) as Promise<any>)
+export async function accountPage(kind: 'home' | 'history' | 'subs'): Promise<any> {
+  try {
+    return await web(async (y) => (kind === 'home' ? y.getHomeFeed() : kind === 'history' ? y.getHistory() : y.getSubscriptionsFeed()) as Promise<any>)
+  } catch (e) {
+    if (!(e instanceof YtError) || e.status !== 409) throw e
+    // Dernier recours : la page elle-même, telle que le compte la voit.
+    const data = await seePage(kind === 'home' ? '' : kind === 'history' ? 'feed/history' : 'feed/subscriptions')
+    const { YT } = await import('youtubei.js/web')
+    return new YT.HomeFeed((await authed()).actions, { success: true, status_code: 200, data } as any)
+  }
+}
+/** Bouton « Vérifier la connexion » : relit la session et la chaîne. */
+export async function recheck() {
+  if (account?.mode !== 'web') return false
+  webClient = null
+  const inside = await checkSession()
+  if (inside === null) throw new Error('YouTube injoignable, vérifie ta connexion internet')
+  if (account) set({ ...account, expired: !inside })
+  if (!inside) return false
+  const before = account!
+  const r = await loadIdentities(before)
+  if (!r.channels?.length) set({ ...before, expired: account?.expired })
+  await linkChannel().catch(() => {})
+  return true
 }

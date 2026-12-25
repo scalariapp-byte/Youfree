@@ -18,13 +18,24 @@ export let lastHttpError = ''
 /** À appeler avant une action : l'erreur lue ensuite est bien celle de cette action. */
 export const clearHttpError = () => void (lastHttpError = '')
 
+export function noteHttpError(status: number, url: string, body: string) {
+  let why = ''
+  try {
+    why = JSON.parse(body)?.error?.message ?? ''
+  } catch {
+    why = body.slice(0, 120)
+  }
+  lastHttpError = `${status} ${new URL(url).pathname}${why ? ` : ${why}` : ''}`
+  import('./log').then((l) => l.log('réseau', lastHttpError))
+}
+
 const ORIGIN = 'https://www.youtube.com'
 const cookieVal = (c: string, n: string) => c.match(new RegExp(`(?:^|;\\s*)${n.replace(/[-]/g, '\\-')}=([^;]+)`))?.[1]
 async function sha1(s: string) {
   const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s))
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
 }
-async function sidAuth(cookie: string) {
+export async function sidAuth(cookie: string) {
   const ts = Math.floor(Date.now() / 1000)
   const p1 = cookieVal(cookie, '__Secure-1PAPISID')
   const p3 = cookieVal(cookie, '__Secure-3PAPISID')
@@ -88,15 +99,6 @@ export const localFetch: typeof fetch = async (input, init) => {
     }
   }
   const status = res.status >= 200 && res.status <= 599 ? res.status : 500
-  if (status >= 400 && /youtube|google/.test(req.url)) {
-    let why = ''
-    try {
-      why = JSON.parse(body)?.error?.message ?? ''
-    } catch {
-      why = body.slice(0, 120)
-    }
-    lastHttpError = `${status} ${new URL(req.url).pathname}${why ? ` : ${why}` : ''}`
-    import('./log').then((l) => l.log('réseau', lastHttpError))
-  }
+  if (status >= 400 && /youtube|google/.test(req.url)) noteHttpError(status, req.url, body)
   return new Response([101, 204, 205, 304].includes(status) ? null : body, { status, headers: outHeaders })
 }

@@ -3,9 +3,6 @@ package app.youfree;
 import android.app.Activity;
 import android.content.Intent;
 import android.webkit.CookieManager;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -23,12 +20,14 @@ public class WebLoginPlugin extends Plugin {
             call.reject(WebProfiles.TOO_OLD);
             return;
         }
+        getActivity().runOnUiThread(WebSession::close);
         startActivityForResult(call, new Intent(getContext(), WebLoginActivity.class), "onLogin");
     }
 
     @ActivityCallback
     private void onLogin(PluginCall call, ActivityResult r) {
         if (call == null) return;
+        WebSession.close();
         if (r.getResultCode() == Activity.RESULT_OK) call.resolve();
         else call.reject("Connexion annulée");
     }
@@ -61,6 +60,7 @@ public class WebLoginPlugin extends Plugin {
     @PluginMethod
     public void logout(PluginCall call) {
         getActivity().runOnUiThread(() -> {
+            WebSession.close();
             CookieManager cm = WebProfiles.cookies();
             WebProfiles.forget("https://www.youtube.com/", "https://m.youtube.com/", "https://studio.youtube.com/", "https://accounts.google.com/", "https://www.google.com/", "https://myaccount.google.com/");
             String c = cm == null ? null : cm.getCookie("https://www.youtube.com");
@@ -111,6 +111,7 @@ public class WebLoginPlugin extends Plugin {
     public void use(PluginCall call) {
         String id = call.getString("id", "");
         getActivity().runOnUiThread(() -> {
+            WebSession.close();
             WebProfiles.use(getContext(), id);
             call.resolve();
         });
@@ -125,42 +126,61 @@ public class WebLoginPlugin extends Plugin {
         });
     }
 
-    /** Session refusée : youtube.com est ouvert sans l'afficher, le site renouvelle lui-même les cookies. */
+    /** Demande faite avec le compte, par le navigateur où il est connecté. Seulement l'interface de YouTube. */
     @PluginMethod
-    public void refresh(PluginCall call) {
+    public void request(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!url.startsWith("https://www.youtube.com/youtubei/")) {
+            call.reject("Adresse refusée");
+            return;
+        }
         getActivity().runOnUiThread(() -> {
             if (!WebProfiles.supported()) {
-                call.resolve();
+                call.reject(WebProfiles.TOO_OLD);
                 return;
             }
-            WebView w = new WebView(getActivity());
-            WebProfiles.attach(w);
-            w.getSettings().setJavaScriptEnabled(true);
-            w.getSettings().setDomStorageEnabled(true);
-            w.getSettings().setMediaPlaybackRequiresUserGesture(true);
-            w.getSettings().setUserAgentString(w.getSettings().getUserAgentString().replace("; wv", "").replaceAll("Version/[\\d.]+ ", ""));
-            boolean[] over = { false };
-            Runnable end = () -> {
-                if (over[0]) return;
-                over[0] = true;
-                CookieManager cm = WebProfiles.cookies();
-                if (cm != null) cm.flush();
-                w.destroy();
-                call.resolve();
-            };
-            w.setWebViewClient(new WebViewClient() {
-                @Override
-                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                    return !"https".equals(r.getUrl().getScheme());
+            WebSession.request(getContext(), url, call.getObject("headers", new JSObject()), call.getString("body", ""), o -> {
+                if (o == null) {
+                    call.reject("Pas de réponse");
+                    return;
                 }
-
-                @Override
-                public void onPageFinished(WebView v, String url) {
-                    v.postDelayed(end, 3000);
+                if (o.has("unsent")) {
+                    call.reject("Pas envoyé", "UNSENT");
+                    return;
                 }
+                JSObject r = new JSObject();
+                r.put("status", o.optInt("status"));
+                r.put("body", o.optString("body"));
+                call.resolve(r);
             });
-            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(end, 12000);
-            w.loadUrl("https://m.youtube.com/");
+        });
+    }
+
+    /** Ce que montre une page de YouTube au compte connecté (sans l'afficher). */
+    @PluginMethod
+    public void page(PluginCall call) {
+        String path = call.getString("path", "");
+        if (!path.matches("|signin|profile|feed/(history|subscriptions)")) {
+            call.reject("Page refusée");
+            return;
+        }
+        boolean data = Boolean.TRUE.equals(call.getBoolean("data", false));
+        getActivity().runOnUiThread(() -> {
+            if (!WebProfiles.supported()) {
+                call.reject(WebProfiles.TOO_OLD);
+                return;
+            }
+            WebSession.page(getContext(), path, data, o -> {
+                if (o == null) {
+                    call.reject("YouTube injoignable");
+                    return;
+                }
+                JSObject r = new JSObject();
+                r.put("loggedIn", o.optBoolean("loggedIn"));
+                r.put("index", o.optString("index", "0"));
+                if (data) r.put("data", o.optString("data"));
+                call.resolve(r);
+            });
         });
     }
 }

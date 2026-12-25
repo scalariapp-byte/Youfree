@@ -33,23 +33,16 @@ final class WebProfiles {
     /** Fil principal. Au démarrage de l'appli, avant la première requête. */
     static void start(Context c) {
         select(c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, ""));
-        // Les cookies reçus vont au compte actif, et ceux déjà choisis par l'appli ne sont pas complétés par un autre compte.
+        // Les demandes de l'appli elle-même (recherche, vidéos…) sont anonymes : elles n'emportent aucun cookie du compte,
+        // et leurs réponses ne touchent pas à sa session. Seul le navigateur intégré gère celle-ci.
         CookieHandler.setDefault(new CookieHandler() {
             @Override
             public Map<String, List<String>> get(URI uri, Map<String, List<String>> headers) {
-                if (headers != null) for (String h : headers.keySet()) if ("cookie".equalsIgnoreCase(h)) return Collections.emptyMap();
-                CookieManager cm = jar;
-                String v = cm == null || uri == null ? null : cm.getCookie(uri.toString());
-                return v == null ? Collections.emptyMap() : Collections.singletonMap("Cookie", Collections.singletonList(v));
+                return Collections.emptyMap();
             }
 
             @Override
-            public void put(URI uri, Map<String, List<String>> headers) {
-                CookieManager cm = jar;
-                if (cm == null || uri == null || headers == null) return;
-                for (Map.Entry<String, List<String>> e : headers.entrySet())
-                    if ("set-cookie".equalsIgnoreCase(e.getKey()) && e.getValue() != null) for (String v : e.getValue()) cm.setCookie(uri.toString(), v);
-            }
+            public void put(URI uri, Map<String, List<String>> headers) {}
         });
     }
 

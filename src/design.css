@@ -251,3 +251,7 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .small-hint { font-size: .84rem; }
 .my-head img.avatar { width: 64px; height: 64px; }
 .lib-tile img.avatar { width: 40px; height: 40px; flex: none; }
+
+.yt-me { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.yt-me .sm-text { flex: 1; min-width: 0; }
+.yt-me img.avatar { width: 44px; height: 44px; }

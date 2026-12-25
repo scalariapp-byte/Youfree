@@ -141,8 +141,22 @@ public class WebLoginActivity extends Activity {
         String c = cm.getCookie("https://www.youtube.com");
         if (c == null || !(c.contains("SAPISID=") || c.contains("__Secure-3PAPISID="))) return;
         done = true;
-        setResult(RESULT_OK, new Intent());
-        finish();
+        confirm(0);
+    }
+
+    /** Le cookie arrive avant la fin : on attend que YouTube lui-même se dise connecté (8 s au plus). */
+    private void confirm(int n) {
+        if (isFinishing() || web == null) return;
+        web.evaluateJavascript("(function(){try{return !!window.ytcfg.get('LOGGED_IN')}catch(e){return false}})()", v -> {
+            if (!"true".equals(v) && n < 32) {
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> confirm(n + 1), 250);
+                return;
+            }
+            CookieManager cm = WebProfiles.cookies();
+            if (cm != null) cm.flush();
+            setResult(RESULT_OK, new Intent());
+            finish();
+        });
     }
 
     @Override
@@ -154,6 +168,7 @@ public class WebLoginActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (web != null) web.destroy();
+        web = null;
         super.onDestroy();
     }
 }

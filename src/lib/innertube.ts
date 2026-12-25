@@ -380,7 +380,8 @@ export async function playlistVideos(playlistId: string, _max = 30, pageToken?: 
 export async function playlistFull(playlistId: string) {
   // Connecté : les playlists privées et « À regarder plus tard » se lisent avec ton compte.
   const client = (await (await import('./google')).authedClientOrNull()) ?? (await yt())
-  const p: any = await client.getPlaylist(playlistId)
+  // Playlist publique : lisible même si la session du compte est refusée. J'aime et Plus tard : seulement avec le compte.
+  const p: any = /^(LL|WL)$/.test(playlistId) ? await (await import('./google')).withAccount((y) => y.getPlaylist(playlistId)) : await client.getPlaylist(playlistId).catch(async () => (await yt()).getPlaylist(playlistId))
   const title: string = txt(p.info?.title) || 'Playlist importée'
   let videos = toVideos(p.videos)
   let cur = p

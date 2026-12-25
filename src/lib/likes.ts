@@ -45,8 +45,8 @@ export async function flushLikes(tapped = false) {
       } catch (e) {
         const st = e instanceof YtError ? e.status : 0
         // Réseau coupé, session expirée, YouTube débordé : on garde et on réessaiera.
-        if (st === 0 || st === 401 || st === 429 || st >= 500) {
-          if (tapped) toast(st === 401 ? (e as Error).message : 'YouTube injoignable : ton J’aime sera envoyé dès que possible.')
+        if (st === 0 || st === 401 || st === 409 || st === 429 || st >= 500) {
+          if (tapped) toast(st === 401 || st === 409 ? (e as Error).message : 'YouTube injoignable : ton J’aime sera envoyé dès que possible.')
           return
         }
         toast(`J’aime refusé par YouTube : ${(e as Error).message}`)
