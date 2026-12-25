@@ -95,13 +95,8 @@ export async function disconnectTikTok() {
   if (isNative()) await Site.logoutTiktok()
   await set(null)
 }
-/** Une page du vrai site, déjà connectée. */
-export async function openTikTok(page: string, title: string) {
-  if (!isNative()) throw new Error('Possible seulement dans l’appli Android')
-  const r = await Site.site({ url: HOME + page, title })
-  // Déconnecté depuis le site lui-même.
-  if (!r.tiktok && account) await set(null)
-}
+/** Une page du vrai site, déjà connectée, dans l'appli. */
+export const tiktokPath = (page: string) => `/social/tiktok?p=${encodeURIComponent(page)}`
 /** Lecteur officiel de TikTok, à placer dans une page. */
 export const tikPlayer = (id: string) => `${HOME}player/v1/${id}?autoplay=1&rel=0&description=1&music_info=1`
 /** L'adresse d'une vignette expire au bout de quelques jours : le service public de TikTok en donne une neuve. */

@@ -100,6 +100,7 @@ public class WebLoginPlugin extends Plugin {
     @PluginMethod
     public void logoutTiktok(PluginCall call) {
         getActivity().runOnUiThread(() -> {
+            SocialPane.drop("tiktok");
             WebProfiles.forget("https://www.tiktok.com/", "https://tiktok.com/");
             if (SiteActivity.tiktokSession()) call.reject("TikTok n’a pas pu être déconnecté : déconnecte-toi depuis ses réglages");
             else call.resolve();
@@ -112,6 +113,7 @@ public class WebLoginPlugin extends Plugin {
         String id = call.getString("id", "");
         getActivity().runOnUiThread(() -> {
             WebSession.close();
+            SocialPane.destroy();
             WebProfiles.use(getContext(), id);
             call.resolve();
         });

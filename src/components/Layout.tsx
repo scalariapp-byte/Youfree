@@ -215,7 +215,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   // Réglages : pas de barre du haut (recherche vidéo, bouton Réglages) ; la page a sa propre recherche.
   return (
-    <div className={`app ${immersive ? 'immersive' : ''} ${pathname === '/settings' ? 'no-topbar' : ''}`}>
+    <div className={`app ${immersive ? 'immersive' : ''} ${pathname === '/settings' ? 'no-topbar' : ''} ${pathname.startsWith('/social') ? 'social' : ''}`}>
       <header className={`topbar ${searching ? 'searching' : ''}`}>
         {searching ? (
           <>

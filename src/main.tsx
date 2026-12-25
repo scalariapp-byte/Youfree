@@ -47,6 +47,9 @@ import('@capacitor/app').then(({ App: CapApp }) =>
     if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {})
     const sheet = document.querySelector<HTMLElement>('.sheet-back')
     if (sheet) return sheet.click()
+    // TikTok, Instagram, Facebook : « retour » recule d'abord dans leur page.
+    const so = document.querySelector<HTMLElement>('.so-back')
+    if (so) return so.click()
     const np = document.querySelector<HTMLElement>('.np-close')
     if (np) return np.click()
     // Écran de bienvenue : étape précédente.

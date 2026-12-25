@@ -21,6 +21,23 @@ export const ZONES = {
     items: [['dark', 'Mode sombre'], ['oled', 'Noir pur (OLED)'], ['shorts', 'Afficher les Shorts'], ['translate', 'Traduire en français'], ['lang', 'Seulement ma langue'], ['ai', 'Masquer les vidéos IA'], ['bait', 'Masquer les putaclics'], ['hate', 'Masquer humiliation et haine'], ['politics', 'Masquer la politique'], ['notifs', 'Notifications'], ['saver', 'Économie de données'], ['update', 'Mises à jour']],
   },
   search: { label: 'Raccourcis de la recherche', items: [['filters', 'Filtres'], ['kind', 'Vidéos / Shorts / Tout'], ['exact', 'Mots exacts'], ['popular', 'Populaires'], ['recent', 'Récentes']] },
+  nets: { label: 'Réseaux (en haut de l’accueil)', items: [['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['facebook', 'Facebook']] },
+  tiktokBar: { label: 'TikTok : barre du bas', items: [['foryou', 'Pour toi'], ['explore', 'Explorer'], ['following', 'Suivis'], ['upload', 'Publier'], ['messages', 'Messages'], ['profile', 'Profil']] },
+  tiktok: {
+    label: 'TikTok : boutons et contenus',
+    items: [['like', 'J’aime'], ['comment', 'Commentaires'], ['favorite', 'Favoris'], ['share', 'Partager'], ['follow', 'Suivre'], ['desc', 'Description'], ['counts', 'Nombres'], ['suggest', 'Comptes suggérés'], ['ads', 'Publicités'], ['shop', 'TikTok Shop'], ['live', 'LIVE'], ['drama', 'Mini-séries'], ['app', '« Ouvrir l’application »']],
+    fixed: true,
+  },
+  instagram: {
+    label: 'Instagram : boutons et contenus',
+    items: [['like', 'J’aime'], ['comment', 'Commentaires'], ['share', 'Partager'], ['favorite', 'Enregistrer'], ['stories', 'Stories'], ['reels', 'Reels'], ['search', 'Recherche'], ['messages', 'Messages'], ['ads', 'Publicités'], ['shop', 'Boutique'], ['live', 'Directs'], ['app', '« Ouvrir l’application »']],
+    fixed: true,
+  },
+  facebook: {
+    label: 'Facebook : boutons et contenus',
+    items: [['stories', 'Stories'], ['reels', 'Reels'], ['ads', 'Publicités'], ['shop', 'Marketplace'], ['live', 'Directs'], ['app', '« Télécharger l’appli »']],
+    fixed: true,
+  },
 } as const satisfies Record<string, { label: string; items: readonly (readonly [string, string])[]; fixed?: boolean }>
 
 export type Zone = keyof typeof ZONES
@@ -30,6 +47,8 @@ export interface ZoneState {
 }
 
 const legacyHidden = (zone: Zone): string[] => {
+  // Pubs, boutique et directs : retirés d'office sur les réseaux.
+  if (zone === 'tiktok' || zone === 'instagram' || zone === 'facebook') return ZONES[zone].items.map((i) => i[0] as string).filter((k) => ['ads', 'shop', 'live', 'drama', 'app'].includes(k))
   if (zone !== 'shorts') return []
   const sb = getSettings().shortsButtons as Record<string, boolean> | undefined
   if (!sb) return []

@@ -1,8 +1,9 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Icon } from './Icon'
 import { Avatar } from './Layout'
 import { Sheet } from './Sheet'
-import { connectTikTok, disconnectTikTok, freshCover, openTikTok, tikPlayer, useTikTok, type TikVideo } from '../lib/tiktok'
+import { connectTikTok, disconnectTikTok, freshCover, tikPlayer, tiktokPath, useTikTok, type TikVideo } from '../lib/tiktok'
 import { ago } from '../lib/format'
 import { toast } from '../lib/toast'
 
@@ -11,6 +12,7 @@ const short = (n: string) => (/^\d+$/.test(n) ? new Intl.NumberFormat('fr-FR', {
 /** Bibliothèque › Mon TikTok : profil, vidéos et gestion du compte. */
 export function MyTikTok() {
   const me = useTikTok()
+  const nav = useNavigate()
   const [busy, setBusy] = useState(false)
   const [play, setPlay] = useState<TikVideo | null>(null)
   const [ask, setAsk] = useState(false)
@@ -35,13 +37,13 @@ export function MyTikTok() {
         <p className="muted small-hint">La connexion se fait sur le vrai site de TikTok : Écrin ne lit pas ton mot de passe. Numéro de téléphone ou e-mail conseillés.</p>
       </div>
     )
-  const tools: [string, string, string, string][] = [
-    ['plus', 'Publier', 'tiktokstudio/upload', 'Publier sur TikTok'],
-    ['user', 'Modifier le profil', me.id ? '@' + me.id : 'setting', 'Mon profil TikTok'],
-    ['menu', 'Gérer les vidéos', 'tiktokstudio/content', 'Mes vidéos TikTok'],
-    ['chart', 'Statistiques', 'tiktokstudio/analytics', 'Statistiques TikTok'],
-    ['comment', 'Commentaires', 'tiktokstudio/comment', 'Commentaires TikTok'],
-    ['play', 'Pour toi', 'foryou', 'TikTok'],
+  const tools: [string, string, string][] = [
+    ['plus', 'Publier', 'tiktokstudio/upload'],
+    ['user', 'Modifier le profil', me.id ? '@' + me.id : 'setting'],
+    ['menu', 'Gérer les vidéos', 'tiktokstudio/content'],
+    ['chart', 'Statistiques', 'tiktokstudio/analytics'],
+    ['comment', 'Commentaires', 'tiktokstudio/comment'],
+    ['play', 'Pour toi', 'foryou'],
   ]
   return (
     <>
@@ -58,7 +60,7 @@ export function MyTikTok() {
         </div>
       </div>
       {me.bio && <p className="tk-bio">{me.bio}</p>}
-      <Tools list={tools.map(([icon, label, page, title]) => ({ icon, label, go: () => run(() => openTikTok(page, title)) }))} />
+      <Tools list={tools.map(([icon, label, page]) => ({ icon, label, go: () => nav(tiktokPath(page)) }))} />
       {me.videos.length ? (
         <div className="shorts-grid">
           {me.videos.map((v) => (
@@ -81,7 +83,7 @@ export function MyTikTok() {
         {play && (
           <>
             <iframe className="tk-player" src={tikPlayer(play.id)} title="Lecteur TikTok" allow="autoplay; fullscreen; encrypted-media" allowFullScreen />
-            <button className="btn ghost big" onClick={() => run(() => openTikTok(`@${me.id}/${play.photo ? 'photo' : 'video'}/${play.id}`, 'TikTok'))}>
+            <button className="btn ghost big" onClick={() => nav(tiktokPath(`@${me.id}/${play.photo ? 'photo' : 'video'}/${play.id}`))}>
               Ouvrir sur TikTok (réglages, supprimer)
             </button>
           </>

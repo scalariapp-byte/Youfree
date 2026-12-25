@@ -1,0 +1,272 @@
+// Ajouté aux pages de TikTok, Instagram et Facebook ouvertes dans l'appli : mise en page du téléphone,
+// pubs, boutique et LIVE retirés, boutons masqués au choix. Ne lit ni mot de passe, ni cookie, ni message ; n'envoie rien.
+(function () {
+  if (window.__ecrinSet || window.top !== window) return
+  var host = location.hostname
+  var net = /(^|\.)tiktok\.com$/.test(host) ? 'tiktok' : /(^|\.)instagram\.com$/.test(host) ? 'instagram' : /(^|\.)facebook\.com$/.test(host) ? 'facebook' : ''
+  if (!net) return
+  var conf = window.__ecrinConf || {}
+  var off = {}, picks = []
+  var studio = function () { return net === 'tiktok' && /^\/tiktokstudio/.test(location.pathname) }
+
+  // Ce que chaque interrupteur masque.
+  var RULES = {
+    tiktok: {
+      like: 'button:has([data-e2e="like-icon"]),button:has([data-e2e="browse-like-icon"])',
+      comment: 'button:has([data-e2e="comment-icon"]),button:has([data-e2e="browse-comment-icon"])',
+      favorite: 'button:has([data-e2e="favorite-icon"]),button:has([data-e2e="undefined-icon"])',
+      share: 'button:has([data-e2e="share-icon"]),button:has([data-e2e="browse-share-icon"]),[data-e2e="share-btn"]',
+      follow: '[data-e2e="cinema-video-info-follow"],[data-e2e="feed-follow"],[data-e2e="browse-follow"]',
+      desc: '[data-e2e="anchoring-description-layer"]',
+      counts: '[data-e2e="like-count"],[data-e2e="comment-count"],[data-e2e="favorite-count"],[data-e2e="share-count"]',
+      live: 'a[href*="/live"],[data-e2e="live-event"]',
+      shop: 'a[href*="shop.tiktok.com"],[data-e2e="nav-shop"],[data-e2e*="shop"],[data-e2e*="product"]',
+      drama: 'a[href*="/shortdrama"],[data-e2e="drama-tab"]',
+      suggest: '[data-e2e="show-suggested-accounts"],[data-e2e="suggest-accounts"]',
+      app: '[data-e2e="bottom-cta-container"],[data-e2e="fyp-launch-popup"],[data-e2e="fyp-popup-mask-host"],[data-e2e="user-popup-mask-host"],[data-e2e="open-titok-icon"],[data-e2e="middle-cta-container"],[data-e2e="get-app"]',
+    },
+    instagram: {
+      like: 'svg[aria-label="J’aime"],svg[aria-label="J\'aime"],svg[aria-label="Like"]',
+      comment: 'svg[aria-label="Commenter"],svg[aria-label="Comment"]',
+      share: 'svg[aria-label="Partager"],svg[aria-label="Share"],svg[aria-label="Share Post"]',
+      favorite: 'svg[aria-label="Enregistrer"],svg[aria-label="Save"]',
+      stories: 'div[role="menu"]:has(a[href^="/stories/"]),div:has(> ul a[href^="/stories/"])',
+      reels: 'a[href="/reels/"]', search: 'a[href="/explore/"]', messages: 'a[href^="/direct/"]', live: 'a[href*="/live/"]',
+      shop: 'a[href*="/shop"]',
+    },
+    facebook: {
+      stories: 'a[href*="/stories/"],[data-tracking-duration-id]:has([aria-label*="tory"])',
+      reels: '[role="button"][aria-label*="Reels"],a[href*="/reel"]',
+      shop: 'a[href*="/marketplace"],[role="button"][aria-label*="Marketplace"]',
+      live: 'a[href*="/live"],a[href*="/watch/live"]',
+    },
+  }
+  // L'icône est dans un bouton : c'est lui qui part, pas seulement le dessin.
+  var BUTTON = { instagram: { like: 1, comment: 1, share: 1, favorite: 1 } }
+
+  var LAYOUT = {
+    tiktok:
+      '[data-ecrin="rail"]{display:none!important}' +
+      '[data-ecrin="railbox"]{width:0!important;min-width:0!important;flex:0 0 0!important}' +
+      'html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}' +
+      'html:not([data-ecrin-studio]) main[id^="main-content"]{min-width:0!important;width:100vw!important;max-width:100vw!important;padding-inline:0!important;margin:0!important}' +
+      'html:not([data-ecrin-studio]) main[id^="main-content"]>div{max-width:100vw!important}' +
+      'body{padding-right:0!important}#app,#app>div{width:100%!important}' +
+      '[data-e2e="anchoring-player-column"]{padding:0!important;width:100vw!important}' +
+      'aside:has([data-e2e="comment-sidebar"]){position:fixed!important;inset:28% 0 0 0!important;width:100vw!important;z-index:60}' +
+      'aside:has([data-e2e="comment-sidebar"])>div{width:100vw!important;height:100%!important}' +
+      '[data-e2e="comment-sidebar"]{position:static!important;width:100vw!important;min-width:0!important;height:100%!important;margin:0!important;box-sizing:border-box!important;border-radius:18px 18px 0 0!important}' +
+      '#column-list-container{padding:0!important;width:100vw!important}' +
+      '[data-e2e="recommend-list-item-container"]{width:100vw!important;max-width:100vw!important;padding:0!important}' +
+      '[data-e2e="recommend-list-item-container"] section,[data-e2e="feed-video"]{border-radius:0!important}' +
+      '[data-e2e="anchoring-chrome-host"]{left:0!important;right:0!important;width:100vw!important}' +
+      '[data-e2e="user-page"]{padding-inline:12px!important;box-sizing:border-box;width:100vw!important;max-width:100vw!important}' +
+      '.user-profile-header *{max-width:100%;box-sizing:border-box}' +
+      '.user-profile-header div{flex-wrap:wrap;justify-content:center;min-width:0}',
+    instagram: '', facebook: '',
+  }
+
+  var sheet = document.createElement('style')
+  var safe = function (s) { return typeof s === 'string' && s.length < 400 && !/[{}<>;@]/.test(s.replace(/ > /g, ' ')) }
+  function css() {
+    var out = LAYOUT[net], r = RULES[net]
+    Object.keys(r).forEach(function (k) {
+      if (!off[k] || (BUTTON[net] || {})[k]) return
+      out += '\n' + r[k] + '{display:none!important}'
+    })
+    // Une règle par choix : une adresse devenue fausse n'annule pas les autres.
+    picks.forEach(function (p) { out += '\n' + p + '{display:none!important}' })
+    out += '\n[data-ecrin="gone"]{display:none!important}'
+    if (sheet.textContent !== out) sheet.textContent = out
+    if (!sheet.isConnected && document.documentElement) (document.head || document.documentElement).appendChild(sheet)
+  }
+
+  // ---------- Pubs
+  var AD = /^(sponsoris[ée]|sponsored|publicit[ée]|contenu sponsoris[ée]|commandit[ée]|ad|promoted)$/i
+  var clean = function (s) { return (s || '').replace(/[^\p{L} ]/gu, '').trim() }
+  function hasAd(box) {
+    var w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), n = 0
+    for (var t; (t = w.nextNode()) && n < 40; n++) if (AD.test(clean(t.nodeValue))) return true
+    return false
+  }
+  var OPENAPP = /^(ouvrir l.appli(cation)?|ouvrir (instagram|tiktok|facebook)|utiliser l.appli(cation)?|open app|use the app|t[ée]l[ée]charger l.appli(cation)?|t[ée]l[ée]chargez facebook pour android.*)$/i
+  function sweep() {
+    var i, l
+    if (net === 'instagram' || net === 'facebook') {
+      l = document.querySelectorAll(net === 'instagram' ? 'article' : '[data-tracking-duration-id]')
+      for (i = 0; i < l.length; i++) {
+        // Le contenu d'une même case change pendant le défilement.
+        var ad = !!off.ads && hasAd(l[i])
+        if (ad) l[i].setAttribute('data-ecrin', 'gone')
+        else if (l[i].getAttribute('data-ecrin') === 'gone') l[i].removeAttribute('data-ecrin')
+      }
+      if (off.app) {
+        l = document.querySelectorAll('a,button,[role="button"]')
+        for (i = 0; i < l.length; i++) if (OPENAPP.test((l[i].textContent || '').trim())) l[i].setAttribute('data-ecrin', 'gone')
+      }
+    }
+    var b = BUTTON[net] || {}
+    for (var k in b) {
+      l = document.querySelectorAll(RULES[net][k])
+      for (i = 0; i < l.length; i++) {
+        var hit = l[i].closest('[role="button"],button,a')
+        if (!hit) continue
+        if (off[k]) hit.setAttribute('data-ecrin', 'gone')
+        else if (hit.getAttribute('data-ecrin') === 'gone') hit.removeAttribute('data-ecrin')
+      }
+    }
+    if (net === 'tiktok') rail()
+  }
+  /** La colonne de gauche de TikTok : les mêmes boutons sont en bas, dans l'appli. */
+  function rail() {
+    document.documentElement.toggleAttribute('data-ecrin-studio', studio())
+    if (studio()) {
+      var m = document.querySelector('meta[name=viewport]')
+      if (m && m.content !== 'width=600') m.content = 'width=600'
+    }
+    if (document.querySelector('[data-ecrin="rail"]')) return
+    var e = document.querySelector('[data-e2e="nav-foryou"]')
+    // Pas encore affichée (cases grises) : c'est ce qui occupe le bord gauche.
+    if (!e) e = document.elementFromPoint(8, innerHeight / 2)
+    var best = null
+    for (; e && e !== document.body; e = e.parentElement) {
+      var r = e.getBoundingClientRect()
+      if (r.width > 0 && r.width <= 260 && r.left < 20 && r.height >= innerHeight * 0.8) {
+        if (best) { best.setAttribute('data-ecrin', 'rail'); e.setAttribute('data-ecrin', 'railbox'); return }
+        best = e
+      }
+    }
+    if (best) best.setAttribute('data-ecrin', 'rail')
+  }
+
+  // TikTok signale lui-même ses pubs dans la liste des vidéos : elles sont retirées avant l'affichage.
+  function keep(v) {
+    if (!v || typeof v !== 'object') return true
+    if (off.ads && (v.isAd === true || v.ad_info || v.adInfo)) return false
+    if (off.live && (v.liveRoomInfo || v.liveRoom)) return false
+    if (off.shop && Array.isArray(v.anchors) && v.anchors.some(function (a) { return a && (a.type === 33 || a.type === 35 || /shop\.tiktok|"product_id"|ecom/i.test(JSON.stringify(a))) })) return false
+    return true
+  }
+  if (net === 'tiktok' && window.fetch) {
+    var real = window.fetch
+    window.fetch = function (input) {
+      var p = real.apply(this, arguments)
+      var url = typeof input === 'string' ? input : (input && input.url) || String(input)
+      if (!/\/api\/(recommend|preload|following|prefetch\/explore|explore)\/item_list/.test(url)) return p
+      return p.then(function (r) {
+        return r.clone().json().then(function (j) {
+          if (!Array.isArray(j.itemList)) return r
+          var left = j.itemList.filter(keep)
+          if (left.length === j.itemList.length || !left.length) return r
+          window.__ecrinCut = (window.__ecrinCut || 0) + j.itemList.length - left.length
+          j.itemList = left
+          var n = new Response(JSON.stringify(j), { status: r.status, statusText: r.statusText, headers: r.headers })
+          Object.defineProperty(n, 'url', { value: r.url })
+          return n
+        }, function () { return r })
+      })
+    }
+  }
+
+  /** Les premières vidéos sont écrites dans la page elle-même : nettoyées avant que TikTok ne les lise. */
+  var seeded = net !== 'tiktok'
+  function seed() {
+    var e = !seeded && document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__')
+    if (!e) return
+    var j, cut = 0
+    try { j = JSON.parse(e.textContent) } catch (x) { return } // pas encore reçu en entier
+    seeded = true
+    var walk = function (o, d) {
+      if (!o || typeof o !== 'object' || d > 6) return
+      for (var k in o) {
+        var v = o[k]
+        if (k === 'itemList' && Array.isArray(v)) {
+          var left = v.filter(keep)
+          if (left.length && left.length < v.length) { cut += v.length - left.length; o[k] = left }
+        } else walk(v, d + 1)
+      }
+    }
+    walk(j.__DEFAULT_SCOPE__, 0)
+    if (!cut) return
+    window.__ecrinCut = (window.__ecrinCut || 0) + cut
+    e.textContent = JSON.stringify(j)
+  }
+
+  // ---------- Retirer n'importe quel bouton en le touchant
+  function path(el) {
+    var t = el.closest('button,a,[role="button"],[role="link"],[role="tab"],[data-e2e]') || el
+    var q = function (s) { return '"' + String(s).replace(/["\\]/g, '\\$&') + '"' }
+    var one = function (e) {
+      var tag = e.tagName.toLowerCase(), a
+      if ((a = e.getAttribute('data-e2e'))) return '[data-e2e=' + q(a) + ']'
+      var inner = e.querySelector('[data-e2e]')
+      if (inner && tag === 'button') return tag + ':has([data-e2e=' + q(inner.getAttribute('data-e2e')) + '])'
+      if ((a = e.getAttribute('aria-label')) && a.length < 40 && !/\d/.test(a)) return tag + '[aria-label=' + q(a) + ']'
+      var svg = e.querySelector('svg[aria-label]')
+      if (svg) return tag + ':has(svg[aria-label=' + q(svg.getAttribute('aria-label')) + '])'
+      if (tag === 'a' && (a = e.getAttribute('href')) && /^\/[a-z_]*\/?$/i.test(a)) return 'a[href=' + q(a) + ']'
+      return ''
+    }
+    var s = one(t)
+    if (s && safe(s)) return { sel: s, el: t }
+    // Rien pour le reconnaître : sa place dans la page.
+    var parts = [], e = t
+    while (e && e !== document.body && parts.length < 7) {
+      var up = one(e)
+      if (parts.length && up && safe(up)) { parts.unshift(up); break }
+      parts.unshift(e.tagName.toLowerCase() + ':nth-child(' + (1 + [].indexOf.call(e.parentElement.children, e)) + ')')
+      e = e.parentElement
+    }
+    return { sel: parts.join(' > '), el: t }
+  }
+  var picking = false, fresh = []
+  function onPick(e) {
+    if (!picking) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    if (e.type !== 'click' || !e.target || e.target === document.body) return
+    var p = path(e.target), r = p.el.getBoundingClientRect()
+    // Toute la page ou une vidéo entière : touché à côté d'un bouton.
+    if (!safe(p.sel) || r.width * r.height > innerWidth * innerHeight * 0.45) return
+    fresh.push({ sel: p.sel, name: clean(p.el.getAttribute('aria-label') || p.el.getAttribute('data-e2e') || p.el.textContent).slice(0, 40) })
+    picks.push(p.sel)
+    css()
+  }
+  ;['click', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend'].forEach(function (t) { window.addEventListener(t, onPick, { capture: true, passive: false }) })
+  window.__ecrinPick = function (on) {
+    picking = !!on
+    var out = JSON.stringify(fresh)
+    fresh = []
+    return out
+  }
+  /** Bouton de la barre de l'appli : navigue sans recharger la page quand le site le permet. */
+  window.__ecrinGo = function (what) {
+    var e = document.querySelector('[data-e2e="nav-' + what + '"]')
+    e = e && (e.closest('a') || e.querySelector('a') || e)
+    if (!e || studio()) return false
+    e.click()
+    return true
+  }
+  window.__ecrinQuiet = function () { document.querySelectorAll('video,audio').forEach(function (m) { m.pause() }) }
+  window.__ecrinSet = function (c) {
+    conf = c || {}
+    off = {}
+    ;(conf.off || []).forEach(function (k) { off[k] = 1 })
+    picks = (conf.picks || []).filter(safe)
+    css()
+    if (document.body) sweep()
+  }
+  window.__ecrinSet(conf)
+  var due = 0
+  var soon = function () {
+    if (due) return
+    due = setTimeout(function () { due = 0; css(); sweep() }, 150)
+  }
+  var start = function () {
+    new MutationObserver(function () { seed(); soon() }).observe(document.documentElement, { childList: true, subtree: true })
+    seed()
+    soon()
+  }
+  if (document.documentElement) start()
+  else document.addEventListener('readystatechange', start, { once: true })
+})()

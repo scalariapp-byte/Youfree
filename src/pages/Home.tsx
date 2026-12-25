@@ -16,6 +16,7 @@ import type { Video } from '../lib/youtube'
 import { useAccount } from '../lib/google'
 import { INTERESTS } from '../lib/interests'
 import { Icon } from '../components/Icon'
+import { NetSwitch } from '../components/NetSwitch'
 import { Onboarding } from './Onboarding'
 import { onlyLang } from '../lib/i18n'
 
@@ -179,6 +180,7 @@ export function Home() {
   const shown = order.map((k) => blocks[k]).filter(Boolean)
   return (
     <div className="page home">
+      <NetSwitch at="youtube" />
       {settings.interests.length > 0 && (
         <div className="chips home-chips">
           <button className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>

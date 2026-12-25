@@ -25,6 +25,8 @@ import android.webkit.WebViewClient;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewFeature;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -85,6 +87,7 @@ public class SiteActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setSupportMultipleWindows(true);
         s.setAllowFileAccess(false);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, true);
         CookieManager cm = WebProfiles.cookies();
         if (cm != null) cm.setAcceptThirdPartyCookies(w, true);
         w.setWebViewClient(new WebViewClient() {
@@ -156,6 +159,7 @@ public class SiteActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        overridePendingTransition(0, 0);
         result = "";
         String url = getIntent().getStringExtra("url"), before = getIntent().getStringExtra("before");
         read = getIntent().getBooleanExtra("read", false);
@@ -189,7 +193,8 @@ public class SiteActivity extends Activity {
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
-        web = new WebView(this);
+        web = new WebView(new android.view.ContextThemeWrapper(this, android.R.style.Theme_Material_NoActionBar));
+        web.setBackgroundColor(Color.rgb(17, 17, 19));
         prepare(web);
         root.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         setContentView(root);
@@ -329,6 +334,12 @@ public class SiteActivity extends Activity {
     public void onBackPressed() {
         if (web != null && step == 0 && web.canGoBack()) web.goBack();
         else finish();
+    }
+
+    @Override
+    public void finish() {
+        super.finish();
+        overridePendingTransition(0, 0);
     }
 
     @Override

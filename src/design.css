@@ -257,3 +257,23 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .yt-me img.avatar { width: 64px; height: 64px; }
 .yt-me .sm-text strong { font-size: 1.15rem; }
 .yt-acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+
+/* Réseaux : TikTok, Instagram, Facebook dans l'écran de l'appli */
+.net-switch { display: flex; gap: 6px; flex: 1; min-width: 0; }
+.net-switch button { display: flex; align-items: center; justify-content: center; gap: 7px; height: 38px; min-width: 40px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: .86rem; font-weight: 600; flex: 1 1 0; }
+.net-switch button span { display: none; }
+.net-switch button.on { background: var(--c); color: #fff; flex: 0 0 auto; padding: 0 14px; }
+.net-switch button.on span { display: inline; }
+.page > .net-switch { margin-bottom: 14px; }
+.app.social .topbar, .app.social .sidebar, .app.social .tabbar, .app.social .music-bar, .app.social .update-float { display: none; }
+.app.social .content { padding: 0; margin: 0; max-width: none; }
+.so-page { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+.so-top { display: flex; align-items: center; gap: 6px; padding: 6px 8px; }
+.so-back, .so-tune { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--text); }
+.so-hint { flex: 1; min-width: 0; font-size: .88rem; }
+.so-login { margin: 0 10px 6px; padding: 9px 12px; border: 0; border-radius: 12px; background: #fe2c55; color: #fff; font-weight: 600; font-size: .86rem; }
+.so-box { flex: 1; min-height: 0; display: grid; place-items: center; text-align: center; padding: 0; }
+.so-fail { padding: 24px; }
+.so-bar { display: flex; padding: 4px 4px 6px; }
+.so-bar button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 0; border: 0; background: none; color: var(--text); font-size: .66rem; }
+.so-picks { margin: 16px 0; }

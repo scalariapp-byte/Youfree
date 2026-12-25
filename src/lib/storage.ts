@@ -14,6 +14,8 @@ export interface Settings {
   theme: 'dark' | 'light' | 'system' | 'oled'
   /** La chaîne YouTube de l'utilisateur (choisie à la main, ou celle du compte Google). */
   myChannel?: LocalChannel | null
+  /** Boutons retirés au toucher sur TikTok, Instagram et Facebook. */
+  socialPicks?: Partial<Record<'tiktok' | 'instagram' | 'facebook', SocialPick[]>>
   /** Masquer les vidéos générées par IA. */
   hideAI?: boolean
   /** Doublage automatique (IA) de YouTube quand il n'existe pas de version humaine dans ma langue. */
@@ -75,6 +77,10 @@ export interface Settings {
   invidiousInstance: string
 }
 
+export interface SocialPick {
+  sel: string
+  name: string
+}
 export interface StoredVideo {
   id: string
   title: string
@@ -413,6 +419,12 @@ const sameShape = (v: unknown, d: unknown): boolean =>
     : d && typeof d === 'object'
       ? !!v && typeof v === 'object' && Object.entries(d).every(([k, x]) => sameShape((v as Record<string, unknown>)[k], x))
       : typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v))
+/** Boutons retirés au toucher : un simple repère de bouton, jamais du style ou du code. */
+export const picksOf = (v: unknown): SocialPick[] =>
+  listOf<SocialPick>(v)
+    .map((p) => ({ sel: str(p.sel, 400), name: str(p.name, 40) }))
+    .filter((p) => p.sel && !/[{}<;@]/.test(p.sel))
+    .slice(0, 100)
 function safeSettings(raw: Record<string, unknown>): Partial<Settings> {
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(raw)) {
@@ -423,6 +435,8 @@ function safeSettings(raw: Record<string, unknown>): Partial<Settings> {
     } else if (k === 'myChannel') {
       const c = channelsOf([v])[0]
       if (c?.id) out[k] = c
+    } else if (k === 'socialPicks') {
+      if (v && typeof v === 'object') out[k] = Object.fromEntries(['tiktok', 'instagram', 'facebook'].map((n) => [n, picksOf((v as Record<string, unknown>)[n])]))
     } else if (k === 'layout') {
       if (v && typeof v === 'object' && Object.values(v).every((z) => z && typeof z === 'object' && [z.order, z.hidden].every((l) => l === undefined || strings(l)))) out[k] = v
     } else if (typeof v === 'boolean') out[k] = v
