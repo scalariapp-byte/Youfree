@@ -107,9 +107,8 @@ public class WebLoginActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                String scheme = r.getUrl().getScheme();
-                // Seulement des pages web : pas d'ouverture d'autres applis.
-                return !("https".equals(scheme) || "http".equals(scheme));
+                // Seulement des pages chiffrées : ni http (mot de passe lisible sur le réseau), ni ouverture d'autres applis.
+                return !"https".equals(r.getUrl().getScheme());
             }
 
             @Override
@@ -137,7 +136,7 @@ public class WebLoginActivity extends Activity {
         String c = cm.getCookie("https://www.youtube.com");
         if (c == null || !(c.contains("SAPISID=") || c.contains("__Secure-3PAPISID="))) return;
         done = true;
-        setResult(RESULT_OK, new Intent().putExtra("cookie", c));
+        setResult(RESULT_OK, new Intent());
         finish();
     }
 

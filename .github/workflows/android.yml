@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -17,6 +17,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -48,18 +50,34 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: youfree-apk
-          path: youfree.apk
-      - name: Publier dans la release « android-latest »
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: android-latest
-          name: Vidzik Android (dernière version)
-          prerelease: true
-          files: |
+          path: |
             youfree.apk
             version.json
-          body: |
-            build ${{ github.run_number }}
-            Nouveautés : ${{ env.NOTES }}
-            APK de test, construit depuis ${{ github.sha }}.
-            Sur le téléphone : télécharge youfree.apk, ouvre-le et autorise l'installation depuis cette source.
+
+  # Seule cette étape peut écrire dans le dépôt : elle n'exécute aucun paquet externe.
+  publier:
+    needs: apk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: youfree-apk
+      - name: Publier dans la release « android-latest »
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          {
+            echo "build $BUILD"
+            echo "Nouveautés : $(jq -r .notes version.json)"
+            echo "APK de test, construit depuis $GITHUB_SHA."
+            echo "Sur le téléphone : télécharge youfree.apk, ouvre-le et autorise l'installation depuis cette source."
+          } > notes.md
+          gh release view android-latest > /dev/null 2>&1 || gh release create android-latest --prerelease --target "$GITHUB_SHA" --title "Vidzik Android (dernière version)" --notes-file notes.md
+          # L'APK d'abord, puis le fichier de version : personne n'est prévenu avant que l'APK soit prêt.
+          gh release upload android-latest youfree.apk --clobber
+          gh release upload android-latest version.json --clobber
+          gh release edit android-latest --prerelease --title "Vidzik Android (dernière version)" --notes-file notes.md

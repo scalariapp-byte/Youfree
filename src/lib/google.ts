@@ -45,7 +45,7 @@ export class YtError extends Error {
 
 // ---- Connexion par le navigateur intégré : la session YouTube elle-même (comme sur m.youtube.com).
 interface WebLoginPlugin {
-  login(): Promise<{ cookie: string }>
+  login(): Promise<void>
   logout(): Promise<void>
   cookies(): Promise<{ cookie: string }>
 }
@@ -62,7 +62,8 @@ async function freshCookie() {
   const saved = localStorage.getItem(COOKIE) ?? ''
   const fresh = await WebLogin.cookies().then((r) => r.cookie, () => '')
   if (!hasLogin(fresh)) return saved
-  if (fresh !== saved) localStorage.setItem(COOKIE, fresh)
+  // Une seule copie de la session, dans le navigateur intégré (exclue de la sauvegarde Google du téléphone).
+  if (saved) localStorage.removeItem(COOKIE)
   return fresh
 }
 // Même navigateur annoncé dans l'en-tête et dans la requête (avant : « Dalvik » d'un côté, un navigateur au hasard de l'autre).
@@ -164,8 +165,8 @@ export async function upgradeAccount() {
 /** Ouvre le navigateur intégré ; une fois connecté, on lit le nom, la photo et la chaîne du compte. */
 export async function connectWeb() {
   if (!isNative()) throw new Error('Connexion possible seulement dans l’appli Android')
-  const { cookie } = await WebLogin.login()
-  localStorage.setItem(COOKIE, cookie)
+  await WebLogin.login()
+  localStorage.removeItem(COOKIE)
   webClient = null
   const before = account
   // Sans chaîne précisée pendant la lecture de la liste.
@@ -198,7 +199,7 @@ async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>)
         webClient = null
         if (!again) continue
         if (account) set({ ...account, expired: true })
-        import('./log').then((l) => l.log('compte', `Session refusée, cookies : ${cookieNames(localStorage.getItem(COOKIE) ?? '')}`))
+        import('./log').then((l) => l.log('compte', `Session refusée`))
         throw new YtError(LOST, 401)
       }
       throw new YtError(why ? `YouTube a refusé (${why})` : (e as Error).message, status)

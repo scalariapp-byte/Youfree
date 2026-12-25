@@ -22,12 +22,8 @@ public class WebLoginPlugin extends Plugin {
     @ActivityCallback
     private void onLogin(PluginCall call, ActivityResult r) {
         if (call == null) return;
-        Intent d = r.getData();
-        if (r.getResultCode() == Activity.RESULT_OK && d != null && d.getStringExtra("cookie") != null) {
-            JSObject o = new JSObject();
-            o.put("cookie", d.getStringExtra("cookie"));
-            call.resolve(o);
-        } else call.reject("Connexion annulée");
+        if (r.getResultCode() == Activity.RESULT_OK) call.resolve();
+        else call.reject("Connexion annulée");
     }
 
     /** Cookies YouTube actuels (Google les renouvelle : ceux gardés à la connexion vieillissent). */

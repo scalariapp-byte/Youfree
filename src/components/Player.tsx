@@ -827,10 +827,12 @@ function EmbedPlayer({ id, start = 0, onEnded, bare, loop }: { id: string; start
   }, [id, settings.player])
 
   if (settings.player === 'invidious') {
-    const base = settings.invidiousInstance.replace(/\/+$/, '')
+    const base = /^https:\/\//i.test(settings.invidiousInstance) ? settings.invidiousInstance.replace(/\/+$/, '') : 'https://yewtu.be'
     return (
       <div className="player">
         <iframe
+          // Site tiers : enfermé, il ne peut ni changer la page de l'appli ni ouvrir de fenêtre.
+          sandbox="allow-scripts allow-same-origin allow-presentation"
           src={`${base}/embed/${id}?autoplay=1&t=${Math.floor(start)}`}
           allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
           allowFullScreen

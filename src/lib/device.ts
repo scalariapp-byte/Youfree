@@ -72,7 +72,8 @@ export function routeFromUrl(url: string): string | null {
   const m = url.match(/^youtmusic:\/\/([^?#]*)/)
   if (!m) return null
   const path = m[1].replace(/\/+$/, '')
-  if (path.startsWith('watch/')) return `/watch/${path.slice(6)}`
+  // N'importe quelle page web peut ouvrir ce lien : seul un vrai identifiant de vidéo passe.
+  if (path.startsWith('watch/')) return /^[\w-]{11}$/.test(path.slice(6)) ? `/watch/${path.slice(6)}` : '/'
   if (path === 'shorts' || path === 'music' || path === 'library') return `/${path}`
   if (path === 'voice') return '/?voice=1'
   return '/'

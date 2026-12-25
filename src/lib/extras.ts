@@ -70,7 +70,10 @@ export interface Chapter {
 /** Chapitres lus dans la description (« 0:00 Intro », « 12:34 - Partie 2 »…). */
 export function parseChapters(desc: string): Chapter[] {
   const out: Chapter[] = []
-  for (const line of desc.split(/\r?\n/)) {
+  for (const raw of desc.split(/\r?\n/)) {
+    // Espaces réduits et longues lignes ignorées : une description piégée pouvait figer l'appli.
+    const line = raw.replace(/\s+/g, ' ').trim()
+    if (line.length > 200) continue
     const m = line.match(/^\s*[([]?((?:\d{1,2}:)?\d{1,2}:\d{2})[)\]]?\s*[-–—:|·•]?\s*(.+?)\s*$/) ?? line.match(/^\s*(.+?)\s*[-–—:|]?\s*[([]?((?:\d{1,2}:)?\d{1,2}:\d{2})[)\]]?\s*$/)
     if (!m) continue
     const [ts, title] = /\d:\d{2}/.test(m[1]) ? [m[1], m[2]] : [m[2], m[1]]

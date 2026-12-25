@@ -356,25 +356,64 @@ function union<T>(first: T[], second: T[], keyOf: (x: T) => string) {
 }
 const listOf = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v.filter((x) => x && typeof x === 'object') as T[]) : [])
 
+// Un fichier de sauvegarde peut venir de n'importe qui : chaque valeur est vérifiée avant d'être gardée.
+const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.slice(0, max) : '')
+const ID = /^[\w-]{1,64}$/
+const httpsUrl = (v: unknown) => {
+  const u = str(v, 2000).replace(/^\/\//, 'https://')
+  return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : ''
+}
+const videosOf = <T extends StoredVideo>(v: unknown): T[] =>
+  listOf<T>(v)
+    .filter((x) => ID.test(str(x.id)))
+    .map((x) => ({ ...x, title: str(x.title), channelId: str(x.channelId), channelTitle: str(x.channelTitle), thumbnail: httpsUrl(x.thumbnail), durationSec: Number(x.durationSec) || 0 }))
+const channelsOf = (v: unknown): LocalChannel[] => listOf<LocalChannel>(v).map((c) => ({ id: str(c.id), title: str(c.title), thumbnail: httpsUrl(c.thumbnail) }))
+const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string')
+/** Même forme que la valeur par défaut (un réglage du mauvais type empêchait l'appli de démarrer). */
+const sameShape = (v: unknown, d: unknown): boolean =>
+  Array.isArray(d)
+    ? strings(v)
+    : d && typeof d === 'object'
+      ? !!v && typeof v === 'object' && Object.entries(d).every(([k, x]) => sameShape((v as Record<string, unknown>)[k], x))
+      : typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v))
+function safeSettings(raw: Record<string, unknown>): Partial<Settings> {
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(raw)) {
+    if (k in DEFAULT_SETTINGS) {
+      if (sameShape(v, DEFAULT_SETTINGS[k as keyof Settings])) out[k] = v
+    } else if (k === 'sbCategories') {
+      if (strings(v)) out[k] = v
+    } else if (k === 'myChannel') {
+      const c = channelsOf([v])[0]
+      if (c?.id) out[k] = c
+    } else if (k === 'layout') {
+      if (v && typeof v === 'object' && Object.values(v).every((z) => z && typeof z === 'object' && [z.order, z.hidden].every((l) => l === undefined || strings(l)))) out[k] = v
+    } else if (typeof v === 'boolean') out[k] = v
+  }
+  if (!/^#[0-9a-f]{6}$/i.test(str(out.accent))) delete out.accent
+  if (!httpsUrl(out.invidiousInstance)) delete out.invidiousInstance
+  return out as Partial<Settings>
+}
+
 /** Restaure une sauvegarde : réglages repris du fichier, listes réunies avec celles du téléphone (rien n'est perdu). */
 export function importAll(json: string) {
   const d = JSON.parse(json)
   if (!d || typeof d !== 'object' || !['settings', 'history', 'watchLater', 'subs', 'liked', 'blocked', 'playlists', 'shortsHistory'].some((k) => k in d)) throw new Error('Ce fichier n’est pas une sauvegarde')
   const byId = (x: { id: string }) => x.id
-  const hist = [...listOf<HistoryEntry>(d.history), ...getHistory()].sort((a, b) => b.watchedAt - a.watchedAt)
+  const hist = [...videosOf<HistoryEntry>(d.history).map((x) => ({ ...x, watchedAt: Number(x.watchedAt) || 0, position: Number(x.position) || 0 })), ...getHistory()].sort((a, b) => b.watchedAt - a.watchedAt)
   write('history', union(hist, [], byId).slice(0, HISTORY_MAX))
-  const shorts = [...listOf<ShortSeen>(d.shortsHistory), ...getShortsHistory()].sort((a, b) => b.at - a.at)
+  const shorts = [...listOf<ShortSeen>(d.shortsHistory).filter((x) => ID.test(str(x.id))).map((x) => ({ ...x, title: str(x.title), channelId: str(x.channelId), channelTitle: str(x.channelTitle), thumbnail: httpsUrl(x.thumbnail), views: Number(x.views) || 0, at: Number(x.at) || 0 })), ...getShortsHistory()].sort((a, b) => b.at - a.at)
   write('shortsHistory', union(shorts, [], byId).slice(0, 500))
-  write('watchLater', union(getWatchLater(), listOf<StoredVideo>(d.watchLater), byId))
-  write('subs', union(getLocalSubs(), listOf<LocalChannel>(d.subs), byId))
-  write('liked', union(getLiked(), listOf<StoredVideo>(d.liked), byId))
-  write('blocked', union(getBlocked(), listOf<LocalChannel>(d.blocked), (c) => c.id || c.title))
-  write('playlists', union(getPlaylists(), listOf<LocalPlaylist>(d.playlists), byId))
+  write('watchLater', union(getWatchLater(), videosOf(d.watchLater), byId))
+  write('subs', union(getLocalSubs(), channelsOf(d.subs).filter((c) => ID.test(c.id)), byId))
+  write('liked', union(getLiked(), videosOf(d.liked), byId))
+  write('blocked', union(getBlocked(), channelsOf(d.blocked), (c) => c.id || c.title))
+  write('playlists', union(getPlaylists(), listOf<LocalPlaylist>(d.playlists).filter((p) => ID.test(str(p.id))).map((p) => ({ id: p.id, name: str(p.name) || 'Playlist', tracks: listOf<PlaylistTrack>(p.tracks).filter((t) => ID.test(str(t.id))) })), byId))
   if (d.settings && typeof d.settings === 'object') {
     // Dossier et date de sauvegarde : propres à chaque téléphone.
     const { folderUri: _u, folderLabel: _l, lastBackup: _b, ...rest } = d.settings
     void [_u, _l, _b]
-    saveSettings({ ...rest, onboarded: true })
+    saveSettings({ ...safeSettings(rest), onboarded: true })
   }
 }
 
