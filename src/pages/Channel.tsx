@@ -13,12 +13,17 @@ import { saveSettings, toggleLocalSub, useLocalSubs, useSettings } from '../lib/
 import { Link } from 'react-router-dom'
 import { useZone } from '../lib/layout'
 import { useAllSubs } from '../lib/useSubs'
+import { useAccount } from '../lib/google'
+import { useMyChannel } from '../lib/myChannel'
 
 export function Channel() {
   const { id = '' } = useParams()
   const subs = useLocalSubs()
   const { google } = useAllSubs()
-  const { showShorts, myChannel } = useSettings()
+  const { showShorts } = useSettings()
+  const myChannel = useMyChannel()
+  // Compte connecté : c'est lui qui dit quelle est ma chaîne.
+  const linked = useAccount()?.mode === 'web'
   const [tabPick, setTab] = useState<'videos' | 'shorts' | 'channels'>('videos')
   const cz = useZone('channel')
   const tz = useZone('channelTabs')
@@ -60,7 +65,12 @@ export function Channel() {
                 {isSub ? 'Abonné ✓' : 'S’abonner'}
               </button>
             )}
-            {(cz.has('mine') || mine) && <button
+            {linked && mine && (
+              <Link className="btn ghost mine-btn on" to="/library?tab=yt&v=mine">
+                ★ Gérer ma chaîne
+              </Link>
+            )}
+            {!linked && (cz.has('mine') || mine) && <button
               className={`btn ghost mine-btn ${mine ? 'on' : ''}`}
               onClick={() => saveSettings({ myChannel: mine ? null : { id: c.id, title: c.title, thumbnail: c.thumbnail } })}
             >

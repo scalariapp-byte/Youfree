@@ -6,7 +6,8 @@ import { ErrorBox } from './ErrorBox'
 import { Infinite } from './Infinite'
 import { ShortCard, Skeletons, VideoCard, VideoGrid } from './VideoCard'
 import { findChannels, getChannel, getChannelShorts, getPlaylistVideos } from '../lib/youtube'
-import { saveSettings, useSettings, type LocalChannel } from '../lib/storage'
+import { useMyChannel } from '../lib/myChannel'
+import { saveSettings, type LocalChannel } from '../lib/storage'
 import { openStudio, useAccount } from '../lib/google'
 import { toast } from '../lib/toast'
 import { GoogleConnect } from './GoogleAccount'
@@ -19,7 +20,6 @@ type Found = { id: string; title: string; thumbnail: string; subs: string }
 
 /** Recherche rapide de sa propre chaîne : on tape son nom, on touche « C'est la mienne ». */
 export function MyChannelFinder({ onPick }: { onPick?: () => void }) {
-  const acc = useAccount()
   const [q, setQ] = useState('')
   const [res, setRes] = useState<Found[] | null>(null)
   const [err, setErr] = useState<unknown>(null)
@@ -42,11 +42,6 @@ export function MyChannelFinder({ onPick }: { onPick?: () => void }) {
   return (
     <div className="my-finder">
       <p className="muted">Trouve ta chaîne YouTube pour voir d’un coup d’œil tout ce que tu as publié.</p>
-      {acc?.channelId && (
-        <button className="btn" onClick={() => pick({ id: acc.channelId, title: acc.name, thumbnail: acc.avatar })}>
-          Utiliser la chaîne de mon compte Google ({acc.name})
-        </button>
-      )}
       <form
         className="my-search"
         onSubmit={(e) => {
@@ -97,31 +92,40 @@ const Edit = ({ id }: { id: string }) => (
 
 /** Bibliothèque › Ma chaîne : mes vidéos et mes Shorts publiés. */
 export function MyChannelPane() {
-  const { myChannel: me } = useSettings()
+  const me = useMyChannel()
   const [change, setChange] = useState(false)
   const [tab, setTab] = useState<'videos' | 'shorts'>('videos')
   const acc = useAccount()
   const id = me?.id ?? ''
-  /** Chaîne du compte connecté : on peut tout y modifier. */
-  const own = acc?.mode === 'web' && !!id && acc.channelId === id
+  /** Compte connecté : c'est sa chaîne, on peut tout y modifier. L'en-tête est celui de « Mon YouTube ». */
+  const own = acc?.mode === 'web' && !acc.expired
   const info = useAsync(() => (id ? getChannel(id) : Promise.resolve(undefined)), [id], id ? `ch:${id}` : undefined)
   const vids = useAsync(() => (id ? getPlaylistVideos('UU' + id.slice(2), 30) : Promise.resolve(undefined)), [id], id ? `chv:${id}` : undefined)
   const { videos: all, next, more } = usePages(id, vids.data, (n) => getPlaylistVideos('UU' + id.slice(2), 30, n))
   const shorts = useAsync(() => (id && tab === 'shorts' ? getChannelShorts(id) : Promise.resolve(undefined)), [id, tab], id && tab === 'shorts' ? `chs:${id}` : undefined)
 
+  if (own && !me)
+    return (
+      <div className="own-ask">
+        <p className="muted">Aucune chaîne trouvée sur ce compte YouTube. Si tu en as une, touche « Compte » puis « Vérifier » ; sinon, crée-la dans YouTube Studio.</p>
+        <button className="btn" onClick={() => studio('', 'YouTube Studio')}>
+          Ouvrir YouTube Studio
+        </button>
+      </div>
+    )
   if (!me || change) return <MyChannelFinder onPick={() => setChange(false)} />
   const c = info.data
   const views = all.reduce((n, v) => n + (v.views || 0), 0)
 
   return (
     <div className="my-channel">
-      <div className="my-head">
+      {!own && <div className="my-head">
         <Avatar src={c?.thumbnail || me.thumbnail} name={me.title} size={64} />
         <div className="sm-text">
           <strong>{c?.title || me.title}</strong>
           <small>
             {c ? `${compact(c.subscribers)} abonnés · ${compact(c.videoCount)} vidéos` : '…'}
-            {views > 0 && ` · ${compact(views)} vues (vidéos affichées)`}
+            {views > 0 && !next && ` · ${compact(views)} vues`}
           </small>
         </div>
         <div className="my-actions">
@@ -132,7 +136,7 @@ export function MyChannelPane() {
             Changer
           </button>
         </div>
-      </div>
+      </div>}
       {own ? (
         <Tools
           list={[
@@ -147,7 +151,7 @@ export function MyChannelPane() {
       ) : (
         <div className="own-ask">
           <p className="muted">
-            {acc?.mode === 'web' && !acc.expired ? `Ton compte connecté est « ${acc.name} ». Pour modifier cette chaîne-ci, choisis-la dans ton compte.` : 'Connecte le compte de cette chaîne pour la modifier, publier et voir tes statistiques.'}
+            Connecte le compte de cette chaîne pour la modifier, publier et voir tes statistiques.
           </p>
           <GoogleConnect />
         </div>

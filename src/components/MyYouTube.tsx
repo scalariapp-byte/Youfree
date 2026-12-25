@@ -1,22 +1,30 @@
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { MyChannelPane } from './MyChannel'
+import { Sheet } from './Sheet'
+import { compact } from '../lib/format'
 import { GoogleConnect } from './GoogleAccount'
 import { ErrorBox } from './ErrorBox'
 import { Infinite } from './Infinite'
 import { Skeletons, VideoCard, VideoGrid } from './VideoCard'
 import { Avatar } from './Layout'
 import { bigFace, recheck, syncSubs, useAccount } from '../lib/google'
-import { getAccountVideos, getPlaylistFull, type Video } from '../lib/youtube'
+import { getAccountVideos, getChannel, getPlaylistFull, type Video } from '../lib/youtube'
 import { usePages } from '../lib/usePages'
 import { useAsync } from '../lib/useAsync'
 import { toast } from '../lib/toast'
 
-type Tab = 'home' | 'subs' | 'history' | 'LL' | 'WL' | 'lists'
-const TABS: [Tab, string][] = [['home', 'Pour toi'], ['subs', 'Abonnements'], ['history', 'Historique'], ['LL', 'J’aime'], ['WL', 'Plus tard'], ['lists', 'Playlists']]
+type Tab = 'mine' | 'home' | 'subs' | 'history' | 'LL' | 'WL' | 'lists'
+const TABS: [Tab, string][] = [['mine', 'Ma chaîne'], ['home', 'Pour toi'], ['subs', 'Abonnements'], ['history', 'Historique'], ['LL', 'J’aime'], ['WL', 'Plus tard'], ['lists', 'Playlists']]
 
 /** Le vrai contenu du compte YouTube connecté. */
-export function MyYouTube({ playlists }: { playlists: ReactNode }) {
+export function MyYouTube({ playlists, view, onView }: { playlists: ReactNode; view: string | null; onView: (v: string) => void }) {
   const acc = useAccount()
-  const [tab, setTab] = useState<Tab>('home')
+  // L'onglet est dans l'adresse : « retour » après une vidéo ramène au même endroit.
+  const tab: Tab = TABS.find(([k]) => k === view)?.[0] ?? 'mine'
+  const [sheet, setSheet] = useState(false)
+  const cid = acc?.mode === 'web' ? acc.channelId : ''
+  const c = useAsync(() => (cid ? getChannel(cid) : Promise.resolve(undefined)), [cid], cid ? `ch:${cid}` : undefined).data
   const [busy, setBusy] = useState(false)
   const [tries, setTry] = useState(0)
   if (acc?.mode !== 'web' || acc.expired)
@@ -51,18 +59,32 @@ export function MyYouTube({ playlists }: { playlists: ReactNode }) {
   return (
     <>
       <div className="yt-me">
-        <Avatar src={bigFace(acc.avatar)} name={acc.name} size={44} />
+        <Avatar src={bigFace(acc.avatar)} name={acc.name} size={64} />
         <span className="sm-text">
           <strong>{acc.name}</strong>
-          <small>{acc.handle || 'Connecté'}</small>
+          <small>{[acc.handle, c && `${compact(c.subscribers)} abonnés`, c && `${compact(c.videoCount)} vidéos`].filter(Boolean).join(' · ') || 'Connecté'}</small>
         </span>
-        <button className="btn ghost small" disabled={busy} onClick={check}>
-          {busy ? 'Vérification…' : 'Vérifier'}
+        <button className="btn ghost small" onClick={() => setSheet(true)}>
+          Compte
         </button>
       </div>
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Compte YouTube">
+        <GoogleConnect />
+        <div className="yt-acts">
+          {acc.channelId && (
+            <Link className="btn ghost" to={`/channel/${acc.channelId}`}>
+              Voir ma page publique
+            </Link>
+          )}
+          <button className="btn ghost" disabled={busy} onClick={check}>
+            {busy ? 'Vérification…' : 'Vérifier la connexion'}
+          </button>
+        </div>
+        <p className="muted small-hint">Une autre adresse Google ? Touche ta photo en haut de l’écran, puis « Ajouter un compte » : chaque compte garde sa chaîne, son logo et ses goûts.</p>
+      </Sheet>
       <div className="chips">
         {TABS.map(([k, l]) => (
-          <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>
+          <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => onView(k)}>
             {l}
           </button>
         ))}
@@ -72,7 +94,7 @@ export function MyYouTube({ playlists }: { playlists: ReactNode }) {
           {busy ? 'Récupération…' : 'Copier mes abonnements dans l’appli'}
         </button>
       )}
-      {tab === 'lists' ? playlists : tab === 'LL' || tab === 'WL' ? <Fixed key={tab + tries} id={tab} /> : <Feed key={tab + acc.channelId + tries} kind={tab} who={acc.channelId} />}
+      {tab === 'mine' ? <MyChannelPane key={acc.channelId + tries} /> : tab === 'lists' ? <Fragment key={acc.channelId + tries}>{playlists}</Fragment> : tab === 'LL' || tab === 'WL' ? <Fixed key={tab + acc.channelId + tries} id={tab} /> : <Feed key={tab + acc.channelId + tries} kind={tab} who={acc.channelId} />}
     </>
   )
 }

@@ -406,7 +406,9 @@ export async function disconnect() {
   ;(await import('./likes')).forgetLikes()
   if (token) await Native.clearToken({ token }).catch(() => {})
   token = ''
-  const p = await import('./profiles')
+  const [p, st] = await Promise.all([import('./profiles'), import('./storage')])
+  // La chaîne part avec son compte ; une chaîne choisie à la main reste.
+  if (account?.channelId && st.getSettings().myChannel?.id === account.channelId) st.saveSettings({ myChannel: null })
   p.editProfile(p.currentProfile().id, { yt: undefined })
   set(null)
 }

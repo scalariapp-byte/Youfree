@@ -6,6 +6,7 @@ import { ago } from '../lib/format'
 import { MyChannelPane } from '../components/MyChannel'
 import { MyTikTok } from '../components/MyTikTok'
 import { useTikTok } from '../lib/tiktok'
+import { useMyChannel } from '../lib/myChannel'
 import { MyYouTube } from '../components/MyYouTube'
 import { Playlists } from '../components/Playlists'
 import { Sheet } from '../components/Sheet'
@@ -14,7 +15,7 @@ import { Icon } from '../components/Icon'
 import { useZone } from '../lib/layout'
 import { getPlaylistFull } from '../lib/youtube'
 import { useAccount, ytPlaylists, type YtPlaylist } from '../lib/google'
-import { importPlaylist, usePlaylists, useSettings, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater, type HistoryEntry } from '../lib/storage'
+import { importPlaylist, usePlaylists, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater, type HistoryEntry } from '../lib/storage'
 
 type Tab = 'mine' | 'tk' | 'yt' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked'
 
@@ -37,7 +38,7 @@ export function Library() {
   const liked = useLiked()
   const seenShorts = useShortsHistory()
   const shortList: Video[] = seenShorts.map((s) => ({ ...s, description: '', publishedAt: '', durationSec: 0, likes: 0, categoryId: '', live: false, isShort: true }))
-  const { myChannel } = useSettings()
+  const myChannel = useMyChannel()
   const playlists = usePlaylists()
   // La liste ouverte est dans l'adresse : « retour » revient aux tuiles, et on retrouve la liste après une vidéo.
   const [params, setParams] = useSearchParams()
@@ -65,8 +66,9 @@ export function Library() {
     mine: { icon: 'user', color: '#64d2ff', label: 'Ma chaîne', count: myChannel ? myChannel.title : 'Ajouter', face: myChannel?.thumbnail },
   }
   const asked = params.get('tab') ?? ''
-  const open = asked in tiles ? (asked as Tab) : null
-  const order = lz.keys.filter((k): k is Tab => k in tiles)
+  // Compte connecté : sa chaîne et son YouTube sont au même endroit.
+  const open = web && asked === 'mine' ? 'yt' : asked in tiles ? (asked as Tab) : null
+  const order = lz.keys.filter((k): k is Tab => k in tiles && !(web && k === 'mine'))
   order.unshift('yt', 'tk')
   const nq = norm(q.trim())
   const match = (v: { title: string; channelTitle?: string }) => !nq || norm(`${v.title} ${v.channelTitle ?? ''}`).includes(nq)
@@ -106,7 +108,7 @@ export function Library() {
         {open === 'tk' && <MyTikTok />}
         {open === 'mine' && <MyChannelPane />}
         {open === 'playlists' && <Playlists open={params.get('p')} onOpen={(id) => (id ? setParams({ tab: 'playlists', p: id }, { state: { pushed: true } }) : pushed ? nav(-1) : setParams({ tab: 'playlists' }, { replace: true }))} />}
-        {open === 'yt' && <MyYouTube playlists={<YtPlaylists />} />}
+        {open === 'yt' && <MyYouTube playlists={<YtPlaylists />} view={params.get('v')} onView={(v) => setParams({ tab: 'yt', v }, { replace: true, state: { pushed } })} />}
         {open === 'history' &&
           (history.length ? (
             byPeriod(history.filter(match)).map(([label, list]) => (

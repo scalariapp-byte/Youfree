@@ -120,11 +120,7 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
       <div className="acc-links">
         <button onClick={() => go('/library?tab=yt')}>
           <Icon name="play" size={20} /> Mon YouTube
-          <small>{acc ? 'Recommandations, historique, J’aime' : 'Se connecter'}</small>
-        </button>
-        <button onClick={() => go('/library?tab=mine')}>
-          <Icon name="user" size={20} /> Ma chaîne
-          <small>Modifier, publier, statistiques</small>
+          <small>{acc ? 'Ma chaîne, recommandations, historique' : 'Se connecter'}</small>
         </button>
         <button onClick={() => go('/library?tab=tk')}>
           <Icon name="music" size={20} /> Mon TikTok
