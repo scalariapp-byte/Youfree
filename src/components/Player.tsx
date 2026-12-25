@@ -352,7 +352,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     const playing = () => (document.hidden && audio ? audio : video)
     const announce = () =>
       (!bare || getSettings().shortsBackground) &&
-      setNowPlaying({ title: metaRef.current.title || (bare ? 'Short' : 'Vidzik'), artist: metaRef.current.artist, artwork: `https://i.ytimg.com/vi/${id}/hqdefault.jpg` }, !playing().paused, { toggle: () => (playing().paused ? void playing().play().catch(() => {}) : playing().pause()) }, video)
+      setNowPlaying({ title: metaRef.current.title || (bare ? 'Short' : 'Vidzik'), artist: metaRef.current.artist, artwork: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, time: playing().currentTime, duration: video.duration }, !playing().paused, { toggle: () => (playing().paused ? void playing().play().catch(() => {}) : playing().pause()), seek: (t) => ((video.currentTime = t), audio && (audio.currentTime = t), announce()), close: () => (playing().pause(), video.pause(), clearNowPlaying(video)) }, video)
+    ;(window as unknown as { __vidzikVideo?: () => unknown }).__vidzikVideo = () => (nowPlayingOwner() === video ? { id, time: playing().currentTime } : null)
     announceRef.current = () => nowPlayingOwner() === video && announce()
     // Réabonnement en pleine lecture (piste ou qualité changée) : la notification suit.
     announceRef.current()

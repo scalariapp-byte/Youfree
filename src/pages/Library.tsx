@@ -4,7 +4,7 @@ import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
 import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
 import { MyChannelPane } from '../components/MyChannel'
-import { VideoPlaylists } from '../components/VideoPlaylists'
+import { Playlists } from '../components/Playlists'
 import { Sheet } from '../components/Sheet'
 import { Icon } from '../components/Icon'
 import { useZone } from '../lib/layout'
@@ -71,7 +71,7 @@ export function Library() {
     const searchable = open === 'history' || open === 'later' || open === 'liked' || open === 'shorts'
     return (
       <div className="page lib">
-        <header className="lib-head">
+        {!(open === 'playlists' && params.get('p')) && <header className="lib-head">
           <button className="ms-home-back" onClick={() => (setOpen(null), setQ(''))} aria-label="Retour">
             <Icon name="back" size={22} />
           </button>
@@ -86,7 +86,7 @@ export function Library() {
               <Icon name="trash" size={16} /> Effacer
             </button>
           )}
-        </header>
+        </header>}
         {searchable && (
           <label className="ms-search lib-search">
             <Icon name="search" size={16} />
@@ -99,7 +99,7 @@ export function Library() {
           </label>
         )}
         {open === 'mine' && <MyChannelPane />}
-        {open === 'playlists' && <VideoPlaylists />}
+        {open === 'playlists' && <Playlists open={params.get('p')} onOpen={(id) => (id ? setParams({ tab: 'playlists', p: id }, { state: { pushed: true } }) : pushed ? nav(-1) : setParams({ tab: 'playlists' }, { replace: true }))} />}
         {open === 'yt' && <YtPlaylists />}
         {open === 'history' &&
           (history.length ? (

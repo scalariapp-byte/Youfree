@@ -24,6 +24,9 @@ startAutoUpdate()
 import('./lib/likes').then((m) => m.startLikes())
 import('./lib/google').then((g) => g.upgradeAccount())
 import('./lib/notify').then((n) => n.startNotifications())
+// Musique restée en route après la fermeture de la fenêtre : on la reprend ici.
+import('./lib/background').then((b) => b.resumeFromClosed())
+import('./lib/importer').then((i) => i.startImports())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

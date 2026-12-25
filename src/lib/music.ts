@@ -25,17 +25,23 @@ let mode: 'audio' | 'embed' = 'audio'
 export let lastMusicError = ''
 let queue: Track[] = []
 let index = -1
+/** Position de reprise (fenêtre rouverte pendant la lecture). */
+let resumeAt = 0
 let state = { track: null as Track | null, playing: false, loading: false, time: 0, duration: 0, error: '' }
 const subs = new Set<() => void>()
 const emit = (p: Partial<typeof state>) => ((state = { ...state, ...p }), subs.forEach((f) => f()))
 
-const announce = () => state.track && setNowPlaying({ title: state.track.title, artist: state.track.artist, artwork: state.track.thumbnail }, state.playing, { toggle, next, prev })
+// Titre en préparation : annoncé « en lecture », sinon Android laissait le téléphone s'endormir entre deux titres.
+const announce = () =>
+  state.track && setNowPlaying({ title: state.track.title, artist: state.track.artist, artwork: state.track.thumbnail, time: state.time, duration: state.duration }, state.playing || state.loading, { toggle, next, prev, seek, close: stopMusic })
 audio.addEventListener('playing', () => (emit({ playing: true }), announce()))
 audio.addEventListener('pause', () => (emit({ playing: false }), announce()))
 audio.addEventListener('timeupdate', () => emit({ time: audio.currentTime, duration: audio.duration || 0 }))
+audio.addEventListener('durationchange', () => (emit({ duration: audio.duration || 0 }), announce()))
+audio.addEventListener('seeked', () => (emit({ time: audio.currentTime }), announce()))
 audio.addEventListener('ended', () => mode === 'audio' && next())
 
-async function load(i: number) {
+async function load(i: number, at = 0) {
   if (i < 0 || i >= queue.length) return
   index = i
   const g = ++gen
@@ -49,6 +55,8 @@ async function load(i: number) {
   mode = 'audio'
   // L'ancien titre se tait : il continuait pendant le chargement, et sa fin sautait un morceau.
   audio.pause()
+  announce()
+  resumeAt = at
   try {
     // Titre enregistré sur le téléphone : lecture locale, sans connexion.
     const { offlineUrl } = await import('./offline')
@@ -124,7 +132,7 @@ async function load(i: number) {
     try {
       await playEmbed(t.id, stale)
     } catch (e2) {
-      if (!stale()) emit({ error: `Lecture impossible : ${lastMusicError} / ${(e2 as Error).message}` })
+      if (!stale()) (emit({ error: `Lecture impossible : ${lastMusicError} / ${(e2 as Error).message}`, playing: false, loading: false }), announce())
     }
   } finally {
     if (!stale()) emit({ loading: false })
@@ -165,7 +173,8 @@ async function playEmbed(id: string, stale: () => boolean) {
   }
   await ytReady
   if (stale()) return
-  yt.loadVideoById(id)
+  yt.loadVideoById(id, resumeAt || undefined)
+  resumeAt = 0
   yt.playVideo()
   clearInterval(ytTimer)
   ytTimer = window.setInterval(() => mode === 'embed' && yt?.getCurrentTime && emit({ time: yt.getCurrentTime(), duration: yt.getDuration() || 0 }), 500)
@@ -174,7 +183,11 @@ async function playEmbed(id: string, stale: () => boolean) {
 function tryPlay(url: string): Promise<boolean> {
   return new Promise((resolve) => {
     const done = (v: boolean) => (audio.removeEventListener('playing', yes), audio.removeEventListener('error', no), clearTimeout(t), resolve(v))
-    const yes = () => done(true)
+    const yes = () => {
+      if (resumeAt > 1) audio.currentTime = resumeAt
+      resumeAt = 0
+      done(true)
+    }
     const no = () => done(false)
     const t = setTimeout(() => done(!audio.paused && audio.currentTime > 0), 10000)
     audio.addEventListener('playing', yes)
@@ -197,12 +210,13 @@ export function pauseMusic() {
     gen++
     interrupted = true
     emit({ loading: false, playing: false })
+    announce()
   }
   if (mode === 'embed') yt?.pauseVideo?.()
   else audio.pause()
 }
 export function toggle() {
-  if (interrupted) return void load(index)
+  if (interrupted) return void load(index, state.time)
   // Pause pendant la préparation : on annule, sinon le titre démarrait quand même.
   if (state.loading) return pauseMusic()
   if (mode === 'embed') return void (embedPlaying() ? yt?.pauseVideo?.() : (window.dispatchEvent(new Event('youfree:music')), yt?.playVideo?.()))
@@ -210,7 +224,20 @@ export function toggle() {
   window.dispatchEvent(new Event('youfree:music'))
   audio.play().catch(() => load(index))
 }
-export const seek = (t: number) => (mode === 'embed' ? yt?.seekTo?.(t, true) : (audio.currentTime = t))
+export const seek = (t: number) => void (mode === 'embed' ? (yt?.seekTo?.(t, true), emit({ time: t }), announce()) : (audio.currentTime = t))
+/** Ce qui joue, pour reprendre dans une fenêtre rouverte. */
+export const getMusicState = () => (state.track ? { queue: queue.slice(Math.max(0, index - 20), index + 200), index: Math.min(index, 20), time: state.time, paused: !state.playing && !state.loading } : null)
+export function resumeMusic(m: { queue: Track[]; index: number; time: number; paused?: boolean }) {
+  queue = m.queue
+  if (!m.paused) return void load(m.index, m.time)
+  // Mise en pause depuis le bandeau : le titre est là, « lecture » reprend au même endroit.
+  index = m.index
+  interrupted = true
+  emit({ track: queue[index] ?? null, time: m.time, playing: false, loading: false })
+  announce()
+}
+/** Titre en cours : ne réveille pas les longues listes à chaque seconde de lecture. */
+export const usePlayingId = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state.track?.id)
 export function stopMusic() {
   gen++
   interrupted = false

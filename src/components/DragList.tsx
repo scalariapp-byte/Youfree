@@ -6,6 +6,9 @@ export function DragList<T>({ items, keyOf, onChange, render }: { items: T[]; ke
   const [over, setOver] = useState<number | null>(null)
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const move = (y: number) => {
+    // Doigt près du bord : la page défile (indispensable sur une longue playlist).
+    if (y < 130) window.scrollBy(0, -16)
+    else if (y > window.innerHeight - 170) window.scrollBy(0, 16)
     const i = refs.current.findIndex((el) => {
       const r = el?.getBoundingClientRect()
       return r && y >= r.top && y <= r.bottom

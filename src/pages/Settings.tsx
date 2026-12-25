@@ -1,3 +1,4 @@
+import { BatteryRow } from '../components/BatteryRow'
 import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -619,6 +620,7 @@ export function Settings() {
 
           {pane === 'music' && (
             <>
+              <BatteryRow />
               <RobotCheck />
               <Toggle on={s.antiBot !== false} set={(v) => saveSettings({ antiBot: v })} label="Vérification automatique" hint="Refait la vérification toute seule quand YouTube la redemande" />
               <label>Qualité audio</label>

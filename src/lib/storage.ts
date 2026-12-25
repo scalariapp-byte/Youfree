@@ -288,11 +288,19 @@ export interface PlaylistTrack {
   title: string
   artist: string
   thumbnail: string
+  artistId?: string
+  duration?: string
 }
 export interface LocalPlaylist {
   id: string
   name: string
   tracks: PlaylistTrack[]
+  /** D'où elle vient (« yt:… », « sp:… ») : un nouvel import la complète au lieu de la dupliquer. */
+  src?: string
+  folder?: string
+  pin?: boolean
+  /** Titres de l'import introuvables sur YouTube Music. */
+  missing?: string[]
 }
 export const getPlaylists = () => read<LocalPlaylist[]>('playlists', [])
 export const usePlaylists = () => useSyncExternalStore(subscribe, getPlaylists)
@@ -307,6 +315,26 @@ export const importPlaylist = (name: string, tracks: PlaylistTrack[]) => {
   const p = createPlaylist(name)
   setPlaylistTracks(p.id, tracks)
   return p
+}
+export const updatePlaylist = (id: string, patch: Partial<LocalPlaylist>) => write('playlists', getPlaylists().map((p) => (p.id === id ? { ...p, ...patch, id } : p)))
+/** Ordre des playlists choisi à la main. */
+export const orderPlaylists = (ids: string[]) => {
+  const at = new Map(ids.map((id, i) => [id, i]))
+  write('playlists', [...getPlaylists()].sort((a, b) => (at.get(a.id) ?? 1e9) - (at.get(b.id) ?? 1e9)))
+}
+/** Playlist importée : créée, ou complétée si elle vient déjà de la même source (nom et ordre choisis gardés). */
+export function upsertPlaylist(src: string, name: string, tracks: PlaylistTrack[]) {
+  const old = getPlaylists().find((p) => p.src === src)
+  const p = old ?? createPlaylist(name)
+  const seen = new Set<string>()
+  updatePlaylist(p.id, { src, tracks: [...(old?.tracks ?? []), ...tracks].filter((t) => !seen.has(t.id) && seen.add(t.id)) })
+  return p
+}
+/** Copie ou déplace des titres vers une autre playlist. */
+export function sendTracks(from: string, to: string, ids: Set<string>, move: boolean) {
+  const all = getPlaylists()
+  const picked = all.find((p) => p.id === from)?.tracks.filter((t) => ids.has(t.id)) ?? []
+  write('playlists', all.map((p) => (p.id === to ? { ...p, tracks: [...p.tracks, ...picked.filter((t) => !p.tracks.some((x) => x.id === t.id))] } : p.id === from && move ? { ...p, tracks: p.tracks.filter((t) => !ids.has(t.id)) } : p)))
 }
 export const deletePlaylist = (id: string) => write('playlists', getPlaylists().filter((p) => p.id !== id))
 export function toggleInPlaylist(pid: string, t: PlaylistTrack) {
@@ -417,7 +445,7 @@ export function importAll(json: string) {
   write('subs', union(getLocalSubs(), channelsOf(d.subs).filter((c) => ID.test(c.id)), byId))
   write('liked', union(getLiked(), videosOf(d.liked), byId))
   write('blocked', union(getBlocked(), channelsOf(d.blocked), (c) => c.id || c.title))
-  write('playlists', union(getPlaylists(), listOf<LocalPlaylist>(d.playlists).filter((p) => ID.test(str(p.id))).map((p) => ({ id: p.id, name: str(p.name) || 'Playlist', tracks: union(listOf<PlaylistTrack>(p.tracks).filter((t) => ID.test(str(t.id))).map((t) => ({ id: t.id, title: str(t.title), artist: str(t.artist), thumbnail: httpsUrl(t.thumbnail) })), [], byId) })), byId))
+  write('playlists', union(getPlaylists(), listOf<LocalPlaylist>(d.playlists).filter((p) => ID.test(str(p.id))).map((p) => ({ id: p.id, name: str(p.name) || 'Playlist', ...(str(p.src) && { src: str(p.src) }), ...(str(p.folder) && { folder: str(p.folder) }), ...(p.pin === true && { pin: true }), tracks: union(listOf<PlaylistTrack>(p.tracks).filter((t) => ID.test(str(t.id))).map((t) => ({ id: t.id, title: str(t.title), artist: str(t.artist), thumbnail: httpsUrl(t.thumbnail), ...(/^UC[\w-]{22}$/.test(str(t.artistId)) && { artistId: str(t.artistId) }), ...(/^[\d:]{3,9}$/.test(str(t.duration)) && { duration: str(t.duration) }) })), [], byId) })), byId))
   if (d.settings && typeof d.settings === 'object') {
     // Dossier et date de sauvegarde : propres à chaque téléphone.
     const { folderUri: _u, folderLabel: _l, lastBackup: _b, ...rest } = d.settings

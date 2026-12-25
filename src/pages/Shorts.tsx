@@ -309,7 +309,7 @@ export function Shorts() {
         if (!alive) return
         const seen = new Set(first.map((x) => x.id))
         const list = [...first, ...r.videos.filter((x) => !seen.has(x.id))]
-        setItems(list)
+        setItems([...new Map(list.map((v) => [v.id, v])).values()])
         setNext(r.next)
         setActive(list[0]?.id ?? null)
         feed.current?.scrollTo({ top: 0 })
