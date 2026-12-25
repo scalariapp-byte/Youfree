@@ -55,9 +55,14 @@
     CARD + ' [data-e2e="feed-video"]{position:absolute!important;inset:0!important;width:100vw!important;min-width:0!important;max-width:none!important;height:100%!important;min-height:0!important;max-height:none!important;border-radius:0!important;background:#000!important}' +
     CARD + ' [data-e2e="feed-video"] video{width:100%!important;height:100%!important;object-fit:contain!important}' +
     CARD + ' [data-e2e="feed-video"] div:has(>div>[data-e2e="multiline-text-content"]){max-width:calc(100vw - 92px)!important}' +
-    ACTS + '{position:absolute!important;inset:auto 6px 84px auto!important;width:52px!important;margin:0!important;z-index:5;filter:drop-shadow(0 1px 3px rgba(0,0,0,.55))}' +
+    ACTS + '{position:absolute!important;inset:auto 6px 84px auto!important;width:52px!important;margin:0!important;z-index:5;filter:drop-shadow(0 0 2px rgba(0,0,0,.75)) drop-shadow(0 1px 4px rgba(0,0,0,.5))}' +
     // Le doigt fait défiler : les flèches cacheraient les boutons.
-    'html:not([data-ecrin-studio]):not(:has([data-e2e="anchoring-player-column"])) :is([data-e2e="feed-navigation-prev"],[data-e2e="feed-navigation-next"]){display:none!important}'
+    'html:not([data-ecrin-studio]) :is([data-e2e="feed-navigation-prev"],[data-e2e="feed-navigation-next"]){display:none!important}' +
+    // L'autre présentation : boutons lisibles sur une image claire, barre de lecture qui tient en largeur.
+    '[data-e2e="anchoring-engagement-vertical"]{filter:drop-shadow(0 0 2px rgba(0,0,0,.75)) drop-shadow(0 1px 4px rgba(0,0,0,.5))}' +
+    '[data-e2e="anchoring-playback-time"]{display:none!important}' +
+    '[data-e2e="anchoring-playback-chrome"] [data-e2e="cinema-playback-control-autoscroll"]{flex:0 1 auto!important;width:auto!important;min-width:0!important;max-width:118px!important;gap:6px!important;padding-inline:0!important}' +
+    '[data-e2e="anchoring-playback-chrome"] [data-e2e="cinema-playback-control-autoscroll"]>label{font-size:11px!important;line-height:13px!important;white-space:normal!important;overflow:visible!important;width:72px!important;min-width:0!important;text-align:end}'
 
   var LAYOUT = {
     tiktok:
@@ -70,8 +75,9 @@
       '[data-e2e="anchoring-player-column"]{padding:0!important;width:100vw!important}' +
       'aside:has([data-e2e="comment-sidebar"]){position:fixed!important;inset:28% 0 0 0!important;width:100vw!important;z-index:60}' +
       'aside:has([data-e2e="comment-sidebar"])>div{width:100vw!important;height:100%!important}' +
-      '[data-e2e="comment-sidebar"]{position:static!important;width:100vw!important;min-width:0!important;height:100%!important;margin:0!important;box-sizing:border-box!important;border-radius:18px 18px 0 0!important}' +
-      '#column-list-container{padding:0!important;width:100vw!important}' +
+      '[data-e2e="comment-sidebar"]{position:static!important;width:100vw!important;min-width:0!important;max-width:none!important;height:100%!important;margin:0!important;box-sizing:border-box!important;border-radius:18px 18px 0 0!important}' +
+      '#column-list-container{padding:0!important;width:100vw!important;border-radius:0!important}' +
+      '[data-e2e="feed-video"]:has(video[data-ecrin-fill]){overflow:hidden!important}' +
       '[data-e2e="recommend-list-item-container"]{width:100vw!important;max-width:100vw!important;padding:0!important}' +
       '[data-e2e="recommend-list-item-container"] section,[data-e2e="feed-video"]{border-radius:0!important}' +
       SIDE +
@@ -263,6 +269,49 @@
     e.click()
     return true
   }
+  // Vidéo en hauteur presque au format de l'écran : elle le remplit (au plus 15 % rognés). Les autres restent entières.
+  function fill(v) {
+    if (net !== 'tiktok' || !v || v.tagName !== 'VIDEO' || !v.videoWidth || !v.closest('[data-e2e="feed-video"]')) return
+    var a = v.videoWidth / v.videoHeight, b = innerWidth / innerHeight
+    var k = Math.max(a, b) / Math.min(a, b), on = a < 0.8 && k <= 1.18
+    // Agrandie sans toucher à la taille ni à la position que TikTok impose.
+    v.toggleAttribute('data-ecrin-fill', on)
+    v.style.scale = on ? k.toFixed(4) : ''
+  }
+  ;['loadedmetadata', 'playing'].forEach(function (k) { window.addEventListener(k, function (e) { fill(e.target) }, true) })
+  window.addEventListener('resize', function () { document.querySelectorAll('[data-e2e="feed-video"] video').forEach(fill) })
+
+  // Glisser depuis le texte ou les boutons, posés par-dessus la liste, ne la fait pas défiler : on passe alors à la vidéo voulue.
+  var finger = null
+  function roll() {
+    var e = document.querySelector('[data-e2e="recommend-list-item-container"]')
+    while (e && getComputedStyle(e).scrollSnapType === 'none') e = e.parentElement
+    return e
+  }
+  function onTouch(e) {
+    var t = e.touches[0]
+    finger = null
+    if (net !== 'tiktok' || picking || e.touches.length !== 1 || !e.target.closest) return
+    if (!e.target.closest('[data-e2e="recommend-list-item-container"],[data-e2e="anchoring-chrome-host"]') || e.target.closest('[data-e2e="anchoring-progress-bar"],[role="slider"],input')) return
+    var l = roll()
+    if (l) finger = { x: t.clientX, y: t.clientY, list: l, top: l.scrollTop }
+  }
+  function offTouch(e) {
+    var f = finger, t = e.changedTouches[0]
+    finger = null
+    if (!f || !t) return
+    var dy = t.clientY - f.y
+    if (Math.abs(dy) < 60 || Math.abs(dy) < Math.abs(t.clientX - f.x) * 1.5) return
+    setTimeout(function () {
+      if (Math.abs(f.list.scrollTop - f.top) > 4) return
+      var b = document.querySelector('[data-e2e="feed-navigation-' + (dy < 0 ? 'next' : 'prev') + '"]')
+      if (b && !b.disabled) b.click()
+    }, 120)
+  }
+  window.addEventListener('touchstart', onTouch, { capture: true, passive: true })
+  window.addEventListener('touchend', offTouch, { capture: true, passive: true })
+  window.addEventListener('touchcancel', function () { finger = null }, { capture: true, passive: true })
+
   var slept = null
   window.__ecrinQuiet = function () {
     document.querySelectorAll('video,audio').forEach(function (m) {

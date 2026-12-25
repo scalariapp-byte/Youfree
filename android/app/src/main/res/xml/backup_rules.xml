@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- La session YouTube (cookies) reste sur le téléphone ; le reste (historique, réglages) est sauvegardé. -->
+<!-- Sauvegardés : réglages, historique, listes. Les sessions (cookies) d'aucun compte ne quittent le téléphone : le reste d'app_webview n'est pas repris. -->
 <full-backup-content>
-    <exclude domain="root" path="app_webview/Default/Cookies" />
-    <exclude domain="root" path="app_webview/Default/Cookies-journal" />
-    <exclude domain="root" path="app_webview/Cookies" />
-    <exclude domain="root" path="app_webview/Cookies-journal" />
+    <include domain="sharedpref" path="." />
+    <include domain="database" path="." />
+    <include domain="file" path="." />
+    <include domain="external" path="." />
+    <include domain="root" path="app_webview/Default/Local Storage" />
+    <include domain="root" path="app_webview/Default/IndexedDB" />
 </full-backup-content>

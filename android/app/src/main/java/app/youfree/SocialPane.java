@@ -295,6 +295,9 @@ final class SocialPane {
     }
 
     private static void quiet(WebView w) {
+        // Connexion et vérifications déjà faites : enregistrées, pour ne pas être redemandées si l'appli est fermée.
+        CookieManager cm = WebProfiles.cookies();
+        if (cm != null) cm.flush();
         w.evaluateJavascript("window.__ecrinQuiet&&window.__ecrinQuiet()", null);
         w.onPause();
     }
