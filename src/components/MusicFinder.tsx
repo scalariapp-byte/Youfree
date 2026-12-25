@@ -24,7 +24,10 @@ const clean = (s: string) => s.replace(/\s*[([](official|officiel|clip|lyrics?|p
 /** Tracklist horodatée dans la description : le titre qui joue à l'instant t. */
 export function trackAt(desc: string, t: number): { title: string; artist: string; start: number } | null {
   const rows: { start: number; text: string }[] = []
-  for (const line of desc.split(/\r?\n/)) {
+  for (const raw of desc.split(/\r?\n/)) {
+    // Même protection que les chapitres : pas de gel sur une description piégée.
+    const line = raw.replace(/\s+/g, ' ').trim()
+    if (line.length > 200) continue
     const m = line.match(/^\s*[([]?((?:\d{1,2}:)?\d{1,2}:\d{2})[)\]]?\s*[-–—:|·•.]?\s*(.+?)\s*$/) ?? line.match(/^\s*(?:\d+[.)]\s*)?(.+?)\s*[-–—:|]?\s*[([]?((?:\d{1,2}:)?\d{1,2}:\d{2})[)\]]?\s*$/)
     if (!m) continue
     const [ts, text] = /\d:\d{2}$/.test(m[1]) ? [m[1], m[2]] : [m[2], m[1]]
@@ -43,7 +46,10 @@ export function trackAt(desc: string, t: number): { title: string; artist: strin
 /** « Musique : Titre - Artiste », « 🎵 … », « Song: … » dans la description. */
 export function musicLines(desc: string): Found[] {
   const out: Found[] = []
-  for (const line of desc.split(/\r?\n/)) {
+  for (const raw of desc.split(/\r?\n/)) {
+    // Même protection que les chapitres : pas de gel sur une description piégée.
+    const line = raw.replace(/\s+/g, ' ').trim()
+    if (line.length > 200) continue
     const m = line.match(/^\s*(?:[♪♫🎵🎶]+|(?:music|musique|song|chanson|son|track|titre|soundtrack|bgm|música|musica)\s*(?:by|par|:|-|–))\s*:?\s*(.{3,120})$/i)
     if (!m) continue
     const text = m[1].replace(/https?:\/\/\S+/g, '').trim()
