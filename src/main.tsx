@@ -33,6 +33,8 @@ import('./lib/notify').then((n) => n.startNotifications())
 // Musique restée en route après la fermeture de la fenêtre : on la reprend ici.
 import('./lib/background').then((b) => b.resumeFromClosed())
 import('./lib/importer').then((i) => i.startImports())
+// Téléchargements interrompus par la fermeture de l'appli.
+import('./lib/offline').then((o) => o.startQueue())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

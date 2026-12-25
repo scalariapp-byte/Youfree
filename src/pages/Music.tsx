@@ -13,6 +13,7 @@ import { OfflineBtn } from '../components/OfflineBtn'
 import { BatteryRow } from '../components/BatteryRow'
 import { RobotCheck } from '../components/RobotCheck'
 import { Cover, PlaylistView, pinnedFirst } from '../components/Playlists'
+import { DownloadStatus } from '../components/DownloadStatus'
 import { ImportSheet, ImportStatus } from '../components/ImportSheet'
 import type { Track } from '../lib/innertube'
 
@@ -60,8 +61,10 @@ export function Music() {
   const explore = useAsync(async () => (await music()).musicExplore(), [], 'music:explore')
   const nav = useNavigate()
   const res = useAsync(async () => (q ? (await music()).musicSearch(q) : null), [q], q ? `music:s:${q}` : undefined)
+  const who = useAsync(async () => (q ? (await music()).musicArtists(q) : null), [q], q ? `music:a:${q}` : undefined)
   useBlocked() // la page suit la liste noire
   const found = filterTracks(res.data ?? [])
+  const artists = (who.data ?? []).filter((a) => filterTracks([{ title: '', artist: a.name, artistId: a.id }]).length)
   const shelves = [...(home.data ?? []), ...(explore.data ?? [])].map((s) => ({ ...s, items: filterTracks(s.items) })).filter((s) => s.items.length)
   return (
     <div className="page music">
@@ -77,6 +80,19 @@ export function Music() {
       ) : q ? (
         res.error ? <ErrorBox error={res.error} /> : !res.data ? <span className="spinner" /> : (
           <div className="track-list">
+            {artists.length > 0 && (
+              <div className="artist-hits">
+                {artists.map((a) => (
+                  <Link key={a.id} to={`/artist/${a.id}`}>
+                    <img src={a.thumbnail || undefined} alt="" />
+                    <span>
+                      <strong>{a.name}</strong>
+                      <small>Artiste · toutes ses musiques</small>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
             {!found.length && <p className="muted">Aucun titre (ou artiste exclu dans Réglages → Filtres et langue).</p>}
             {found.map((t, i) => (
               <TrackRow key={t.id + i} t={t} list={found} i={i} onAdd={setAdding} />
@@ -99,6 +115,7 @@ export function Music() {
             </Link>
           </div>
           <ImportStatus />
+          <DownloadStatus />
           <div className="album-row">
             <button className="album" onClick={() => setImp(true)}>
               <span className="pl-cover new"><Icon name="download" size={36} /></span>

@@ -4,6 +4,7 @@ import { Icon } from './Icon'
 import { DragList } from './DragList'
 import { SyncJob, Wipe } from './Sync'
 import { Sheet } from './Sheet'
+import { DownloadStatus } from './DownloadStatus'
 import { ImportSheet, ImportStatus } from './ImportSheet'
 import { OfflineBtn } from './OfflineBtn'
 import { createPlaylist, deletePlaylist, orderPlaylists, renamePlaylist, sendTracks, setPlaylistTracks, updatePlaylist, usePlaylists, type LocalPlaylist, type PlaylistTrack } from '../lib/storage'
@@ -96,6 +97,7 @@ export function Playlists({ open, onOpen }: { open: string | null; onOpen: (id: 
         )}
       </div>
       <ImportStatus />
+      <DownloadStatus />
       <SyncJob />
       <Wipe kind="lists" />
       {!edit && lists.length > 5 && (
@@ -260,6 +262,7 @@ export function PlaylistView({ p, onBack }: { p: LocalPlaylist; onBack: () => vo
         </button>
       )}
       <ImportStatus />
+      <DownloadStatus />
       {!!p.missing?.length && (
         <button className="link pl-video" onClick={() => setAsk('missing')}>
           {plural(p.missing.length, 'titre')} introuvable{p.missing.length > 1 ? 's' : ''} ›

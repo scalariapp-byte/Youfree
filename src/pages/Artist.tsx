@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom'
 import { useAsync } from '../lib/useAsync'
 import { ErrorBox } from '../components/ErrorBox'
 import { playTracks } from '../lib/music'
+import { ArtistSongs } from '../components/ArtistSongs'
+import { DownloadStatus } from '../components/DownloadStatus'
 import { filterTracks } from '../lib/topics'
 
 /** Page artiste : photo, bio, statistiques, titres et albums. */
@@ -24,6 +26,8 @@ export function Artist() {
           ))}
         </div>
       </div>
+      <ArtistSongs id={id} name={d.name} />
+      <DownloadStatus />
       {d.bio && (
         <p className={`artist-bio ${more ? 'open' : ''}`} onClick={() => setMore(!more)}>
           {d.bio}

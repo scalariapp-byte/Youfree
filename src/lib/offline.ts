@@ -128,8 +128,14 @@ function playable(blob: Blob) {
 }
 
 /** Télécharge un titre (audio seul, ~130 kbit/s) pour l'écouter hors ligne. */
-export async function saveOffline(t: PlaylistTrack) {
-  if (saved[t.id] || progress[t.id] !== undefined) return
+const live = new Map<string, Promise<void>>()
+/** Déjà en cours : on attend le même téléchargement, avec son vrai résultat. */
+export function saveOffline(t: PlaylistTrack): Promise<void> {
+  if (!live.has(t.id)) live.set(t.id, fetchTrack(t).finally(() => live.delete(t.id)))
+  return live.get(t.id)!
+}
+async function fetchTrack(t: PlaylistTrack) {
+  if (saved[t.id]) return
   if (!isNative()) throw new Error('Téléchargement possible seulement dans l’appli Android')
   progress = { ...progress, [t.id]: 0 }
   emit()
@@ -200,20 +206,145 @@ export async function saveOffline(t: PlaylistTrack) {
   }
 }
 
-/** Télécharge plusieurs titres, deux à la fois. */
+// ---------- File d'attente : gardée sur le téléphone, elle reprend toute seule à la réouverture de l'appli.
+const QUEUE = 'youfree:dlq'
+interface Queue {
+  list: PlaylistTrack[]
+  total: number
+  /** Commencée en Wi-Fi : attend le Wi-Fi plutôt que de vider le forfait. */
+  wifi: boolean
+  fails: number
+}
+let queue: Queue | null = null
+let why = ''
+let running = false
+/** Change à chaque arrêt ou reprise : les anciens téléchargeurs s'arrêtent d'eux-mêmes. */
+let turn = 0
+const keep = () => {
+  try {
+    if (queue) localStorage.setItem(QUEUE, JSON.stringify(queue))
+    else localStorage.removeItem(QUEUE)
+  } catch {
+    /* stockage plein : la file continue tant que l'appli est ouverte */
+  }
+}
+const tell = (detail: string) => void window.dispatchEvent(new CustomEvent('youfree:toast', { detail }))
+/** Forfait mobile en cours d'utilisation (inconnu : non). */
+export const onMobileData = () => (navigator as { connection?: { type?: string } }).connection?.type === 'cellular'
+export interface QueueState {
+  left: number
+  total: number
+  /** En pause : pourquoi. Vide : en cours. */
+  why: string
+}
+let shown: QueueState | null = null
+function show() {
+  shown = queue ? { left: queue.list.length, total: queue.total, why } : null
+  emit()
+}
+export const useQueue = () =>
+  useSyncExternalStore(
+    (f) => (subs.add(f), () => subs.delete(f)),
+    () => shown,
+  )
+function pause(reason: string) {
+  why = reason
+  running = false
+  turn++
+  show()
+}
+/** Télécharge plusieurs titres, deux à la fois, à la suite de ceux déjà demandés. */
 export async function saveAllOffline(list: PlaylistTrack[]) {
-  const todo = list.filter((t) => !saved[t.id])
-  let i = 0
-  let fails = 0
+  if (!isNative()) return tell('Téléchargement possible seulement dans l’appli Android')
+  await offlineReady
+  const have = new Set(queue?.list.map((t) => t.id))
+  const add = list.filter((t) => !saved[t.id] && !have.has(t.id) && have.add(t.id))
+  if (!add.length && !queue) return
+  // Demandé sur le forfait : l'accord vaut pour toute la file.
+  const wifi = !onMobileData()
+  queue = queue ? { ...queue, list: [...queue.list, ...add], total: queue.total + add.length, wifi: queue.wifi && wifi } : { list: add, total: add.length, wifi, fails: 0 }
+  keep()
+  void navigator.storage?.persist?.().catch(() => {})
+  await resumeQueue()
+}
+export async function resumeQueue() {
+  if (running || !queue) return
+  if (!navigator.onLine) return pause('Pas de connexion internet')
+  if (queue.wifi && onMobileData()) return pause('En attente du Wi-Fi')
+  running = true
+  why = ''
+  const me = ++turn
+  show()
+  let bad = 0
+  const busy = new Set<string>()
+  const failed = new Set<string>()
   const worker = async () => {
-    while (i < todo.length) {
-      const t = todo[i++]
-      await saveOffline(t).catch(() => fails++)
+    while (me === turn && queue) {
+      const t = queue.list.find((x) => !busy.has(x.id))
+      if (!t) return
+      busy.add(t.id)
+      let error = ''
+      if (!saved[t.id]) await saveOffline(t).then(() => void (bad = 0), (e: Error) => void (error = e.message))
+      if (me !== turn || !queue) return
+      if (error) {
+        // Le titre n'y est pour rien : il reste dans la file, en pause.
+        if (!navigator.onLine) return pause('Pas de connexion internet')
+        if (/pleine/.test(error)) return pause('Mémoire du téléphone pleine')
+        if (++bad >= 6) return pause('YouTube refuse pour l’instant : reprends dans quelques minutes')
+        // Premier échec : un second essai, après les autres.
+        if (!failed.has(t.id)) {
+          failed.add(t.id)
+          busy.delete(t.id)
+          queue = { ...queue, list: [...queue.list.filter((x) => x.id !== t.id), t] }
+          continue
+        }
+      }
+      queue = { ...queue, list: queue.list.filter((x) => x.id !== t.id), fails: queue.fails + (error ? 1 : 0) }
+      keep()
+      show()
+      if (queue.wifi && onMobileData()) return pause('En attente du Wi-Fi')
     }
   }
   await Promise.all([worker(), worker()])
-  if (fails) window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `${fails} titre(s) non téléchargé(s) : ${lastOfflineError}` }))
+  if (me !== turn || !queue) return
+  running = false
+  const { total, fails } = queue
+  queue = null
+  keep()
+  show()
+  tell(fails ? `${fails} titre(s) non téléchargé(s) : ${lastOfflineError}` : `${total} titre${total > 1 ? 's' : ''} enregistré${total > 1 ? 's' : ''} sur le téléphone`)
 }
+export const pauseQueue = () => queue && pause('En pause')
+/** Les titres déjà enregistrés restent ; ceux en attente sont oubliés. */
+export function cancelQueue() {
+  queue = null
+  running = false
+  why = ''
+  turn++
+  keep()
+  show()
+}
+/** À l'ouverture de l'appli, et quand le réseau revient. */
+export async function startQueue() {
+  if (!isNative() || queue) return
+  try {
+    const q = JSON.parse(localStorage.getItem(QUEUE) || 'null') as Queue | null
+    if (!q || !Array.isArray(q.list)) return
+    const list = q.list.filter((t) => /^[\w-]{11}$/.test(t?.id ?? ''))
+    if (!list.length) return keep()
+    queue = { list, total: Math.max(Number(q.total) || 0, list.length), wifi: q.wifi !== false, fails: Number(q.fails) || 0 }
+  } catch {
+    return
+  }
+  show()
+  await offlineReady
+  await resumeQueue()
+}
+const back = () => {
+  if (queue && !running && (why === 'Pas de connexion internet' || why === 'En attente du Wi-Fi')) void resumeQueue()
+}
+window.addEventListener('online', back)
+;(navigator as { connection?: EventTarget }).connection?.addEventListener?.('change', back)
 
 export async function removeOffline(id: string) {
   await tx('readwrite', (s) => s.delete(id)).catch(() => {})

@@ -1701,3 +1701,20 @@ button.c-likes.on { color: var(--accent); opacity: 1; }
 .so-diag li { overflow-wrap: anywhere; }
 .so-diag .btn { margin-top: 12px; }
 .so-picks .btn.big + .btn.big { margin-top: 8px; }
+
+/* Toutes les musiques d'un artiste */
+.as-body { display: grid; gap: 14px; }
+.as-body p { margin: 0; }
+.as-row { display: flex; align-items: center; gap: 12px; }
+.as-row > span { flex: 1; min-width: 0; }
+.as-row small { display: block; color: var(--muted); }
+.as-list { flex-wrap: wrap; gap: 6px; }
+.as-list > span { flex: 1 1 100%; }
+.as-list select { flex: 1 1 200px; min-width: 0; max-width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: inherit; font: inherit; }
+.as-warn { color: #ffb020; }
+.artist-hits { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+.artist-hits a { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; max-width: 80%; padding: 8px 16px 8px 8px; border-radius: 99px; background: var(--surface); color: inherit; }
+.artist-hits img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.artist-hits span { min-width: 0; }
+.artist-hits strong, .artist-hits small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.artist-hits small { color: var(--muted); }

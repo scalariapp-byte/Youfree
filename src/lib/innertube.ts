@@ -613,6 +613,128 @@ export async function musicArtist(id: string): Promise<ArtistInfo> {
   }
 }
 
+/** Tous les nœuds d'une réponse portant l'un de ces noms, dans l'ordre d'affichage. */
+function pickAll(o: any, names: Set<string>, out: [string, any][] = []): [string, any][] {
+  if (!o || typeof o !== 'object') return out
+  if (Array.isArray(o)) for (const v of o) pickAll(v, names, out)
+  else
+    for (const [k, v] of Object.entries(o)) {
+      if (names.has(k)) out.push([k, v])
+      else pickAll(v, names, out)
+    }
+  return out
+}
+const runs = (x: any) => (x?.runs ?? []).map((r: any) => r.text).join('')
+const ROWS = new Set(['musicResponsiveListItemRenderer'])
+/** Titres d'une page de YouTube Music (album, liste). Les titres grisés, indisponibles, sont passés. */
+export function readRows(json: any, artist: { id: string; name: string }, cover = ''): Track[] {
+  const out: Track[] = []
+  for (const [, n] of pickAll(json, ROWS)) {
+    const id = n.playlistItemData?.videoId ?? pickAll(n.overlay, new Set(['watchEndpoint']))[0]?.[1]?.videoId
+    const cols = (n.flexColumns ?? []).map((c: any) => c.musicResponsiveListItemFlexColumnRenderer?.text)
+    const title = runs(cols[0])
+    if (!/^[\w-]{11}$/.test(id ?? '') || !title || n.musicItemRendererDisplayPolicy === 'MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT') continue
+    const who = (cols[1]?.runs ?? []).filter((r: any) => /^UC/.test(r.navigationEndpoint?.browseEndpoint?.browseId ?? ''))
+    const thumbs = n.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails ?? []
+    out.push({
+      id,
+      title,
+      artist: who.map((r: any) => r.text).join(', ') || runs(cols[1]).split(' • ')[0].replace(/^[\d\s.,]+\s?(M|k|Md|B)?\s?(de )?(lectures|vues|plays|views|écoutes).*$/i, '') || artist.name,
+      artistId: who[0]?.navigationEndpoint.browseEndpoint.browseId ?? artist.id,
+      thumbnail: thumbs[thumbs.length - 1]?.url || cover || thumbFor(id),
+      duration: runs(n.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer?.text) || undefined,
+    })
+  }
+  return out
+}
+/** Même chanson sortie en single puis sur l'album : un seul exemplaire. Remix, live et autres versions restent. */
+const songKey = (t: Track) =>
+  t.title
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[([](feat|ft|avec|with)\.?\s[^)\]]*[)\]]/g, '')
+    .replace(/\s(feat|ft)\.?\s.*$/, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim() || t.id
+export function uniqueSongs(list: Track[]) {
+  const seen = new Set<string>()
+  return list.filter((t) => {
+    const k = songKey(t)
+    if (seen.has(k) || seen.has(t.id)) return false
+    seen.add(k).add(t.id)
+    return true
+  })
+}
+const RELEASES = 200
+/** Toutes les chansons d'un artiste : ses titres les plus écoutés, puis chaque album, single et EP. */
+export async function artistSongs(id: string, o: { onStep?: (done: number, total: number, found: number) => void; stop?: () => boolean } = {}): Promise<{ name: string; tracks: Track[]; missed: number }> {
+  const y = await yt()
+  const browse = async (args: object) => {
+    const r: any = await y.actions.execute('/browse', { ...args, client: 'YTMUSIC', parse: false })
+    return r.data ?? r
+  }
+  const page = await browse({ browseId: id })
+  const head: any = pickAll(page.header, new Set(['musicImmersiveHeaderRenderer', 'musicVisualHeaderRenderer', 'musicHeaderRenderer']))[0]?.[1]
+  const artist = { id, name: runs(head?.title) }
+  const typeOf = (b: any) => b?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType ?? ''
+  const albums = new Set<string>()
+  const noteAlbums = (json: any) => {
+    for (const [, n] of pickAll(json, new Set(['musicTwoRowItemRenderer']))) {
+      const b = n.navigationEndpoint?.browseEndpoint
+      if (typeOf(b) === 'MUSIC_PAGE_TYPE_ALBUM' && b.browseId) albums.add(b.browseId)
+    }
+  }
+  let missed = 0
+  // Premiers titres : la liste entière est derrière le titre de la rangée.
+  const shelf: any = pickAll(page.contents, new Set(['musicShelfRenderer']))[0]?.[1]
+  const found: Track[] = []
+  const all = shelf?.title?.runs?.[0]?.navigationEndpoint?.browseEndpoint ?? shelf?.bottomEndpoint?.browseEndpoint
+  if (all?.browseId) {
+    let r = await browse({ browseId: all.browseId, params: all.params }).catch(() => (missed++, null))
+    for (let n = 0; r && n < 20 && !o.stop?.(); n++) {
+      found.push(...readRows(r, artist))
+      const next: any = pickAll(r, new Set(['continuationCommand', 'nextContinuationData']))[0]?.[1]
+      const token = next?.token ?? next?.continuation
+      r = token ? await browse({ continuation: token }).catch(() => (missed++, null)) : null
+    }
+  }
+  if (!found.length && shelf) found.push(...readRows(shelf, artist))
+  // Albums, singles : ceux de la page, puis les pages « Tout afficher ».
+  noteAlbums(page.contents)
+  const more = new Map<string, any>()
+  for (const [, b] of pickAll(page.contents, new Set(['browseEndpoint']))) if (typeOf(b) === 'MUSIC_PAGE_TYPE_ARTIST_DISCOGRAPHY') more.set(b.browseId + b.params, b)
+  for (const b of more.values()) {
+    let r = await browse({ browseId: b.browseId, params: b.params }).catch(() => (missed++, null))
+    for (let n = 0; r && n < 20 && albums.size < RELEASES && !o.stop?.(); n++) {
+      noteAlbums(r)
+      const next: any = pickAll(r, new Set(['nextContinuationData', 'continuationItemRenderer']))[0]?.[1]
+      const token = next?.continuation ?? next?.continuationEndpoint?.continuationCommand?.token
+      r = token ? await browse({ continuation: token }).catch(() => (missed++, null)) : null
+    }
+  }
+  const todo = [...albums].slice(0, RELEASES)
+  const lists: Track[][] = []
+  let i = 0
+  let done = 0
+  o.onStep?.(0, todo.length, uniqueSongs(found).length)
+  const worker = async () => {
+    while (i < todo.length && !o.stop?.()) {
+      const at = i++
+      const get = () => browse({ browseId: todo[at] })
+      const r = await get().catch(() => get()).catch(() => (missed++, null))
+      if (r) {
+        const cover: any = pickAll(r, new Set(['musicResponsiveHeaderRenderer', 'musicDetailHeaderRenderer']))[0]?.[1]
+        const thumbs = pickAll(cover?.thumbnail, new Set(['thumbnails']))[0]?.[1] ?? []
+        lists[at] = readRows(pickAll(r, new Set(['musicShelfRenderer'])).map((x) => x[1]), artist, thumbs[thumbs.length - 1]?.url)
+      }
+      o.onStep?.(++done, todo.length, uniqueSongs([...found, ...lists.flat().filter(Boolean)]).length)
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()])
+  return { name: artist.name, tracks: uniqueSongs([...found, ...lists.flat().filter(Boolean)]), missed }
+}
+
 /** Page d'un #hashtag (vidéos et Shorts qui le portent), avec pages suivantes. */
 export async function hashtag(tag: string, pageToken?: string) {
   if (pageToken && continuations.has(pageToken)) {
@@ -665,6 +787,15 @@ export async function searchChannels(q: string) {
 export async function musicSearch(q: string): Promise<Track[]> {
   const r: any = await (await yt()).music.search(q, { type: 'song' })
   return (r.songs?.contents ?? r.contents?.flatMap((c: any) => c.contents ?? []) ?? []).map(toTrack).filter(Boolean)
+}
+
+/** Artistes trouvés (la page d'un artiste donne accès à toutes ses chansons). */
+export async function musicArtists(q: string): Promise<{ id: string; name: string; thumbnail: string }[]> {
+  const r: any = await (await yt()).music.search(q, { type: 'artist' })
+  return (r.artists?.contents ?? r.contents?.flatMap((c: any) => c.contents ?? []) ?? [])
+    .map((n: any) => ({ id: String(n?.id ?? ''), name: n?.name || txt(n?.title), thumbnail: bestThumb(n?.thumbnail?.contents ?? n?.thumbnails ?? []) }))
+    .filter((x: { id: string; name: string }) => /^UC[\w-]{22}$/.test(x.id) && x.name)
+    .slice(0, 3)
 }
 
 export async function musicUpNext(id: string): Promise<Track[]> {
