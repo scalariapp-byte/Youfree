@@ -22,16 +22,21 @@ function db() {
       const r = indexedDB.open(DB, 1)
       r.onupgradeneeded = () => r.result.createObjectStore('tracks', { keyPath: 'id' })
       r.onsuccess = () => res(r.result)
-      r.onerror = () => rej(r.error)
+      r.onerror = () => ((dbp = null), rej(r.error)) // réessayé au prochain appel
     })
   return dbp
 }
 async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const d = await db()
   return new Promise((res, rej) => {
-    const r = f(d.transaction('tracks', mode).objectStore('tracks'))
-    r.onsuccess = () => res(r.result)
-    r.onerror = () => rej(r.error)
+    const t = d.transaction('tracks', mode)
+    const r = f(t.objectStore('tracks'))
+    // Fin de la transaction, pas de la demande : mémoire pleine, le titre était dit « enregistré » puis perdu.
+    t.oncomplete = () => res(r.result)
+    t.onabort = t.onerror = () => {
+      const e = t.error ?? r.error
+      rej(e?.name === 'QuotaExceededError' ? new Error('mémoire du téléphone pleine') : e ?? new Error('enregistrement interrompu'))
+    }
   })
 }
 

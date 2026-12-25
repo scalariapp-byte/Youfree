@@ -2,7 +2,8 @@ const nf = new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFraction
 export const compact = (n: number) => nf.format(n)
 
 export function duration(sec: number) {
-  if (!sec) return ''
+  if (!(sec > 0) || !Number.isFinite(sec)) return ''
+  sec = Math.floor(sec)
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
   const s = sec % 60

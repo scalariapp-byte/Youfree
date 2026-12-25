@@ -36,7 +36,11 @@ const txt = (t: any): string => (t == null ? '' : typeof t === 'string' ? t : (t
 
 export function parseCount(s = ''): number {
   // « 1,234 views », « 1.2K », « 1,2 k vues », « 3,4 M de vues », « 1 234 vues », « 2 Md »
-  const t = s.replace(/(\d)[\s\u00a0\u202f](?=\d{3}\b)/g, '$1')
+  const t = s
+    .replace(/(\d)[\s\u00a0\u202f](?=\d{3}\b)/g, '$1')
+    // « 1,2 million », « 5,4 milliards » écrits en toutes lettres.
+    .replace(/(\d)[\s\u00a0\u202f]*(?:milliards?|billions?)\b/i, '$1 Md')
+    .replace(/(\d)[\s\u00a0\u202f]*millions?\b/i, '$1 M')
   const m = t.match(/(\d+(?:[.,]\d+)*)\s*(Mrd|Md|k|K|M|B|G)?(?![a-zA-Z])/)
   if (!m) return 0
   let num = m[1]
@@ -51,13 +55,17 @@ export function parseCount(s = ''): number {
 
 /** « 3 days ago », « Streamed 2 weeks ago » → horodatage ISO approximatif. */
 export function parseRelative(s = ''): string {
-  const m = s.match(/(\d+)\s*(seconde|second|minute|heure|hour|jour|day|semaine|week|mois|month|année|an|year)/i)
+  // Suivi d'une lettre, ce n'est pas l'unité : « 2 an » oui, « 12 janv. 2020 » non.
+  const m = s.match(/(\d+)\s*(secondes?|seconds?|sec|minutes?|min|heures?|hours?|hr|h|jours?|days?|semaines?|weeks?|sem|wk|mois|months?|mo|années?|ans?|years?|yr)(?![\p{L}])/iu)
   if (!m) {
+    // « 3 déc. 2020 », « Première diffusée le 12 août 2019 » : inconnu de Date.parse.
+    const f = s.match(/(\d{1,2})(?:er)?\s+(janv|févr|mars|avr|mai|juin|juil|août|sept|oct|nov|déc)\p{L}*\.?\s+(\d{4})/iu)
+    if (f) return new Date(Date.UTC(Number(f[3]), ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'].indexOf(f[2].toLowerCase()), Number(f[1]), 12)).toISOString()
     const d = Date.parse(s.replace(/^(Premiered|Streamed live on|Started streaming on)\s*/i, ''))
     return isNaN(d) ? '' : new Date(d).toISOString()
   }
-  const unit: Record<string, number> = { second: 1, seconde: 1, minute: 60, hour: 3600, heure: 3600, day: 86400, jour: 86400, week: 604800, semaine: 604800, month: 2592000, mois: 2592000, year: 31536000, année: 31536000, an: 31536000 }
-  const sec = unit[m[2].toLowerCase()]
+  const u = m[2].toLowerCase()
+  const sec = /^s(ec|$)/.test(u) ? 1 : /^min/.test(u) ? 60 : /^h/.test(u) ? 3600 : /^(j|d)/.test(u) ? 86400 : /^(sem|w)/.test(u) ? 604800 : /^mo/.test(u) ? 2592000 : 31536000
   return new Date(Date.now() - Number(m[1]) * sec * 1000).toISOString()
 }
 
@@ -196,10 +204,9 @@ function remember(feed: any): string | undefined {
 async function resume(token: string) {
   const feed = continuations.get(token)
   if (!feed) throw new Error('Page suivante expirée')
-  const page = await feed.getContinuation()
-  // Oublié seulement après réussite : « Réessayer » reprend à la bonne page.
-  continuations.delete(token)
-  return page
+  // Gardé après lecture : une page revue depuis le cache redemande la même suite
+  // (le jeton oublié renvoyait la première page, donc toute la liste en double).
+  return feed.getContinuation()
 }
 
 // ---------- API publique (mêmes signatures que le mode clé API)
@@ -293,7 +300,11 @@ export async function video(id: string): Promise<Video> {
   const secondary: any = memo?.get('VideoSecondaryInfo')?.[0]
   if (!primary) throw new Error('Vidéo introuvable ou indisponible')
   const owner = secondary?.owner?.author
-  const likeTxt = findString(primary.menu, /^[\d.,\s\u00a0\u202f]+(k|K|M|Md|B)?$/) || findString(primary.menu, /(like this video along with|avec ([\d\s\u00a0\u202f,]+) autres)/i)
+  // Le nombre exact, puis le titre du bouton (« 19 M »). La recherche au hasard dans le menu ramenait un code technique de
+  // YouTube : 66 427 J'aime sur toutes les vidéos.
+  const likeBox = ((primary.menu?.top_level_buttons ?? []) as any[]).find((x) => x?.like_button)
+  const likeBtn = likeBox?.like_button?.toggle_button?.default_button
+  const likeCount = Number(likeBox?.like_count) || parseCount((/\d[\d\s\u00a0\u202f.,]*\d|\d/.exec(likeBtn?.accessibility_text ?? '')?.[0] ?? '').replace(/[^\d]/g, '')) || parseCount(likeBtn?.title ?? '')
   // Plusieurs champs possibles ; certains valent « 0 » : on garde le plus grand nombre lu.
   const vc = primary.view_count ?? {}
   const viewsCands = [txt(vc.original_view_count), txt(vc.view_count), txt(vc.short_view_count), txt(vc.extra_short_view_count)].filter(Boolean)
@@ -308,7 +319,7 @@ export async function video(id: string): Promise<Video> {
     thumbnail: thumbFor(id),
     durationSec: 0,
     views: parseCount(viewsTxt),
-    likes: parseCount(likeTxt.replace(/^.*(along with|avec) /i, '')),
+    likes: likeCount,
     categoryId: '',
     live: /watching|spectateurs?|regardent/i.test(viewsTxt),
   }
@@ -349,7 +360,7 @@ export async function channel(id: string): Promise<Channel> {
 }
 
 /** Vidéos d'une chaîne (onglet « Vidéos » : les Shorts n'y figurent pas) ou d'une playlist. */
-export async function playlistVideos(playlistId: string, _max = 30, pageToken?: string) {
+export async function playlistVideos(playlistId: string, _max = 30, pageToken?: string, keepNext = true) {
   if (pageToken && continuations.has(pageToken)) {
     const r = await resume(pageToken)
     return { videos: toVideos(r.videos), next: remember(r) }
@@ -359,7 +370,7 @@ export async function playlistVideos(playlistId: string, _max = 30, pageToken?: 
     const c: any = await rawChannel(channelId)
     const fallback = { id: channelId, title: c.metadata?.title ?? '' }
     const tab = await c.getVideos()
-    return { videos: toVideos(tab.videos, fallback), next: remember(tab) }
+    return { videos: toVideos(tab.videos, fallback), next: keepNext ? remember(tab) : undefined }
   }
   const p: any = await (await yt()).getPlaylist(playlistId)
   return { videos: toVideos(p.videos), next: remember(p) }
@@ -377,7 +388,8 @@ export async function playlistFull(playlistId: string) {
     cur = await cur.getContinuation()
     videos = [...videos, ...toVideos(cur.videos)]
   }
-  return { title, videos }
+  // Deux pages peuvent se recouvrir : chaque vidéo une seule fois.
+  return { title, videos: [...new Map(videos.map((v) => [v.id, v])).values()] }
 }
 
 export async function comments(id: string): Promise<Comment[]> {
@@ -404,6 +416,13 @@ export async function comments(id: string): Promise<Comment[]> {
 const threads = new Map<string, any>()
 /** Chaque commentaire lu (objet youtubei.js) : sert à y répondre avec son compte. */
 const commentObjs = new Map<string, any>()
+/** Mémoire bornée : les commentaires lus il y a longtemps sont oubliés. */
+const trim = (m: Map<string, any>, max = 1500) => {
+  for (const k of m.keys()) {
+    if (m.size <= max) break
+    m.delete(k)
+  }
+}
 const clearWhy = async () => (await import('./nativeFetch')).clearHttpError()
 const withWhy = async (e: unknown) => {
   const n = await import('./nativeFetch')
@@ -457,19 +476,39 @@ export async function commentPage(id: string, sort: 'TOP_COMMENTS' | 'NEWEST_FIR
     commentObjs.set(c.comment_id, c)
     list.push(toComment(c, t))
   }
+  trim(threads)
+  trim(commentObjs)
   return { list, next: remember(r) }
 }
-/** Réponses à un commentaire (première série, puis suite à chaque appel). */
+/** Adresse de la suite d'une liste de réponses (fin de liste ou bouton « Afficher plus »). */
+const repliesNext = (nodes: any[]) => {
+  const c = [...(nodes ?? [])].reverse().find((x) => x?.type === 'ContinuationItem')
+  return c && (c.button?.endpoint ?? c.endpoint)
+}
+/**
+ * Réponses à un commentaire (première série, puis suite à chaque appel).
+ * Lues ici : YouTube range maintenant leur adresse dans `contents`, la bibliothèque ne la cherche que dans `sub_threads`.
+ */
 export async function commentReplies(commentId: string) {
   const t = threads.get(commentId)
   if (!t) return { list: [] as Comment[], more: false }
-  const r: any = t.replies?.length && t.__loaded ? await t.getContinuation() : await t.getReplies()
+  const data = t.comment_replies_data
+  const given: any[] = [...(data?.sub_threads ?? []), ...(data?.contents ?? [])]
+  let nodes = given
+  if (t.__loaded || !given.some((x) => x?.comment_id || x?.comment?.comment_id)) {
+    const to = t.__loaded ? t.__next : repliesNext(given)
+    if (!to?.payload?.token) return { list: [] as Comment[], more: false }
+    const client = (await (await import('./google')).authedClientOrNull()) ?? (await yt())
+    const r: any = await client.actions.execute('/next', { continuation: to.payload.token, parse: true })
+    nodes = [...(r.on_response_received_endpoints ?? [])].flatMap((x: any) => [...(x?.contents ?? [])])
+    // Sans cela, impossible d'aimer une réponse ou d'y répondre.
+    nodes.forEach((x) => (x?.comment ?? x)?.setActions?.(client.actions))
+  }
   t.__loaded = true
-  const src = r.replies ?? r.contents ?? []
-  const objs = src.map((x: any) => x.comment ?? x).filter((c: any) => c?.comment_id)
+  t.__next = repliesNext(nodes)
+  const objs = nodes.map((x: any) => x?.comment ?? x).filter((c: any) => c?.comment_id)
   objs.forEach((c: any) => commentObjs.set(c.comment_id, c))
-  const list: Comment[] = objs.map((c: any): Comment => toComment(c))
-  return { list, more: !!r.has_continuation }
+  return { list: objs.map((c: any): Comment => toComment(c)), more: !!t.__next }
 }
 
 /** Fil d'abonnements : dernières vidéos de chaque chaîne, triées par date. */
@@ -481,7 +520,7 @@ export async function subscriptionFeed(channels: LocalChannel[]): Promise<Video[
     while (i < channels.length) {
       const c = channels[i++]
       try {
-        results.push((await playlistVideos('UU' + c.id.slice(2))).videos.slice(0, 8).map((v) => ({ ...v, channelId: c.id, channelTitle: v.channelTitle || c.title })))
+        results.push((await playlistVideos('UU' + c.id.slice(2), 8, undefined, false)).videos.slice(0, 8).map((v) => ({ ...v, channelId: c.id, channelTitle: v.channelTitle || c.title })))
       } catch (e) {
         failure = e // chaîne indisponible : on l'ignore
       }
@@ -574,6 +613,9 @@ export async function hashtag(tag: string, pageToken?: string) {
   return { videos: toVideos(f.videos), next: remember(f) }
 }
 
+/** Nombre d'abonnés : YouTube l'écrit parfois à la place du nombre de vidéos, avec le « @nom » à la place des abonnés. */
+const subsOf = (x: any) => [txt(x.subscriber_count), txt(x.subscribers), txt(x.video_count)].find((t) => /abonn|subscri/i.test(t)) || txt(x.video_count) || ''
+
 /** Autres chaînes d'une chaîne : celles qu'elle met en avant, complétées par des chaînes proches. */
 export async function otherChannels(id: string): Promise<{ id: string; title: string; thumbnail: string; subs: string }[]> {
   const c: any = await rawChannel(id)
@@ -582,7 +624,7 @@ export async function otherChannels(id: string): Promise<{ id: string; title: st
     for (const x of list ?? []) {
       const cid = x.id ?? x.author?.id ?? x.channel_id
       if (!/^UC[\w-]{22}$/.test(cid ?? '') || cid === id || out.has(cid)) continue
-      out.set(cid, { id: cid, title: x.author?.name ?? txt(x.title), thumbnail: typeof x.thumbnail === 'string' ? x.thumbnail : bestThumb(x.author?.thumbnails ?? x.thumbnails ?? x.thumbnail?.thumbnails ?? x.thumbnail), subs: typeof x.subs === 'string' ? x.subs : txt(x.subscriber_count) || txt(x.video_count) })
+      out.set(cid, { id: cid, title: x.author?.name ?? txt(x.title), thumbnail: typeof x.thumbnail === 'string' ? x.thumbnail : bestThumb(x.author?.thumbnails ?? x.thumbnails ?? x.thumbnail?.thumbnails ?? x.thumbnail), subs: typeof x.subs === 'string' ? x.subs : subsOf(x) })
     }
   }
   try {
@@ -593,7 +635,7 @@ export async function otherChannels(id: string): Promise<{ id: string; title: st
   }
   if (out.size < 12) {
     const name = c.metadata?.title ?? ''
-    const kw = (c.metadata?.keywords ?? []).slice(0, 3).join(' ')
+    const kw = [c.metadata?.keywords ?? []].flat().slice(0, 3).join(' ').slice(0, 80)
     for (const q of [kw, name].filter(Boolean)) {
       if (out.size >= 12) break
       add(await searchChannels(q).catch(() => []))
@@ -606,7 +648,7 @@ export async function otherChannels(id: string): Promise<{ id: string; title: st
 export async function searchChannels(q: string) {
   const r: any = await (await yt()).search(q, { type: 'channel' })
   return (r.channels ?? r.results ?? [])
-    .map((c: any) => ({ id: c.id ?? c.author?.id, title: c.author?.name ?? txt(c.title), thumbnail: bestThumb(c.author?.thumbnails ?? c.thumbnails), subs: txt(c.subscriber_count) || txt(c.video_count) }))
+    .map((c: any) => ({ id: c.id ?? c.author?.id, title: c.author?.name ?? txt(c.title), thumbnail: bestThumb(c.author?.thumbnails ?? c.thumbnails), subs: subsOf(c) }))
     .filter((c: any) => /^UC[\w-]{22}$/.test(c.id ?? ''))
 }
 

@@ -47,6 +47,8 @@ async function load(i: number) {
   window.dispatchEvent(new Event('youfree:music'))
   if (mode === 'embed') yt?.pauseVideo?.()
   mode = 'audio'
+  // L'ancien titre se tait : il continuait pendant le chargement, et sa fin sautait un morceau.
+  audio.pause()
   try {
     // Titre enregistré sur le téléphone : lecture locale, sans connexion.
     const { offlineUrl } = await import('./offline')
@@ -201,6 +203,8 @@ export function pauseMusic() {
 }
 export function toggle() {
   if (interrupted) return void load(index)
+  // Pause pendant la préparation : on annule, sinon le titre démarrait quand même.
+  if (state.loading) return pauseMusic()
   if (mode === 'embed') return void (embedPlaying() ? yt?.pauseVideo?.() : (window.dispatchEvent(new Event('youfree:music')), yt?.playVideo?.()))
   if (!audio.paused) return audio.pause()
   window.dispatchEvent(new Event('youfree:music'))
@@ -215,6 +219,8 @@ export function stopMusic() {
   audio.pause()
   audio.removeAttribute('src')
   yt?.stopVideo?.()
+  queue = []
+  index = -1
   emit({ track: null, playing: false, loading: false, error: '' })
   clearNowPlaying()
 }

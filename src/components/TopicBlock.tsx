@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { INTERESTS } from '../lib/interests'
-import { toggleBlock, useBlocked, type StoredVideo } from '../lib/storage'
+import { blockChannel, toggleBlock, useBlocked, type StoredVideo } from '../lib/storage'
 import { detectTopics, excludeTopic, isTopic, norm, resetTopicHits, titleWords, topicId } from '../lib/topics'
 
 /** « Ne plus voir ce type de vidéos » : thèmes reconnus + mots du titre + la chaîne elle-même. */
@@ -12,14 +12,16 @@ export function TopicSheet({ video, open, onClose }: { video: StoredVideo; open:
   const [pick, setPick] = useState<Set<string>>(new Set())
   const [chan, setChan] = useState(true)
   const flip = (k: string) => setPick((s) => (s.has(k) ? new Set([...s].filter((x) => x !== k)) : new Set([...s, k])))
+  // Shorts : la chaîne n'est pas toujours connue ; le nom seul suffit à la masquer.
+  const hide = chan && !!(video.channelId || video.channelTitle)
   const go = () => {
     topics.filter((t) => pick.has('t:' + t.key)).forEach((t) => excludeTopic(t.label, t.key, true))
     words.filter((w) => pick.has('w:' + w)).forEach((w) => excludeTopic(w, w, false))
-    if (chan && video.channelId) toggleBlock({ id: video.channelId, title: video.channelTitle, thumbnail: '' })
+    if (hide) blockChannel({ id: video.channelId, title: video.channelTitle, thumbnail: '' })
     setPick(new Set())
     onClose()
   }
-  const n = pick.size + (chan ? 1 : 0)
+  const n = pick.size + (hide ? 1 : 0)
   return (
     <Sheet open={open} onClose={onClose} title="Ne plus voir ce type de vidéos">
       <p className="muted small-text">Les vidéos de ces sujets disparaissent partout, et les chaînes qui en publient régulièrement aussi.</p>

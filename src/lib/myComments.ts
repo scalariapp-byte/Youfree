@@ -10,7 +10,7 @@ export interface MyComment {
 const KEY = 'youfree:myComments'
 let data: Record<string, MyComment[]> = (() => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '{}')
+    return JSON.parse(localStorage.getItem(KEY) || '{}') ?? {}
   } catch {
     return {}
   }
@@ -23,7 +23,11 @@ export function addMyComment(videoId: string, c: MyComment) {
   // Seulement les 200 dernières vidéos commentées.
   const keys = Object.keys(data)
   if (keys.length > 200) delete data[keys[0]]
-  localStorage.setItem(KEY, JSON.stringify(data))
+  try {
+    localStorage.setItem(KEY, JSON.stringify(data))
+  } catch {
+    /* stockage plein : le commentaire est déjà publié, ce n'est pas un échec */
+  }
   subs.forEach((f) => f())
 }
 export const useMyComments = (videoId: string) =>

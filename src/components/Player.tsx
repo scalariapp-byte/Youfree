@@ -13,6 +13,7 @@ import { netCap } from '../lib/net'
 import { localFetch } from '../lib/nativeFetch'
 import { SB_CATEGORIES, emitTime, skipCats, sponsorSegments, type Segment } from '../lib/extras'
 import { tlog } from '../lib/tapdiag'
+import { LANGS } from '../lib/i18n'
 import { useGestures } from './PlayerGestures'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -53,6 +54,9 @@ function silenceOthers(owner: HTMLElement | null) {
     if (!el.isConnected) allMedia.delete(el)
   })
 }
+
+/** Minuterie de veille : gardée d'une vidéo à l'autre (elle s'annulait à chaque vidéo suivante). */
+let sleepTimer = { min: 0, at: 0 }
 
 /** Lecteur natif sans pub : vidéo et audio séparés, synchronisés. */
 function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, paused, title = '', artist = '' }: { id: string; start: number; onEnded?: () => void; onFail: (why: string) => void; loop?: boolean; bare?: boolean; mini?: boolean; paused?: boolean; title?: string; artist?: string }) {
@@ -131,7 +135,9 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   const [marks, setMarks] = useState<Record<string, number>>({})
   const mark = (k: string) => setMarks((m) => (m[k] ? m : { ...m, [k]: Math.round(performance.now() - mountAt.current) }))
   const [looping, setLooping] = useState(false)
-  const [sleep, setSleep] = useState(0)
+  const [sleep, setSleepState] = useState(() => (!bare && sleepTimer.at > Date.now() ? sleepTimer.min : 0))
+  const setSleep = (m: number) => ((sleepTimer = { min: m, at: m ? Date.now() + m * 60_000 : 0 }), setSleepState(m), m && setSleepKey((k) => k + 1))
+  const [sleepKey, setSleepKey] = useState(0)
   useEffect(() => {
     if (!v.current) return
     if (paused) v.current.pause()
@@ -140,9 +146,11 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   // Minuterie de veille : met en pause après N minutes.
   useEffect(() => {
     if (!sleep) return
-    const t = setTimeout(() => (v.current?.pause(), setSleep(0)), sleep * 60_000)
+    // Le son séparé aussi : écran éteint, il continuait après la fin de la minuterie.
+    const t = setTimeout(() => (v.current?.pause(), a.current?.pause(), setSleep(0)), Math.max(0, sleepTimer.at - Date.now()))
     return () => clearTimeout(t)
-  }, [sleep])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sleep, sleepKey])
   const v = useRef<HTMLVideoElement>(null)
   // Effet « verre dépoli » coupé tant qu'une vidéo est à l'écran : sur les écrans très denses,
   // le moteur d'Android dessine le flou au mauvais endroit et agrandi (grosses taches sombres).
@@ -159,6 +167,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   const metaRef = useRef({ title, artist })
   metaRef.current = { title, artist }
   const startRef = useRef(start)
+  /** Mis en pause écran allumé, donc par l'utilisateur (écran éteint, c'est le téléphone qui suspend l'image). */
+  const byUser = useRef(false)
   const announceRef = useRef<(() => void) | null>(null)
   const media = useRef<HTMLVideoElement | null>(null)
   // Un <audio> retiré (changement de piste, format tout-en-un) est arrêté : sinon il double le son.
@@ -346,11 +356,20 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     announceRef.current = () => nowPlayingOwner() === video && announce()
     // Réabonnement en pleine lecture (piste ou qualité changée) : la notification suit.
     announceRef.current()
-    const onPlay = () => (silenceOthers(box.current), pauseMusic(), announce())
+    const onPlay = () => ((byUser.current = false), silenceOthers(box.current), pauseMusic(), announce())
     video.addEventListener('play', onPlay)
     // Une pause ne met à jour la notification que si ce lecteur en est le propriétaire.
-    const onPause = () => nowPlayingOwner() === video && announce()
+    const onPause = () => {
+      if (!document.hidden) byUser.current = true
+      if (nowPlayingOwner() === video) announce()
+    }
     video.addEventListener('pause', onPause)
+    // Écran éteint, seul le son joue : c'est lui qui tient la notification à jour.
+    const onSound = () => document.hidden && nowPlayingOwner() === video && announce()
+    // … et qui prend la main quand l'image n'a pas pu démarrer (vidéo suivante enchaînée écran éteint).
+    const onSoundPlay = () => document.hidden && (nowPlayingOwner() === video ? announce() : onPlay())
+    audio?.addEventListener('play', onSoundPlay)
+    audio?.addEventListener('pause', onSound)
     const on: [string, () => void][] = [
       ['play', () => (sync(), audio?.play().catch(() => {}))],
       ['pause', () => !document.hidden && audio?.pause()],
@@ -390,7 +409,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     video.addEventListener('ended', onEnd)
     let saved = 0
     // Vidéo terminée : la position reste à 0, pour repartir du début la prochaine fois.
-    const at = () => (video.ended ? 0 : playing().currentTime)
+    // Direct : pas de position à reprendre.
+    const at = () => (video.ended || video.duration === Infinity ? 0 : playing().currentTime)
     const timer = setInterval(() => {
       // Position enregistrée toutes les ~15 s seulement (moins d'écritures, synchro Google possible).
       if (!bare && at() > 5 && Math.abs(at() - saved) >= 15) updatePosition(id, (saved = at()))
@@ -400,6 +420,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
       document.removeEventListener('visibilitychange', onVis)
       video.removeEventListener('play', onPlay)
       video.removeEventListener('pause', onPause)
+      audio?.removeEventListener('play', onSoundPlay)
+      audio?.removeEventListener('pause', onSound)
       announceRef.current = null
       clearInterval(timer)
       clearInterval(fast)
@@ -413,12 +435,12 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     }
   }, [s, src, audioSrc, id, bare, loop])
   // Titre arrivé après le début de la lecture : la notification est mise à jour, sans toucher à la vidéo.
-  useEffect(() => announceRef.current?.(), [title, artist])
+  useEffect(() => void announceRef.current?.(), [title, artist])
   // Lecteur retiré de la page : sa notification disparaît.
   useEffect(() => () => void (media.current && clearNowPlaying(media.current)), [])
   // Une musique démarre : la vidéo se met en pause (sinon les deux sons se mélangent).
   useEffect(() => {
-    const f = () => v.current?.pause()
+    const f = () => (v.current?.pause(), a.current?.pause())
     window.addEventListener('youfree:music', f)
     return () => window.removeEventListener('youfree:music', f)
   }, [])
@@ -460,12 +482,21 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
     const lang = getSettings().lang
     const list = s.captions
     const mine = list.find((c) => c.lang.startsWith(lang) && !c.auto) ?? list.find((c) => c.lang.startsWith(lang))
-    if (mine) loadCaption(`${mine.lang}${mine.auto ? '-a' : ''}`, mine.url, mine.lang, undefined, true)
+    if (mine) loadCaption(mine.url, mine.url, mine.lang, undefined, true)
     else loadCaption(`tr-${lang}`, (list.find((c) => !c.auto) ?? list[0]).url, list[0].lang, lang, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s?.captions])
   useEffect(() => () => void (cc && URL.revokeObjectURL(cc.src)), [cc])
-  const onTime = (el: HTMLVideoElement) => {
+  /** Fin de la vidéo : signalée une seule fois, par l'image ou (écran éteint) par le son. */
+  const finished = useRef(false)
+  const finish = () => {
+    if (finished.current) return
+    finished.current = true
+    updatePosition(id, 0)
+    onEnded?.()
+  }
+  const onTime = (el: HTMLMediaElement) => {
+    if (finished.current && el.currentTime < (el.duration || 0) - 1) finished.current = false
     const t = el.currentTime
     emitTime(id, t, el.duration || 0)
     const cats = skipCats()
@@ -475,11 +506,14 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
       if (skipped.current.has(i)) return
       skipped.current.add(i)
       el.currentTime = g.end
+      // Écran éteint, image et son avancent chacun de leur côté : les deux sautent.
+      if (document.hidden) for (const x of [v.current, a.current]) if (x && x !== el) x.currentTime = g.end
       const label = SB_CATEGORIES.find((c) => c[0] === g.category)?.[1] ?? 'Passage'
       window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `${label} sauté (${Math.round(g.end - g.start)} s)` }))
     })
     // Passage « couper le son » : coupé au début, remis à la fin. Un son coupé par l'utilisateur le reste.
     const inMute = segs.some((g) => g.action === 'mute' && cats.includes(g.category) && t >= g.start && t < g.end)
+    if (el !== v.current) return
     const out = muteVideo ? a.current : el
     if (out && inMute !== sbMuted.current && (!inMute || !out.muted)) {
       sbMuted.current = inMute
@@ -505,7 +539,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
         onLoadedMetadata={(e) => (bare && setWide(e.currentTarget.videoWidth / (e.currentTarget.videoHeight || 1) > 0.7), (e.currentTarget.playbackRate = settings.speed), localStorage.setItem('youfree:speedNow', String(settings.speed)), mark('métadonnées'))}
         onTimeUpdate={(e) => onTime(e.currentTarget)}
         onPlaying={() => (mark('première image'), log(bare ? 'short' : 'vidéo', `${id} image ok, son ${a.current ? (a.current.paused ? 'EN PAUSE' : 'joue') : 'absent'}`))}
-        onEnded={() => (updatePosition(id, 0), onEnded?.())}
+        onEnded={finish}
         onError={() => {
           // Qualité refusée par le serveur : on tente les autres avant de se replier.
           const curH = s.qualities.find((q) => q.url === src)?.height ?? Infinity
@@ -541,6 +575,13 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
           src={audioSrc}
           preload="auto"
           loop={loop}
+          // Écran éteint : le téléphone suspend l'image, donc sa fin et ses sauts ne sont plus signalés.
+          onEnded={(e) => {
+            if (!document.hidden) return
+            if (looping) return ((e.currentTarget.currentTime = 0), void e.currentTarget.play().catch(() => {}))
+            finish()
+          }}
+          onTimeUpdate={(e) => document.hidden && v.current?.paused !== false && onTime(e.currentTarget)}
           onCanPlay={(e) => {
             // Une seule fois par piste : recaler le son relance « canplay » (boucle infinie sinon).
             if (readyFor.current === audioSrc) return
@@ -550,6 +591,11 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
             const vid = v.current
             if (vid && !vid.paused) {
               if (Math.abs(e.currentTarget.currentTime - vid.currentTime) > 0.5) e.currentTarget.currentTime = vid.currentTime
+              e.currentTarget.play().catch(() => {})
+            } else if (vid && document.hidden && !paused && !bare && !byUser.current) {
+              // Écran éteint avant que le son soit prêt : il démarre seul.
+              const from = vid.currentTime || startRef.current
+              if (from > 1) e.currentTarget.currentTime = from
               e.currentTarget.play().catch(() => {})
             }
           }}
@@ -612,7 +658,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
                   Non
                 </button>
                 {s.captions.map((c) => {
-                  const key = `${c.lang}${c.auto ? '-a' : ''}`
+                  // L'adresse : deux pistes d'une même langue étaient cochées ensemble.
+                  const key = c.url
                   return (
                     <button key={key} className={cc?.key === key ? 'on' : ''} onClick={() => (loadCaption(key, c.url, c.lang), saveSettings({ captions: true }))}>
                       {c.name}
@@ -622,7 +669,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
                 })}
                 {!s.captions.some((c) => c.lang.startsWith(settings.lang)) && (
                   <button className={cc?.key === `tr-${settings.lang}` ? 'on' : ''} onClick={() => (loadCaption(`tr-${settings.lang}`, s.captions![0].url, s.captions![0].lang, settings.lang), saveSettings({ captions: true }))}>
-                    Traduits en français
+                    Traduits ({LANGS.find((l) => l.code === settings.lang)?.label ?? settings.lang})
                   </button>
                 )}
               </div>
@@ -875,7 +922,7 @@ interface ShortApi {
   toggle(): void
   seek(t: number): void
 }
-const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+const mmss = (t: number) => !Number.isFinite(t) ? '' : `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 
 /**
  * Commandes des Shorts : un toucher met en pause (grand bouton ▶ visible tant que c'est en pause),

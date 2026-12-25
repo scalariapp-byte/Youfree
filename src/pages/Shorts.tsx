@@ -29,6 +29,8 @@ import { canUseLocal } from '../lib/nativeFetch'
 function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: boolean }) {
   const nav = useNavigate()
   const liked = useLiked().some((x) => x.id === v.id)
+  // Mon J'aime s'ajoute au nombre lu (ou s'en retire), sauf s'il y était déjà compté.
+  const likes = v.likes ? Math.max(0, v.likes + Number(liked) - Number(v.liked ?? false)) : 0
   const { shortsSide } = useSettings()
   const zone = useZone('shorts')
   const [sheet, setSheet] = useState<'' | 'info' | 'comments' | 'menu' | 'music'>('')
@@ -41,7 +43,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
         {active || near ? (
           <Player id={v.id} loop bare paused={!active} />
         ) : (
-          <img src={v.thumbnail} alt="" loading="lazy" onError={(e) => (e.currentTarget.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`)} />
+          <img src={v.thumbnail || undefined} alt="" loading="lazy" onError={(e) => (e.currentTarget.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`)} />
         )}
       </div>
       <div className={`short-overlay ${shortsSide === 'left' ? 'left' : ''}`}>
@@ -60,7 +62,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
             k === 'like' ? (
               <button key={k} className={liked ? 'on' : ''} onClick={() => toggleLike(st)} aria-label="J’aime">
                 <Icon name="like" size={24} fill={liked} />
-                <span>{v.likes ? compact(v.likes) : liked ? 'Aimé' : 'J’aime'}</span>
+                <span>{likes ? compact(likes) : liked ? 'Aimé' : 'J’aime'}</span>
               </button>
             ) : k === 'desc' ? (
               <button key={k} onClick={() => setSheet('info')} aria-label="Description">
@@ -274,6 +276,8 @@ export function Shorts() {
     return { videos: onlyLang(list, lang), next: 'more' }
   }
   const [items, setItems] = useState<Video[]>([])
+  const itemsRef = useRef(items)
+  itemsRef.current = items
   const [next, setNext] = useState<string | undefined>()
   const [error, setError] = useState<Error | null>(null)
   const [active, setActive] = useState<string | null>(startId)
@@ -292,8 +296,8 @@ export function Shorts() {
     setBusy(true)
     if (q) (setItems([]), setNext(undefined))
     ;(async () => {
+      let first: Video[] = []
       try {
-        let first: Video[] = []
         if (state?.list?.length && startId && !cat && !q) {
           const i = state.list.findIndex((x) => x.id === startId)
           first = i >= 0 ? [...state.list.slice(i), ...state.list.slice(0, i)] : state.list
@@ -310,7 +314,9 @@ export function Shorts() {
         setActive(list[0]?.id ?? null)
         feed.current?.scrollTo({ top: 0 })
       } catch (e) {
-        if (alive) setError(e as Error)
+        // Le Short demandé est là : il se lit, même si la suite n'a pas pu être chargée.
+        if (alive && first.length) (setItems(first), setNext('more'), setActive(first[0].id))
+        else if (alive) setError(e as Error)
       } finally {
         if (alive) setBusy(false)
       }
@@ -326,17 +332,24 @@ export function Shorts() {
     loading.current = true
     const g = gen.current
     try {
-      const r = await load(next)
-      if (g !== gen.current) return
-      setItems((old) => {
-        const seen = new Set(old.map((x) => x.id))
-        return [...old, ...r.videos.filter((x) => !seen.has(x.id))]
-      })
-      setNext(r.next)
+      // Rien de neuf : 3 essais au plus, puis on attend le prochain défilement (les demandes s'enchaînaient sans fin).
+      let token: string | undefined = next
+      for (let n = 0; n < 3 && token; n++) {
+        const r: { videos: Video[]; next?: string } = await load(token)
+        if (g !== gen.current) return
+        token = r.next
+        const ids = new Set(itemsRef.current.map((x) => x.id))
+        const fresh = r.videos.filter((x) => !ids.has(x.id) && ids.add(x.id))
+        if (!fresh.length) continue
+        setItems((old) => [...old, ...fresh.filter((x) => !old.some((y) => y.id === x.id))])
+        break
+      }
+      setNext(token)
     } finally {
       if (g === gen.current) loading.current = false
     }
-  }, [next, cat, q, sopts])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [next, cat, q, sopts, interests.join('.')])
 
   // Le Short visible à plus de 60 % devient actif.
   useEffect(() => {
@@ -402,7 +415,11 @@ export function Shorts() {
           const v = { ...o, kind: 'shorts' as const }
           setSopts(v)
           setGrid(true)
-          localStorage.setItem('youfree:shortsOpts', JSON.stringify(v))
+          try {
+            localStorage.setItem('youfree:shortsOpts', JSON.stringify(v))
+          } catch {
+            /* stockage plein */
+          }
         }}
       />
       {error ? (
@@ -424,7 +441,7 @@ export function Shorts() {
                   feed.current?.scrollTo({ top: 0 })
                 }}
               >
-                <img src={v.thumbnail} alt="" loading="lazy" onError={(e) => (e.currentTarget.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`)} />
+                <img src={v.thumbnail || undefined} alt="" loading="lazy" onError={(e) => (e.currentTarget.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`)} />
                 <span className="short-info">
                   <span className="short-title">
                     <Tr text={decode(v.title)} />
@@ -439,7 +456,7 @@ export function Shorts() {
           </div>
         ) : (
         <div className="shorts-feed" ref={feed}>
-          {items.length === 0 && <div className="short-slide loading">Chargement…</div>}
+          {applyFilters(items).length === 0 && <div className="short-slide loading">{busy ? 'Chargement…' : 'Aucun Short avec tes filtres et tes centres d’intérêt.'}</div>}
           {applyFilters(items).map((v, i, list) => (
             <ShortSlide key={v.id} v={v} active={v.id === active} near={!isSlow() && list[i - 1]?.id === active} />
           ))}

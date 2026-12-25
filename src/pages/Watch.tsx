@@ -63,8 +63,10 @@ export function Watch() {
   const tParam = params.get('t')
   // Lecture d'une de mes playlists : ?list=<id>&i=<position>
   const listId = params.get('list')
-  const listPos = Number(params.get('i') ?? 0)
   const plist = usePlaylists().find((p) => p.id === listId)
+  // Playlist modifiée pendant la lecture : la place est retrouvée d'après la vidéo.
+  const asked = Number(params.get('i')) || 0
+  const listPos = !plist || plist.tracks[asked]?.id === id ? asked : Math.max(0, plist.tracks.findIndex((t) => t.id === id))
   const nextInList = plist?.tracks[listPos + 1]
   // Lu une seule fois par vidéo ; vidéo déjà vue jusqu'au bout : on repart du début.
   const start = useMemo(() => {
@@ -150,14 +152,14 @@ export function Watch() {
               <Tr text={decode(v.title)} />
             </h1>
             <div className="watch-bar">
-              <Link to={`/channel/${v.channelId}`} className="watch-channel">
+              <Link to={v.channelId ? `/channel/${v.channelId}` : `/watch/${id}`} className="watch-channel">
                 <Avatar src={ch?.thumbnail} name={v.channelTitle} size={40} />
                 <div>
                   <strong>{v.channelTitle}</strong>
                   {ch && <small>{compact(ch.subscribers)} abonnés</small>}
                 </div>
               </Link>
-              {wz.has('subscribe') && (isGoogleSub ? (
+              {wz.has('subscribe') && v.channelId && (isGoogleSub ? (
                 <span className="btn ghost" title="Abonnement de ton compte Google">Abonné ✓</span>
               ) : (
                 <button

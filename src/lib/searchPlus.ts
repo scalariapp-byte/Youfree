@@ -33,7 +33,8 @@ export const activeCount = (o: SearchOpts, base: SearchOpts) =>
   (['date', 'duration', 'sort', 'minViews', 'audience', 'myLang', 'hideSeen'] as const).filter((k) => o[k] !== base[k]).length + o.features.length + (o.kind !== base.kind ? 1 : 0)
 
 // Contenus pour enfants (exclus avec « Adultes ») / contenus pour adultes (exclus avec « Famille »).
-const KIDS = /\b(comptines?|enfants?|kids?|children|nursery|cartoons?|dessins? anim[ée]s?|b[ée]b[ée]s?|baby|maternelle|cocomelon|peppa|paw patrol|pat'? ?patrouille|t'?choupi|trotro|masha|lullaby|berceuse|toddler|preschool|jouets?|toys?|surprise eggs?|[œo]ufs? surprise)\b/i
+// (\b ne marche pas à côté d'une lettre accentuée : « bébé » n'était pas reconnu.)
+const KIDS = /(?<![\p{L}\d])(comptines?|enfants?|kids?|children|nursery|cartoons?|dessins? anim[ée]s?|b[ée]b[ée]s?|baby|maternelle|cocomelon|peppa|paw patrol|pat['’]? ?patrouille|t['’]?choupi|trotro|masha|lullaby|berceuse|toddler|preschool|jouets?|toys?|surprise eggs?|[œo]ufs? surprise)(?![\p{L}\d])/iu
 
 export function localFilter(list: Video[], o: SearchOpts, ctx: { seen: Set<string>; mine: (v: Video) => boolean }) {
   return list.filter((v) => {

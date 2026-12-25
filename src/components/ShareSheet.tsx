@@ -1,3 +1,4 @@
+import { copyText } from '../lib/toast'
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
@@ -24,7 +25,7 @@ export function ShareSheet() {
         <div className="share-grid">
           {apps.map((a) => (
             <button key={a.pkg} className={`share-app ${shareApps.includes(a.pkg) ? 'on' : ''}`} onClick={() => toggle(a.pkg)}>
-              <img src={a.icon} alt="" />
+              <img src={a.icon || undefined} alt="" />
               <span>{a.label}</span>
               {shareApps.includes(a.pkg) && <i className="share-check">✓</i>}
             </button>
@@ -34,7 +35,7 @@ export function ShareSheet() {
         <div className="share-grid">
           {fav.map((a) => (
             <button key={a.pkg} className="share-app" onClick={() => (Targets.share({ pkg: a.pkg, text }).catch(() => systemShare(req.url, req.title)), closeShare())}>
-              <img src={a.icon} alt="" />
+              <img src={a.icon || undefined} alt="" />
               <span>{a.label}</span>
             </button>
           ))}
@@ -44,7 +45,7 @@ export function ShareSheet() {
             </span>
             <span>Autres…</span>
           </button>
-          <button className="share-app" onClick={() => (navigator.clipboard?.writeText(req.url), closeShare())}>
+          <button className="share-app" onClick={() => (void copyText(req.url, 'Lien copié'), closeShare())}>
             <span className="share-ico">
               <Icon name="link" />
             </span>

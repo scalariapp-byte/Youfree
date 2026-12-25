@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
-import { HashRouter, Route, Routes } from 'react-router-dom'
+import { HashRouter, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Layout, useTheme } from './components/Layout'
+import { Crash } from './components/Crash'
 import { Home } from './pages/Home'
 import { Welcome } from './pages/Welcome'
 import { useSettings } from './lib/storage'
@@ -20,32 +21,45 @@ const Artist = lazy(() => import('./pages/Artist').then((m) => ({ default: m.Art
 const Diagnostic = lazy(() => import('./pages/Diagnostic').then((m) => ({ default: m.Diagnostic })))
 
 // Précharge les pages les plus utilisées dès que l'accueil est affiché.
-setTimeout(() => [import('./pages/Watch'), import('./pages/Shorts'), import('./pages/Search')], 1500)
+setTimeout(() => [import('./pages/Watch'), import('./pages/Shorts'), import('./pages/Search')].forEach((p) => p.catch(() => {})), 1500)
+
+/** Une page neuve par vidéo ou artiste : rien ne reste de l'élément précédent (titre, J'aime, suite…). */
+function WatchPage() {
+  return <Watch key={useParams().id} />
+}
+function ArtistPage() {
+  return <Artist key={useParams().id} />
+}
+function Guard({ children }: { children: React.ReactNode }) {
+  return <Crash at={useLocation().key}>{children}</Crash>
+}
 
 export default function App() {
   const { onboarded } = useSettings()
   useTheme()
-  if (!onboarded && isAvailable()) return <Welcome />
+  if (!onboarded && isAvailable()) return <Crash><Welcome /></Crash>
   return (
     <HashRouter>
       <Layout>
+        <Guard>
         <Suspense fallback={<div className="page" />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/shorts" element={<Shorts />} />
             <Route path="/trending" element={<Trending />} />
             <Route path="/search" element={<Search />} />
-            <Route path="/watch/:id" element={<Watch />} />
+            <Route path="/watch/:id" element={<WatchPage />} />
             <Route path="/channel/:id" element={<Channel />} />
             <Route path="/subscriptions" element={<Subscriptions />} />
             <Route path="/library" element={<Library />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/music" element={<Music />} />
-            <Route path="/artist/:id" element={<Artist />} />
+            <Route path="/artist/:id" element={<ArtistPage />} />
             <Route path="/diagnostic" element={<Diagnostic />} />
             <Route path="*" element={<Home />} />
           </Routes>
         </Suspense>
+        </Guard>
       </Layout>
     </HashRouter>
   )

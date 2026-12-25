@@ -2,6 +2,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { getLocalSubs, getSettings } from './storage'
 import { isNative } from './nativeFetch'
+import { toast } from './toast'
 
 const LAST = 'youfree:lastSeen'
 const last = (): Record<string, string> => {
@@ -14,8 +15,13 @@ const last = (): Record<string, string> => {
 
 export async function askPermission() {
   if (!isNative()) return false
-  const p = await LocalNotifications.requestPermissions()
-  return p.display === 'granted'
+  try {
+    const p = await LocalNotifications.requestPermissions()
+    if (p.display !== 'granted') toast('Notifications refusées par Android : autorise-les dans les réglages du téléphone.')
+    return p.display === 'granted'
+  } catch {
+    return false // l'interrupteur doit fonctionner même si la demande échoue
+  }
 }
 
 export async function checkNew() {
@@ -26,9 +32,11 @@ export async function checkNew() {
   const local = await import('./innertube')
   for (const c of getLocalSubs().filter((s) => ids.includes(s.id))) {
     try {
-      const v = (await local.playlistVideos('UU' + c.id.slice(2))).videos[0]
+      const v = (await local.playlistVideos('UU' + c.id.slice(2), 1, undefined, false)).videos[0]
       if (!v) continue
-      if (seen[c.id] && seen[c.id] !== v.id)
+      // Dernière vidéo supprimée par la chaîne : la précédente, plus ancienne, n'est pas une nouveauté.
+      const recent = !v.publishedAt || Date.now() - Date.parse(v.publishedAt) < 3 * 864e5
+      if (seen[c.id] && seen[c.id] !== v.id && recent)
         await LocalNotifications.schedule({
           notifications: [{ id: Math.floor(Math.random() * 1e9), title: c.title, body: v.title, extra: { id: v.id } }],
         })
@@ -37,7 +45,11 @@ export async function checkNew() {
       /* chaîne indisponible */
     }
   }
-  localStorage.setItem(LAST, JSON.stringify(seen))
+  try {
+    localStorage.setItem(LAST, JSON.stringify(seen))
+  } catch {
+    /* stockage plein */
+  }
 }
 
 export function startNotifications() {

@@ -2,10 +2,11 @@ import { RobotCheck } from './RobotCheck'
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
-import { saveSettings, getLiked, getWatchLater, toggleBlock, toggleLike, toggleWatchLater, type StoredVideo } from '../lib/storage'
+import { saveSettings, getLiked, getWatchLater, blockChannel, toggleLike, toggleWatchLater, type StoredVideo } from '../lib/storage'
 import { download, listQualities } from '../lib/download'
 import { isNative } from '../lib/nativeFetch'
 import { shareVideo } from '../lib/share'
+import { copyText } from '../lib/toast'
 import { TopicSheet } from './TopicBlock'
 import { MusicFinder } from './MusicFinder'
 import { YtPlaylistSheet } from './YtPlaylistSheet'
@@ -108,14 +109,14 @@ export function VideoMenu({ video, open, onClose, short }: { video: StoredVideo;
           <button onClick={act(() => shareVideo(video.id, video.title))}>
             <Icon name="share" /> Partager…
           </button>
-          <button onClick={act(() => navigator.clipboard?.writeText(`https://youtu.be/${video.id}`))}>
+          <button onClick={act(() => void copyText(`https://youtu.be/${video.id}`, 'Lien copié'))}>
             <Icon name="link" /> Copier le lien
           </button>
           <button className="danger" onClick={() => (onClose(), setTopic(true))}>
             <Icon name="block" /> Ne plus voir ce type de vidéos…
           </button>
           {video.channelTitle && (
-            <button className="danger" onClick={act(() => toggleBlock({ id: video.channelId, title: video.channelTitle, thumbnail: '' }))}>
+            <button className="danger" onClick={act(() => blockChannel({ id: video.channelId, title: video.channelTitle, thumbnail: '' }))}>
               <Icon name="block" /> Ne plus voir « {video.channelTitle} »
             </button>
           )}
@@ -123,7 +124,7 @@ export function VideoMenu({ video, open, onClose, short }: { video: StoredVideo;
             <button
               className="danger"
               onClick={act(() => {
-                toggleBlock({ id: video.channelId, title: video.channelTitle, thumbnail: '' })
+                blockChannel({ id: video.channelId, title: video.channelTitle, thumbnail: '' })
                 saveSettings({ hideAI: true, hideClickbait: true, hideHate: true, hidePolitics: true })
                 window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `« ${video.channelTitle} » masquée. Filtres IA, putaclic, haine et politique activés.` }))
               })}

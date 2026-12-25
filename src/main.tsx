@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { Crash } from './components/Crash'
 import './lib/log'
 import { startAutoUpdate } from './lib/update'
 import { seedBlacklist } from './lib/topics'
@@ -26,17 +27,26 @@ import('./lib/notify').then((n) => n.startNotifications())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Crash>
+      <App />
+    </Crash>
   </StrictMode>,
 )
 
 // Geste / bouton retour : ferme la fenêtre ouverte, sinon page précédente, sinon met l'appli en arrière-plan (ne la quitte pas).
 import('@capacitor/app').then(({ App: CapApp }) =>
   CapApp.addListener('backButton', () => {
+    // Plein écran : « retour » en sort d'abord (il quittait la vidéo).
+    if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {})
     const sheet = document.querySelector<HTMLElement>('.sheet-back')
     if (sheet) return sheet.click()
     const np = document.querySelector<HTMLElement>('.np-close')
     if (np) return np.click()
+    // Écran de bienvenue : étape précédente.
+    if (document.querySelector('.welcome')) {
+      const back = document.querySelector<HTMLElement>('.welcome-nav .btn.ghost')
+      return back ? back.click() : void CapApp.minimizeApp()
+    }
     if (location.hash && location.hash !== '#/' && history.length > 1) history.back()
     else CapApp.minimizeApp()
   }),

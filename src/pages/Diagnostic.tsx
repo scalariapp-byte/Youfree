@@ -1,5 +1,6 @@
 // Diagnostic du mode sans clé : exécute chaque étape et affiche ce qui se passe,
 // pour comprendre une page vide sur un téléphone sans outils de débogage.
+import { copyText } from '../lib/toast'
 import { useState } from 'react'
 import { Capacitor } from '@capacitor/core'
 import { localFetch, canUseLocal, isNative } from '../lib/nativeFetch'
@@ -204,7 +205,7 @@ export function Diagnostic() {
           {running ? 'Test en cours…' : 'Lancer le diagnostic'}
         </button>
         {steps.length > 0 && !running && (
-          <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(report)}>
+          <button className="btn ghost" onClick={() => copyText(report, 'Rapport copié')}>
             Copier le rapport
           </button>
         )}
@@ -311,7 +312,7 @@ function TapTest() {
           {on ? 'Recommencer le test' : 'Lancer le test'}
         </button>
         {lines.length > 0 && (
-          <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(report)}>
+          <button className="btn ghost" onClick={() => copyText(report, 'Rapport copié')}>
             Copier le rapport
           </button>
         )}

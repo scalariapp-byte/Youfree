@@ -20,7 +20,8 @@ const AI = new RegExp(
   ].join('|'),
   'i',
 )
-const AI_CHANNEL = /\b(ai|ia)\b|\b(sora|veo|midjourney|suno)\b|\bai(studio|art|music|tales|stories|films?|toons?|vids?)\b/i
+// « J'ai testé » n'est pas une chaîne IA.
+const AI_CHANNEL = /(?<![\p{L}\p{N}_'’])(ai|ia)(?![\p{L}\p{N}_])|\b(sora|veo|midjourney|suno)\b|\bai(studio|art|music|tales|stories|films?|toons?|vids?)\b/iu
 
 export function isAI(v: Pick<Video, 'title' | 'channelTitle' | 'description'>): boolean {
   const text = fold(`${v.title} ${(v.description ?? '').slice(0, 400)}`)
@@ -53,7 +54,8 @@ const BAIT = new RegExp(
   ].join('|'),
   'i',
 )
-const BAIT_EMOJI = /[😱🤯😳😨🚨⚠️💀😮‼️⁉️]/gu
+// Sans le caractère invisible U+FE0F : il comptait chaque ❤️ comme un emoji choc.
+const BAIT_EMOJI = /[😱🤯😳😨🚨\u26A0💀😮\u203C\u2049]/gu
 
 /** Score putaclic : mots typiques, MAJUSCULES, !!!, emojis choc. */
 export function baitScore(title: string): number {
@@ -104,7 +106,7 @@ const HATE = new RegExp(
 const POLITICS = new RegExp(
   [
     '\\b(politique|politiques|politicien|politiciens|politics|political|politician|geopolitique|geopolitics)\\b',
-    '\\b(election|elections|presidentielle|presidentielles|legislatives|municipales|europeennes|referendum|primaire|campagne electorale|electoral|midterms?|ballot)\\b',
+    '\\b(election|elections|presidentielle|presidentielles|legislatives|municipales|europeennes|referendum|primaires? (a|de) (la |l.)?(gauche|droite|socialiste|ecologiste|democrate|republicaine)|campagne electorale|electoral|midterms?|ballot)\\b',
     '\\b(gouvernement|ministre|premier ministre|depute|deputes|deputee|senat|senateur|assemblee nationale|elysee|matignon|parlement|congress|congressman|senator|parliament|white house|maison blanche|kremlin)\\b',
     '\\b(macron|le pen|bardella|melenchon|zemmour|marion marechal|attal|retailleau|darmanin|ciotti|glucksmann|hollande|sarkozy|trump|biden|kamala|harris|obama|vance|desantis|poutine|putin|zelensky|netanyahou|netanyahu|erdogan|xi jinping|orban|milei|meloni)\\b',
     '\\b(rassemblement national|front national|la france insoumise|lfi|nupes|nouveau front populaire|reconquete|les republicains|eelv|maga|gop|democrats?|republicans?|democrates|tories|labour party)\\b',

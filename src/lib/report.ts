@@ -1,4 +1,5 @@
 // Rapport à m'envoyer : version, appareil, réglages utiles et journal récent.
+import { copyText } from './toast'
 import { getLog } from './log'
 import { getSettings } from './storage'
 import { systemShare } from './share'
@@ -16,4 +17,4 @@ export function buildReport() {
 }
 
 export const sendReport = () => systemShare(buildReport(), 'Rapport Vidzik')
-export const copyReport = () => navigator.clipboard?.writeText(buildReport())
+export const copyReport = () => copyText(buildReport(), 'Rapport copié')

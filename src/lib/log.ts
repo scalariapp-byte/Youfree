@@ -2,7 +2,8 @@
 const KEY = 'youfree:log'
 let lines: string[] = (() => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) || '[]')
+    const l = JSON.parse(localStorage.getItem(KEY) || '[]')
+    return Array.isArray(l) ? l : []
   } catch {
     return []
   }

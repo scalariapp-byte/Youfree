@@ -1,28 +1,22 @@
-import { useEffect, useState } from 'react'
 import { VideoCard, VideoGrid, Skeletons, ShortsShelf } from '../components/VideoCard'
 import { ErrorBox } from '../components/ErrorBox'
 import { Infinite } from '../components/Infinite'
 import { useAsync } from '../lib/useAsync'
 import { onlyLang } from '../lib/i18n'
 import { useSettings, useBlocked } from '../lib/storage'
-import { getTrending, splitShorts, type Video } from '../lib/youtube'
+import { usePages } from '../lib/usePages'
+import { getTrending, splitShorts } from '../lib/youtube'
 
 export function Trending() {
   const cat: string | undefined = undefined
-  const [extra, setExtra] = useState<{ videos: Video[]; next?: string }>({ videos: [] })
   const settings = useSettings()
   const blocked = useBlocked()
-  useEffect(() => setExtra({ videos: [] }), [cat, settings.region, blocked.length])
   const res = useAsync(() => {
     return getTrending(cat)
-  }, [cat, settings.region, blocked.length], `pop:${settings.region}:${cat ?? ''}`)
+  }, [cat, settings.region, blocked.length], `tend:${settings.lang}:${settings.region}`)
 
-  const next = extra.next ?? res.data?.next
-  const more = async () => {
-    const r = await getTrending(cat, next)
-    setExtra((e) => ({ videos: [...e.videos, ...r.videos], next: r.next ?? '' }))
-  }
-  const split = splitShorts(onlyLang([...(res.data?.videos ?? []), ...extra.videos], settings.lang))
+  const { videos, next, more } = usePages(`${settings.lang}:${settings.region}:${blocked.length}`, res.data, (n) => getTrending(cat, n))
+  const split = splitShorts(onlyLang(videos, settings.lang))
 
   return (
     <div className="page">

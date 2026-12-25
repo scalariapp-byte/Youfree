@@ -22,7 +22,7 @@ function TrackRow({ t, list, i, onAdd, onRemove, onMove, num }: { t: Track; list
     <div className={`track ${m.track?.id === t.id ? 'on' : ''}`}>
       {num && <span className="t-num">{i + 1}</span>}
       <button className="track-main" onClick={() => playTracks(list, i)}>
-        <img src={t.thumbnail} alt="" loading="lazy" />
+        <img src={t.thumbnail || undefined} alt="" loading="lazy" />
         <span>
           <strong>{t.title}</strong>
           <small>{t.artist}</small>
@@ -105,7 +105,7 @@ export function Music() {
           <div className="track-list">
             {!found.length && <p className="muted">Aucun titre (ou artiste exclu dans Réglages → Filtres et langue).</p>}
             {found.map((t, i) => (
-              <TrackRow key={t.id} t={t} list={found} i={i} onAdd={setAdding} />
+              <TrackRow key={t.id + i} t={t} list={found} i={i} onAdd={setAdding} />
             ))}
           </div>
         )
@@ -125,7 +125,7 @@ export function Music() {
             </button>
             {lists.map((p) => (
               <button key={p.id} className="album" onClick={() => setOpenList(p.id)}>
-                {p.tracks[0] ? <img src={p.tracks[0].thumbnail} alt="" /> : <span className="pl-cover"><Icon name="music" size={36} /></span>}
+                {p.tracks[0] ? <img src={p.tracks[0].thumbnail || undefined} alt="" /> : <span className="pl-cover"><Icon name="music" size={36} /></span>}
                 <strong>{p.name}</strong>
                 <small>
                   {p.tracks.length} titres
@@ -158,14 +158,14 @@ export function Music() {
               </>
             ) : (
               <>
-        {home.error ? <ErrorBox error={home.error} /> : !home.data ? <span className="spinner" /> : shelves.map((s) => (
-          <section key={s.title}>
+        {home.error ? <ErrorBox error={home.error} /> : !home.data ? <span className="spinner" /> : shelves.map((s, n) => (
+          <section key={n + s.title}>
             <h2>{s.title}</h2>
             <div className="album-row">
               {s.items.map((t, i) => (
-                <div key={t.id} className="album">
+                <div key={t.id + i} className="album">
                   <button className="album-play" onClick={() => playTracks(s.items, i)}>
-                    <img src={t.thumbnail} alt="" loading="lazy" />
+                    <img src={t.thumbnail || undefined} alt="" loading="lazy" />
                   </button>
                   <strong>{t.title}</strong>
                   <small onClick={() => t.artistId && nav(`/artist/${t.artistId}`)} className={t.artistId ? 'artist-link' : ''}>
@@ -213,7 +213,7 @@ function PlaylistView({ pl, off, onBack, onRename }: { pl: LocalPlaylist; off: R
         <Icon name="back" size={16} /> Playlists
       </button>
       <div className="pl-hero">
-        {tracks[0] ? <img src={tracks[0].thumbnail} alt="" /> : <span className="pl-cover"><Icon name="music" size={36} /></span>}
+        {tracks[0] ? <img src={tracks[0].thumbnail || undefined} alt="" /> : <span className="pl-cover"><Icon name="music" size={36} /></span>}
         <div style={{ minWidth: 0 }}>
           <h2>{pl.name}</h2>
           <span className="muted">

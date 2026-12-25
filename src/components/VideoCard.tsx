@@ -146,7 +146,7 @@ export function Skeletons({ n = 12 }: { n?: number }) {
 export function ShortCard({ video, list }: { video: Video; list?: Video[] }) {
   return (
     <Link to={`/shorts?v=${video.id}`} state={{ list }} className="short-card">
-      <img src={video.thumbnail} alt="" loading="lazy" onError={(e) => ((e.currentTarget.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`))} />
+      <img src={video.thumbnail || undefined} alt="" loading="lazy" onError={(e) => ((e.currentTarget.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`))} />
       <span className="short-info">
         <span className="short-title">
           <Tr text={decode(video.title)} />

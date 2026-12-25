@@ -39,7 +39,7 @@ const legacyHidden = (zone: Zone): string[] => {
 
 export function arrange(zone: Zone, st: ZoneState | undefined) {
   const all = ZONES[zone].items.map((i) => i[0] as string)
-  const order = [...(st?.order ?? []).filter((k) => all.includes(k)), ...all.filter((k) => !(st?.order ?? []).includes(k))]
+  const order = [...new Set((st?.order ?? []).filter((k) => all.includes(k))), ...all.filter((k) => !(st?.order ?? []).includes(k))]
   const hidden = st?.hidden ?? legacyHidden(zone)
   return { order, hidden, keys: order.filter((k) => !hidden.includes(k)) }
 }

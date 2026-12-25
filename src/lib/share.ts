@@ -2,6 +2,7 @@
 import { registerPlugin } from '@capacitor/core'
 import { useSyncExternalStore } from 'react'
 import { isNative } from './nativeFetch'
+import { copyText } from './toast'
 
 export interface ShareApp {
   pkg: string
@@ -25,7 +26,7 @@ export function shareVideo(id: string, title: string, short = false) {
 }
 
 let appsCache: Promise<ShareApp[]> | null = null
-export const listApps = () => (appsCache ??= isNative() ? Targets.list().then((r) => r.apps.sort((a, b) => a.label.localeCompare(b.label))) : Promise.resolve([]))
+export const listApps = () => (appsCache ??= isNative() ? Targets.list().then((r) => r.apps.sort((a, b) => a.label.localeCompare(b.label))).catch(() => ((appsCache = null), [])) : Promise.resolve([]))
 
 /** Menu de partage complet d'Android. */
 export async function systemShare(url: string, title: string) {
@@ -35,7 +36,7 @@ export async function systemShare(url: string, title: string) {
       // Lien : partagé tel quel ; texte long (rapport) : envoyé comme texte.
       await Share.share(url.startsWith('http') ? { title, text: title, url, dialogTitle: 'Partager avec…' } : { title, text: url, dialogTitle: 'Envoyer avec…' })
     } else if (navigator.share) await navigator.share({ title, url })
-    else await navigator.clipboard?.writeText(url)
+    else await copyText(url, 'Lien copié')
   } catch {
     /* annulé */
   }

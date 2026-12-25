@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
 import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
@@ -35,7 +35,11 @@ export function Library() {
   const shortList: Video[] = seenShorts.map((s) => ({ ...s, description: '', publishedAt: '', durationSec: 0, likes: 0, categoryId: '', live: false, isShort: true }))
   const { myChannel } = useSettings()
   const playlists = usePlaylists()
-  const [open, setOpen] = useState<Tab | null>(null)
+  // La liste ouverte est dans l'adresse : « retour » revient aux tuiles, et on retrouve la liste après une vidéo.
+  const [params, setParams] = useSearchParams()
+  const nav = useNavigate()
+  const pushed = !!(useLocation().state as { pushed?: boolean } | null)?.pushed
+  const setOpen = (k: Tab | null) => (k ? setParams({ tab: k }, { state: { pushed: true } }) : pushed ? nav(-1) : setParams({}, { replace: true }))
   const [q, setQ] = useState('')
   const [ask, setAsk] = useState<'' | 'history' | 'shorts'>('')
   const lz = useZone('library')
@@ -54,6 +58,8 @@ export function Library() {
     yt: { icon: 'play', color: '#ff3b30', label: 'Playlists YouTube', count: acc?.name || 'Ton compte' },
     mine: { icon: 'user', color: '#64d2ff', label: 'Ma chaîne', count: myChannel ? myChannel.title : 'Ajouter' },
   }
+  const asked = params.get('tab') ?? ''
+  const open = asked in tiles && (asked !== 'yt' || web) ? (asked as Tab) : null
   const order = lz.keys.filter((k): k is Tab => k in tiles)
   // Les playlists de ton compte YouTube, juste après les playlists de l'appli.
   if (web) order.splice(Math.max(0, order.indexOf('playlists')) + 1, 0, 'yt')
@@ -122,7 +128,7 @@ export function Library() {
           ))}
         {open === 'liked' &&
           (liked.length ? (
-            <VideoGrid>
+            !!liked.filter(match).length && <VideoGrid>
               {liked.filter(match).map((v) => (
                 <VideoCard key={v.id} video={v} subtitle="" onRemove={() => toggleLike(v)} />
               ))}
@@ -132,7 +138,7 @@ export function Library() {
           ))}
         {open === 'later' &&
           (later.length ? (
-            <VideoGrid>
+            !!later.filter(match).length && <VideoGrid>
               {later.filter(match).map((v) => (
                 <VideoCard key={v.id} video={v} subtitle="" onRemove={() => toggleWatchLater(v)} />
               ))}
@@ -140,6 +146,7 @@ export function Library() {
           ) : (
             <p className="muted">Rien pour l’instant. Touche ⏱ sur une vidéo pour la garder ici.</p>
           ))}
+        {searchable && nq && !{ history, later, liked, shorts: shortList }[open as 'history'].some(match) && <p className="muted">Aucun résultat pour « {q} ».</p>}
         <Sheet open={!!ask} onClose={() => setAsk('')} title={ask === 'history' ? 'Effacer l’historique ?' : 'Effacer les Shorts vus ?'}>
           <div className="confirm-box">
             <p>{ask === 'history' ? `${history.length} vidéos seront retirées de l’historique.` : `${seenShorts.length} Shorts seront retirés.`} Tes playlists, « Plus tard » et « J’aime » ne changent pas.</p>
@@ -283,6 +290,7 @@ function YtPlaylists() {
     )
   if (err) return <p className="muted">Impossible de lire tes playlists YouTube : {err}</p>
   if (!list) return <p className="muted">Chargement de tes playlists…</p>
+  if (!list.length) return <p className="muted">Aucune playlist sur ton compte YouTube.</p>
   return (
     <div className="yt-pl-grid">
       {list.map((p) => (

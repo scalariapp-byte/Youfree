@@ -65,21 +65,22 @@ export function prefetch<T>(key: string, fn: () => Promise<T>) {
 
 export function useAsync<T>(fn: () => Promise<T>, deps: DependencyList, key?: string) {
   const initial = key ? (load(key)?.data as T | undefined) : undefined
-  const [state, setState] = useState<{ data?: T; error?: Error; loading: boolean }>({ data: initial, loading: !initial })
+  const [state, setState] = useState<{ data?: T; error?: Error; loading: boolean; key?: string }>({ data: initial, loading: !initial, key })
   useEffect(() => {
     let alive = true
     const cached = key ? load(key) : undefined
-    if (cached) setState({ data: cached.data as T, loading: false })
-    else setState((s) => ({ data: key ? undefined : s.data, loading: true }))
+    if (cached) setState({ data: cached.data as T, loading: false, key })
+    else setState((s) => ({ data: key ? undefined : s.data, loading: true, key }))
     if (cached && Date.now() - cached.at < FRESH) return
     ;(key ? fetchCached(key, fn) : fn()).then(
-      (data) => alive && setState({ data, loading: false }),
-      (error) => alive && !cached && setState({ error, loading: false }),
+      (data) => alive && setState({ data, loading: false, key }),
+      (error) => alive && !cached && setState({ error, loading: false, key }),
     )
     return () => {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ...deps])
-  return state
+  // Clé changée, effet pas encore passé : on ne montre pas la chaîne ou la vidéo précédente.
+  return state.key === key ? state : { data: initial, loading: !initial, error: undefined }
 }

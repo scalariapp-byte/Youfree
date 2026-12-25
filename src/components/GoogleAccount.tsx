@@ -1,3 +1,4 @@
+import { copyText } from '../lib/toast'
 import { useState } from 'react'
 import { Icon } from './Icon'
 import { Avatar } from './Layout'
@@ -132,7 +133,7 @@ export function GooglePane() {
                 Nom du package : <code>app.youfree</code>
                 <br />
                 Empreinte SHA-1 : <code className="sha">{SHA1}</code>{' '}
-                <button className="link" onClick={() => navigator.clipboard?.writeText(SHA1)}>
+                <button className="link" onClick={() => copyText(SHA1)}>
                   copier
                 </button>
               </li>

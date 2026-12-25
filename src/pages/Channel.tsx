@@ -6,7 +6,8 @@ import { ChannelRail } from '../components/ChannelRail'
 import { ErrorBox } from '../components/ErrorBox'
 import { Infinite } from '../components/Infinite'
 import { useAsync } from '../lib/useAsync'
-import { applyFilters, getChannel, getChannelShorts, getOtherChannels, getPlaylistVideos, splitShorts, type Video } from '../lib/youtube'
+import { applyFilters, getChannel, getChannelShorts, getOtherChannels, getPlaylistVideos, splitShorts } from '../lib/youtube'
+import { usePages } from '../lib/usePages'
 import { compact } from '../lib/format'
 import { saveSettings, toggleLocalSub, useLocalSubs, useSettings } from '../lib/storage'
 import { Link } from 'react-router-dom'
@@ -17,7 +18,6 @@ export function Channel() {
   const { id = '' } = useParams()
   const subs = useLocalSubs()
   const { google } = useAllSubs()
-  const [extra, setExtra] = useState<{ videos: Video[]; next?: string }>({ videos: [] })
   const { showShorts, myChannel } = useSettings()
   const [tabPick, setTab] = useState<'videos' | 'shorts' | 'channels'>('videos')
   const cz = useZone('channel')
@@ -27,15 +27,8 @@ export function Channel() {
   const others = useAsync(() => getOtherChannels(id), [id], `cho:${id}`)
   const ch = useAsync(() => getChannel(id), [id], `ch:${id}`)
   const shorts = useAsync(() => (tab === 'shorts' ? getChannelShorts(id) : Promise.resolve(undefined)), [id, tab], tab === 'shorts' ? `chs:${id}` : undefined)
-  const vids = useAsync(() => {
-    setExtra({ videos: [] })
-    return getPlaylistVideos('UU' + id.slice(2), 30)
-  }, [id], `chv:${id}`)
-  const next = extra.next ?? vids.data?.next
-  const more = async () => {
-    const r = await getPlaylistVideos('UU' + id.slice(2), 30, next)
-    setExtra((e) => ({ videos: [...e.videos, ...r.videos], next: r.next ?? '' }))
-  }
+  const vids = useAsync(() => getPlaylistVideos('UU' + id.slice(2), 30), [id], `chv:${id}`)
+  const pages = usePages(id, vids.data, (next) => getPlaylistVideos('UU' + id.slice(2), 30, next))
 
   if (ch.error) return <div className="page"><ErrorBox error={ch.error} /></div>
   const c = ch.data
@@ -49,7 +42,7 @@ export function Channel() {
       {cz.has('rail') && <ChannelRail />}
       {c && (
         <>
-          {c.banner && cz.has('banner') && <Banner src={c.banner} />}
+          {c.banner && cz.has('banner') && <Banner key={c.banner} src={c.banner} />}
           <header className="channel-head">
             <Avatar src={c.thumbnail} name={c.title} size={88} />
             <div>
@@ -138,11 +131,11 @@ export function Channel() {
       ) : (
         <>
           <VideoGrid>
-            {splitShorts(applyFilters([...vids.data.videos, ...extra.videos])).videos.map((v) => (
+            {splitShorts(applyFilters(pages.videos)).videos.map((v) => (
               <VideoCard key={v.id} video={{ ...v, channelAvatar: v.channelAvatar ?? c?.thumbnail }} />
             ))}
           </VideoGrid>
-          <Infinite hasMore={!!next} onMore={more} />
+          <Infinite hasMore={!!pages.next} onMore={pages.more} />
         </>
       )}
     </div>

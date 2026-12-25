@@ -12,13 +12,14 @@ export function Artist() {
   const a = useAsync(async () => (await import('../lib/innertube')).musicArtist(id), [id], `artist:${id}`)
   if (a.error) return <div className="page"><ErrorBox error={a.error} /></div>
   if (!a.data) return <div className="page"><span className="spinner" /></div>
-  const d = { ...a.data, sections: a.data.sections.map((s) => ({ ...s, items: filterTracks(s.items) })).filter((s) => s.items.length) }
+  // Réponse incomplète de YouTube : la page s'affiche avec ce qu'il y a.
+  const d = { ...a.data, stats: a.data.stats ?? [], sections: (a.data.sections ?? []).map((s) => ({ ...s, items: filterTracks(s.items ?? []) })).filter((s) => s.items.length) }
   return (
     <div className="page artist">
-      <div className="artist-hero" style={{ backgroundImage: `url(${d.thumbnail})` }}>
+      <div className="artist-hero" style={d.thumbnail ? { backgroundImage: `url(${d.thumbnail})` } : undefined}>
         <h1>{d.name}</h1>
         <div className="artist-stats">
-          {d.stats.map((s) => (
+          {[...new Set(d.stats)].map((s) => (
             <span key={s}>{s}</span>
           ))}
         </div>
@@ -28,13 +29,13 @@ export function Artist() {
           {d.bio}
         </p>
       )}
-      {d.sections.map((s) => (
-        <section key={s.title}>
+      {d.sections.map((s, n) => (
+        <section key={n}>
           <h2>{s.title}</h2>
           <div className="album-row">
             {s.items.map((t, i) => (
-              <button key={t.id} className="album" onClick={() => playTracks(s.items, i)}>
-                <img src={t.thumbnail} alt="" loading="lazy" />
+              <button key={t.id + i} className="album" onClick={() => playTracks(s.items, i)}>
+                <img src={t.thumbnail || undefined} alt="" loading="lazy" />
                 <strong>{t.title}</strong>
                 <small>{t.artist}</small>
               </button>

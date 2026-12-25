@@ -13,7 +13,11 @@ export const norm = (s: string) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9#+]+/g, ' ')
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss')
+    // Toutes les écritures : un mot arabe exclu devenait vide, donc sans effet.
+    .replace(/[^\p{L}\p{N}#+]+/gu, ' ')
     .trim()
 
 // Mots trop généraux dans les mots-clés des thèmes : ils ne servent pas à reconnaître un sujet.
@@ -116,7 +120,7 @@ export function seedBlacklist() {
 const HITS = 'youfree:topicHits'
 let hits: Record<string, string[]> = (() => {
   try {
-    return JSON.parse(localStorage.getItem(HITS) || '{}')
+    return JSON.parse(localStorage.getItem(HITS) || '{}') ?? {}
   } catch {
     return {}
   }

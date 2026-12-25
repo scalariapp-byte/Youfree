@@ -62,7 +62,7 @@ function download(name: string, text: string) {
   a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
   a.download = name
   a.click()
-  URL.revokeObjectURL(a.href)
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
 }
 
 /** Lit le subscriptions.csv de Google Takeout (ID, URL, titre). */
@@ -72,7 +72,7 @@ function parseTakeout(csv: string) {
     .slice(1)
     .map((line) => line.split(','))
     .filter((cols) => /^UC[\w-]{22}$/.test(cols[0]?.trim()))
-    .map((cols) => ({ id: cols[0].trim(), title: cols.slice(2).join(',').trim(), thumbnail: '' }))
+    .map((cols) => ({ id: cols[0].trim(), title: cols.slice(2).join(',').trim().replace(/^"|"$/g, '').replace(/""/g, '"') || 'Chaîne', thumbnail: '' }))
 }
 
 // Couleurs d'accentuation de macOS (+ l'ancien turquoise).
@@ -246,7 +246,7 @@ export function Settings() {
       if (kind === 'takeout') {
         const list = parseTakeout(text)
         importLocalSubs(list)
-        setMsg(`${list.length} abonnements importés.`)
+        setMsg(list.length ? `${list.length} abonnements importés.` : 'Aucun abonnement trouvé : choisis le fichier « abonnements.csv » de Google Takeout.')
       } else {
         importAll(text)
         setMsg('Sauvegarde restaurée.')

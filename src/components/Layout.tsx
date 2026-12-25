@@ -91,7 +91,7 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
     setSel(-1)
     if (!q.trim()) return setSugg([])
     let ok = true // réponse arrivée après une autre frappe : ignorée
-    const t = setTimeout(() => suggest(q).then((l) => ok && setSugg(l), () => ok && setSugg([])), 120)
+    const t = setTimeout(() => suggest(q).then((l) => ok && setSugg([...new Set(l)]), () => ok && setSugg([])), 120)
     // Recherche lancée en avance : à la validation, les résultats sont déjà là.
     const p = setTimeout(() => prefetchSearch(q), 450)
     return () => ((ok = false), clearTimeout(t), clearTimeout(p))
@@ -316,7 +316,7 @@ export function Avatar({ src, name, size = 36 }: { src?: string; name: string; s
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360
   return (
     <span className="avatar initial" style={{ width: size, height: size, background: `hsl(${h} 45% 38%)`, fontSize: size * 0.42 }}>
-      {(name.trim()[0] ?? '?').toUpperCase()}
+      {([...name.trim()][0] ?? '?').toUpperCase()}
     </span>
   )
 }

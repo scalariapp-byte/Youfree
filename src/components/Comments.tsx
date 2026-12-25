@@ -96,18 +96,20 @@ function Replies({ c, videoId }: { c: Comment; videoId: string }) {
   const [list, setList] = useState<Comment[]>([])
   const [more, setMore] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
   // Mes réponses : toujours visibles en premier, même si YouTube ne les renvoie pas encore.
   const myList = mine.map((m) => list.find((x) => isMe(acc, x) && norm(x.text) === norm(m.text)) ?? asComment(acc, m.text, m.at))
   const others = list.filter((x) => !myList.some((y) => y.id === x.id))
   if (!c.replies && !mine.length) return null
   const load = async () => {
     setBusy(true)
+    setFailed(false)
     try {
       const r = await getReplies(c.id)
       setList((l) => [...l, ...r.list.filter((x) => !l.some((y) => y.id === x.id))])
       setMore(r.more)
     } catch {
-      setMore(false)
+      setFailed(true)
     }
     setBusy(false)
   }
@@ -127,9 +129,9 @@ function Replies({ c, videoId }: { c: Comment; videoId: string }) {
         <>
           <Comments list={others} nested videoId={videoId} />
           {busy && <span className="spinner small" />}
-          {!busy && more && list.length > 0 && (
+          {!busy && more && (failed || list.length > 0) && (
             <button className="link small" onClick={load}>
-              Plus de réponses
+              {failed ? 'Réponses non chargées · réessayer' : 'Plus de réponses'}
             </button>
           )}
         </>
@@ -143,21 +145,23 @@ export function Comments({ list, nested, videoId, mine }: { list: Comment[]; nes
   const { lang } = useSettings()
   const acc = useAccount()
   const [replying, setReplying] = useState('')
-  const [tr, setTr] = useState<string[] | null>(null)
+  const [done, setDone] = useState<{ of: string; t: string[] } | null>(null)
   const [original, setOriginal] = useState(false)
+  // Traductions rattachées à leur liste : jamais la traduction d'un autre commentaire.
+  const of = lang + list.map((c) => c.id).join('|')
+  const tr = done?.of === of ? done.t : null
   useEffect(() => {
     let ok = true
-    setTr(null)
     translateAll(
       list.map((c) => c.text),
       lang,
-    ).then((t) => ok && setTr(t))
+    ).then((t) => ok && setDone({ of, t }), () => {})
     return () => {
       ok = false
     }
     // Liste recalculée à chaque affichage : on ne retraduit que si son contenu change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [list.map((c) => c.id).join('|'), lang])
+  }, [of])
   if (!list.length) return nested ? null : <p className="muted">Commentaires désactivés ou absents.</p>
   return (
     <div className={`comments-list ${nested ? 'nested' : ''}`}>

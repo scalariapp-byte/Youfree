@@ -5,10 +5,11 @@ import { Icon } from './Icon'
 import { ErrorBox } from './ErrorBox'
 import { Infinite } from './Infinite'
 import { ShortCard, Skeletons, VideoCard, VideoGrid } from './VideoCard'
-import { findChannels, getChannel, getChannelShorts, getPlaylistVideos, type Video } from '../lib/youtube'
+import { findChannels, getChannel, getChannelShorts, getPlaylistVideos } from '../lib/youtube'
 import { saveSettings, useSettings, type LocalChannel } from '../lib/storage'
 import { useAccount } from '../lib/google'
 import { useAsync } from '../lib/useAsync'
+import { usePages } from '../lib/usePages'
 import { compact } from '../lib/format'
 
 type Found = { id: string; title: string; thumbnail: string; subs: string }
@@ -83,23 +84,14 @@ export function MyChannelPane() {
   const { myChannel: me } = useSettings()
   const [change, setChange] = useState(false)
   const [tab, setTab] = useState<'videos' | 'shorts'>('videos')
-  const [extra, setExtra] = useState<{ videos: Video[]; next?: string }>({ videos: [] })
   const id = me?.id ?? ''
   const info = useAsync(() => (id ? getChannel(id) : Promise.resolve(undefined)), [id], id ? `ch:${id}` : undefined)
-  const vids = useAsync(() => {
-    setExtra({ videos: [] })
-    return id ? getPlaylistVideos('UU' + id.slice(2), 30) : Promise.resolve(undefined)
-  }, [id], id ? `chv:${id}` : undefined)
+  const vids = useAsync(() => (id ? getPlaylistVideos('UU' + id.slice(2), 30) : Promise.resolve(undefined)), [id], id ? `chv:${id}` : undefined)
+  const { videos: all, next, more } = usePages(id, vids.data, (n) => getPlaylistVideos('UU' + id.slice(2), 30, n))
   const shorts = useAsync(() => (id && tab === 'shorts' ? getChannelShorts(id) : Promise.resolve(undefined)), [id, tab], id && tab === 'shorts' ? `chs:${id}` : undefined)
 
   if (!me || change) return <MyChannelFinder onPick={() => setChange(false)} />
   const c = info.data
-  const next = extra.next ?? vids.data?.next
-  const more = async () => {
-    const r = await getPlaylistVideos('UU' + id.slice(2), 30, next)
-    setExtra((e) => ({ videos: [...e.videos, ...r.videos], next: r.next ?? '' }))
-  }
-  const all = [...(vids.data?.videos ?? []), ...extra.videos]
   const views = all.reduce((n, v) => n + (v.views || 0), 0)
 
   return (

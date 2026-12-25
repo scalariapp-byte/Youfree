@@ -150,7 +150,11 @@ function read<T>(key: string, fallback: T): T {
   let value = fallback
   try {
     const raw = localStorage.getItem('youfree:' + key)
-    if (raw) value = JSON.parse(raw) as T
+    if (raw) {
+      const v = JSON.parse(raw) as T
+      // Valeur abîmée (null, mauvais type) : la valeur par défaut, sinon l'appli ne démarrait plus.
+      if (v && typeof v === typeof fallback && Array.isArray(v) === Array.isArray(fallback)) value = v
+    }
   } catch {
     /* stockage indisponible : on garde la valeur par défaut */
   }
@@ -248,9 +252,11 @@ export function toggleWatchLater(v: StoredVideo) {
 export const getLocalSubs = () => read<LocalChannel[]>('subs', [])
 export const useLocalSubs = () => useSyncExternalStore(subscribe, getLocalSubs)
 export function toggleLocalSub(c: LocalChannel) {
+  if (!c.id) return
   const list = getLocalSubs()
   const was = list.some((x) => x.id === c.id)
   write('subs', was ? list.filter((x) => x.id !== c.id) : [...list, c])
+  if (was && getSettings().notifyChannels.includes(c.id)) saveSettings({ notifyChannels: getSettings().notifyChannels.filter((x) => x !== c.id) })
   // Connecté par le navigateur : l'abonnement est aussi fait sur ta chaîne YouTube.
   import('./google').then((g) => g.subscribe(c.id, !was).catch((e) => window.dispatchEvent(new CustomEvent('youfree:toast', { detail: `Abonnement non envoyé à YouTube : ${e.message}` }))))
 }
@@ -291,7 +297,7 @@ export interface LocalPlaylist {
 export const getPlaylists = () => read<LocalPlaylist[]>('playlists', [])
 export const usePlaylists = () => useSyncExternalStore(subscribe, getPlaylists)
 export const createPlaylist = (name: string) => {
-  const p = { id: Date.now().toString(36), name, tracks: [] }
+  const p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, tracks: [] }
   write('playlists', [...getPlaylists(), p])
   return p
 }
@@ -332,11 +338,14 @@ export const removeShortFromHistory = (id: string) => write('shortsHistory', get
 // ---- Chaînes masquées
 export const getBlocked = () => read<LocalChannel[]>('blocked', [])
 export const useBlocked = () => useSyncExternalStore(subscribe, getBlocked)
+// Sujets (id « topic:… ») : comparés par identifiant seulement ; chaînes : par identifiant ou nom.
+const sameBlock = (c: LocalChannel) => (x: LocalChannel) => (!!c.id && x.id === c.id) || (!c.id.startsWith('topic:') && !x.id.startsWith('topic:') && !!c.title && x.title === c.title)
+/** « Ne plus voir » : masque, sans jamais réafficher une chaîne déjà masquée. */
+export const blockChannel = (c: LocalChannel) => void (getBlocked().some(sameBlock(c)) || toggleBlock(c))
 export function toggleBlock(c: LocalChannel) {
   if (!c.id && !c.title) return
   const l = getBlocked()
-  // Sujets (id « topic:… ») : comparés par identifiant seulement ; chaînes : par identifiant ou nom.
-  const same = (x: LocalChannel) => (!!c.id && x.id === c.id) || (!c.id.startsWith('topic:') && !x.id.startsWith('topic:') && !!c.title && x.title === c.title)
+  const same = sameBlock(c)
   write('blocked', l.some(same) ? l.filter((x) => !same(x)) : [...l, c])
 }
 
@@ -408,7 +417,7 @@ export function importAll(json: string) {
   write('subs', union(getLocalSubs(), channelsOf(d.subs).filter((c) => ID.test(c.id)), byId))
   write('liked', union(getLiked(), videosOf(d.liked), byId))
   write('blocked', union(getBlocked(), channelsOf(d.blocked), (c) => c.id || c.title))
-  write('playlists', union(getPlaylists(), listOf<LocalPlaylist>(d.playlists).filter((p) => ID.test(str(p.id))).map((p) => ({ id: p.id, name: str(p.name) || 'Playlist', tracks: listOf<PlaylistTrack>(p.tracks).filter((t) => ID.test(str(t.id))) })), byId))
+  write('playlists', union(getPlaylists(), listOf<LocalPlaylist>(d.playlists).filter((p) => ID.test(str(p.id))).map((p) => ({ id: p.id, name: str(p.name) || 'Playlist', tracks: union(listOf<PlaylistTrack>(p.tracks).filter((t) => ID.test(str(t.id))).map((t) => ({ id: t.id, title: str(t.title), artist: str(t.artist), thumbnail: httpsUrl(t.thumbnail) })), [], byId) })), byId))
   if (d.settings && typeof d.settings === 'object') {
     // Dossier et date de sauvegarde : propres à chaque téléphone.
     const { folderUri: _u, folderLabel: _l, lastBackup: _b, ...rest } = d.settings
