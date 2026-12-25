@@ -20,6 +20,13 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:theme="@style/AppTheme.NoActionBar" />
         <activity
+            android:name=".SiteActivity"
+            android:enableOnBackInvokedCallback="false"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:theme="@style/AppTheme.NoActionBar" />
+        <activity
             android:name=".SpotifyActivity"
             android:enableOnBackInvokedCallback="false"
             android:exported="false"

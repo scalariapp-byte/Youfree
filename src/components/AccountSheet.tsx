@@ -9,7 +9,7 @@ import { toast } from '../lib/toast'
 /** Pastille d'un compte : photo de la chaîne reliée, sinon initiale sur sa couleur. */
 export function Face({ p, size = 32 }: { p: Profile; size?: number }) {
   const [bad, setBad] = useState('')
-  const src = p.yt?.avatar
+  const src = p.yt?.avatar || p.tk?.avatar
   return (
     <span className="face" style={{ width: size, height: size, background: p.color, fontSize: size * 0.44 }}>
       {src && bad !== src ? <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setBad(src)} /> : ([...p.name.trim()][0] ?? '?').toUpperCase()}
@@ -98,7 +98,7 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
               <Face p={p} size={44} />
               <span>
                 <strong>{p.name}</strong>
-                <small>{p.yt ? `YouTube : ${p.yt.name}` : p.id === cur && acc ? acc.name : 'Sans compte YouTube'}</small>
+                <small>{[p.yt?.name ?? (p.id === cur ? acc?.name : ''), p.tk && `TikTok ${p.tk.name}`].filter(Boolean).join(' · ') || 'Aucune chaîne reliée'}</small>
               </span>
               {p.id === cur && <Icon name="check" size={20} />}
             </button>
@@ -121,6 +121,14 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
         <button onClick={() => go('/library?tab=yt')}>
           <Icon name="play" size={20} /> Mon YouTube
           <small>{acc ? 'Recommandations, historique, J’aime' : 'Se connecter'}</small>
+        </button>
+        <button onClick={() => go('/library?tab=mine')}>
+          <Icon name="user" size={20} /> Ma chaîne
+          <small>Modifier, publier, statistiques</small>
+        </button>
+        <button onClick={() => go('/library?tab=tk')}>
+          <Icon name="music" size={20} /> Mon TikTok
+          <small>{list.find((p) => p.id === cur)?.tk?.name ?? 'Se connecter'}</small>
         </button>
         <button onClick={() => go('/settings?pane=interests')}>
           <Icon name="like" size={20} /> Mes goûts

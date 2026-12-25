@@ -21,7 +21,8 @@ import { CommentBox } from '../components/GoogleAccount'
 import { CommentsSection } from '../components/Comments'
 import { Avatar } from '../components/Layout'
 import { MusicFinder } from '../components/MusicFinder'
-import { useAccount } from '../lib/google'
+import { openStudio, useAccount } from '../lib/google'
+import { toast } from '../lib/toast'
 import { YtPlaylistSheet } from '../components/YtPlaylistSheet'
 
 function Linkified({ text }: { text: string }) {
@@ -170,6 +171,11 @@ export function Watch() {
                 </button>
               ))}
               <div className="watch-actions">
+                {acc?.mode === 'web' && !!v.channelId && acc.channelId === v.channelId && (
+                  <button className="pill" onClick={() => openStudio(`video/${v.id}/edit`, 'Modifier la vidéo').catch((e: Error) => toast(e.message))}>
+                    <Icon name="settings" size={18} /> Modifier
+                  </button>
+                )}
                 {wz.keys.map((k) => {
                   if (k === 'likes') return v.likes > 0 ? (
                     <span key={k} className="pill">

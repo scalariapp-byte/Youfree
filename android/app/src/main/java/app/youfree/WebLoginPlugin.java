@@ -60,14 +60,49 @@ public class WebLoginPlugin extends Plugin {
 
     @PluginMethod
     public void logout(PluginCall call) {
-        CookieManager cm = WebProfiles.cookies();
-        if (cm == null) {
+        getActivity().runOnUiThread(() -> {
+            CookieManager cm = WebProfiles.cookies();
+            WebProfiles.forget("https://www.youtube.com/", "https://m.youtube.com/", "https://studio.youtube.com/", "https://accounts.google.com/", "https://www.google.com/", "https://myaccount.google.com/");
+            String c = cm == null ? null : cm.getCookie("https://www.youtube.com");
+            // Session encore là (cookie posé autrement) : tout est effacé, une déconnexion doit déconnecter.
+            if (c != null && (c.contains("SAPISID=") || c.contains("__Secure-3PAPISID="))) cm.removeAllCookies(v -> cm.flush());
             call.resolve();
+        });
+    }
+
+    /** Site officiel (YouTube Studio, TikTok) avec la session du compte actif. */
+    @PluginMethod
+    public void site(PluginCall call) {
+        if (!WebProfiles.supported()) {
+            call.reject(WebProfiles.TOO_OLD);
             return;
         }
-        cm.removeAllCookies(v -> {
-            cm.flush();
-            call.resolve();
+        String url = call.getString("url", "");
+        if (!SiteActivity.known(url)) {
+            call.reject("Adresse refusée");
+            return;
+        }
+        Intent i = new Intent(getContext(), SiteActivity.class).putExtra("url", url).putExtra("before", call.getString("before", ""))
+            .putExtra("title", call.getString("title", "")).putExtra("read", Boolean.TRUE.equals(call.getBoolean("read", false)));
+        startActivityForResult(call, i, "onSite");
+    }
+
+    @ActivityCallback
+    private void onSite(PluginCall call, ActivityResult r) {
+        if (call == null) return;
+        JSObject o = new JSObject();
+        o.put("json", r.getResultCode() == Activity.RESULT_OK ? SiteActivity.result : "");
+        o.put("tiktok", SiteActivity.tiktokSession());
+        SiteActivity.result = "";
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void logoutTiktok(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            WebProfiles.forget("https://www.tiktok.com/", "https://tiktok.com/");
+            if (SiteActivity.tiktokSession()) call.reject("TikTok n’a pas pu être déconnecté : déconnecte-toi depuis ses réglages");
+            else call.resolve();
         });
     }
 

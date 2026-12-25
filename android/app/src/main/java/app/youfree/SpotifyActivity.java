@@ -157,7 +157,7 @@ public class SpotifyActivity extends Activity {
         } else web.loadUrl(HOME);
     }
 
-    private static String chrome(String ua) {
+    static String chrome(String ua) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/([\\d.]+)").matcher(ua);
         return m.find() ? m.group(1) : "140.0.0.0";
     }

@@ -72,6 +72,25 @@ final class WebProfiles {
         return jar;
     }
 
+    /** Fil principal. Déconnecte un seul site : la session des autres (YouTube, TikTok, Spotify) reste. */
+    static void forget(String... urls) {
+        CookieManager cm = jar;
+        if (cm == null) return;
+        for (String url : urls) {
+            String all = cm.getCookie(url), host = java.net.URI.create(url).getHost();
+            if (all == null) continue;
+            for (String c : all.split(";")) {
+                String n = c.split("=", 2)[0].trim();
+                if (n.isEmpty()) continue;
+                String gone = n + "=; Max-Age=0; Path=/; Secure";
+                cm.setCookie(url, gone);
+                // Posé pour le domaine entier (« .youtube.com ») ou seulement pour cette adresse.
+                for (String d = host; d.contains("."); d = d.substring(d.indexOf('.') + 1)) cm.setCookie(url, gone + "; Domain=." + d);
+            }
+        }
+        cm.flush();
+    }
+
     /** À appeler juste après la création de la fenêtre web, avant tout le reste. */
     static void attach(WebView w) {
         if (!name.isEmpty() && supported()) WebViewCompat.setProfile(w, name);

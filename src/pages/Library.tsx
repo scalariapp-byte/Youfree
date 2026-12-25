@@ -4,16 +4,19 @@ import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
 import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
 import { MyChannelPane } from '../components/MyChannel'
+import { MyTikTok } from '../components/MyTikTok'
+import { useTikTok } from '../lib/tiktok'
 import { MyYouTube } from '../components/MyYouTube'
 import { Playlists } from '../components/Playlists'
 import { Sheet } from '../components/Sheet'
+import { Avatar } from '../components/Layout'
 import { Icon } from '../components/Icon'
 import { useZone } from '../lib/layout'
 import { getPlaylistFull } from '../lib/youtube'
 import { useAccount, ytPlaylists, type YtPlaylist } from '../lib/google'
 import { importPlaylist, usePlaylists, useSettings, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater, type HistoryEntry } from '../lib/storage'
 
-type Tab = 'mine' | 'yt' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked'
+type Tab = 'mine' | 'tk' | 'yt' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked'
 
 const DAY = 86400000
 /** Historique rangé par période : Aujourd'hui, Hier, Cette semaine, Ce mois-ci, Plus ancien. */
@@ -46,23 +49,25 @@ export function Library() {
   const lz = useZone('library')
   const acc = useAccount()
   const web = acc?.mode === 'web'
+  const tk = useTikTok()
 
   // Vidéos commencées mais pas finies : on reprend là où on s'était arrêté.
   const resume = history.filter((h) => h.position > 20 && (!h.durationSec || h.position < h.durationSec - 20)).slice(0, 12)
 
-  const tiles: Record<Tab, { icon: string; color: string; label: string; count: string }> = {
+  const tiles: Record<Tab, { icon: string; color: string; label: string; count: string; face?: string }> = {
     history: { icon: 'history', color: '#0a84ff', label: 'Historique', count: `${history.length} vidéo${history.length > 1 ? 's' : ''}` },
     shorts: { icon: 'shorts', color: '#ff375f', label: 'Shorts vus', count: `${seenShorts.length} Short${seenShorts.length > 1 ? 's' : ''}` },
     later: { icon: 'clock', color: '#ff9f0a', label: 'Plus tard', count: `${later.length} à voir` },
     liked: { icon: 'like', color: '#30d158', label: 'J’aime', count: `${liked.length} vidéo${liked.length > 1 ? 's' : ''}` },
     playlists: { icon: 'menu', color: '#bf5af2', label: 'Playlists', count: `${playlists.length} playlist${playlists.length > 1 ? 's' : ''}` },
-    yt: { icon: 'play', color: '#ff3b30', label: 'Mon YouTube', count: web ? acc?.name || 'Connecté' : 'Se connecter' },
-    mine: { icon: 'user', color: '#64d2ff', label: 'Ma chaîne', count: myChannel ? myChannel.title : 'Ajouter' },
+    yt: { icon: 'play', color: '#ff3b30', label: 'Mon YouTube', count: web ? acc?.name || 'Connecté' : 'Se connecter', face: web ? acc?.avatar : '' },
+    tk: { icon: 'music', color: '#25f4ee', label: 'Mon TikTok', count: tk ? tk.name : 'Se connecter', face: tk?.avatar },
+    mine: { icon: 'user', color: '#64d2ff', label: 'Ma chaîne', count: myChannel ? myChannel.title : 'Ajouter', face: myChannel?.thumbnail },
   }
   const asked = params.get('tab') ?? ''
   const open = asked in tiles ? (asked as Tab) : null
   const order = lz.keys.filter((k): k is Tab => k in tiles)
-  order.unshift('yt')
+  order.unshift('yt', 'tk')
   const nq = norm(q.trim())
   const match = (v: { title: string; channelTitle?: string }) => !nq || norm(`${v.title} ${v.channelTitle ?? ''}`).includes(nq)
 
@@ -98,6 +103,7 @@ export function Library() {
             )}
           </label>
         )}
+        {open === 'tk' && <MyTikTok />}
         {open === 'mine' && <MyChannelPane />}
         {open === 'playlists' && <Playlists open={params.get('p')} onOpen={(id) => (id ? setParams({ tab: 'playlists', p: id }, { state: { pushed: true } }) : pushed ? nav(-1) : setParams({ tab: 'playlists' }, { replace: true }))} />}
         {open === 'yt' && <MyYouTube playlists={<YtPlaylists />} />}
@@ -175,9 +181,13 @@ export function Library() {
       <div className="lib-tiles">
         {order.map((k) => (
           <button key={k} className="lib-tile" onClick={() => setOpen(k)}>
-            <span className="lib-ico" style={{ ['--c' as string]: tiles[k].color }}>
-              <Icon name={tiles[k].icon} size={20} />
-            </span>
+            {tiles[k].face ? (
+              <Avatar src={tiles[k].face} name={tiles[k].count} size={40} />
+            ) : (
+              <span className="lib-ico" style={{ ['--c' as string]: tiles[k].color }}>
+                <Icon name={tiles[k].icon} size={20} />
+              </span>
+            )}
             <span className="lib-text">
               <strong>{tiles[k].label}</strong>
               <small>{tiles[k].count}</small>

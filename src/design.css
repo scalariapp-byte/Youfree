@@ -126,8 +126,7 @@ body { font-family: 'Inter Variable', system-ui, sans-serif; letter-spacing: -.0
 /* ---- Bibliothèque : accès direct, une ligne par élément */
 .lib-tiles { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 30px; }
 .lib-tile { flex-direction: row; align-items: center; gap: 12px; min-height: 62px; padding: 10px 12px; border: 0; border-radius: 18px; background: var(--surface); }
-.lib-tile:first-child { grid-column: 1 / -1; }
-.lib-tile:nth-child(even):last-child { grid-column: 1 / -1; }
+.lib-tile:nth-child(odd):last-child { grid-column: 1 / -1; }
 .lib-ico { width: 40px; height: 40px; border-radius: 12px; margin: 0; flex: none; background: color-mix(in srgb, var(--c) 18%, transparent) !important; color: var(--c); }
 .lib-text { display: flex; flex-direction: column; min-width: 0; text-align: left; }
 .lib-tile strong { font-size: .95rem; font-weight: 600; }
@@ -234,3 +233,21 @@ html[data-videos] .immersive .tabbar.dock:not(.dock-hidden) { background: rgb(17
 .album img { box-shadow: none; }
 .album small + button, .album small button, .album .link { margin-left: 8px; }
 .grad { background: none; color: inherit; animation: none; }
+
+/* ---- Gérer sa chaîne, son TikTok */
+.own-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+.own-tools button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 78px; padding: 10px 6px; border: 0; border-radius: 18px; background: var(--surface); color: var(--text); font: 550 .8rem/1.2 inherit; font-family: inherit; text-align: center; }
+.own-tools button:active { background: var(--surface-3); }
+.own-tools button:first-child { background: var(--accent); color: var(--accent-text); }
+.own-ask { margin-bottom: 22px; }
+.own-item { min-width: 0; display: flex; flex-direction: column; }
+.own-edit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.own-edit .chip { height: 34px; padding: 0 13px; font-size: .84rem; }
+.shorts-grid .own-edit .chip { flex: 1; justify-content: center; padding: 0 8px; }
+.tk-bio { margin: 0 0 16px; white-space: pre-line; }
+.tk-player { width: 100%; height: min(68dvh, 720px); border: 0; border-radius: 18px; background: #000; margin-bottom: 12px; }
+.tk-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 24px; }
+button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: inherit; }
+.small-hint { font-size: .84rem; }
+.my-head img.avatar { width: 64px; height: 64px; }
+.lib-tile img.avatar { width: 40px; height: 40px; flex: none; }

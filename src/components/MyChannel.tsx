@@ -7,7 +7,10 @@ import { Infinite } from './Infinite'
 import { ShortCard, Skeletons, VideoCard, VideoGrid } from './VideoCard'
 import { findChannels, getChannel, getChannelShorts, getPlaylistVideos } from '../lib/youtube'
 import { saveSettings, useSettings, type LocalChannel } from '../lib/storage'
-import { useAccount } from '../lib/google'
+import { openStudio, useAccount } from '../lib/google'
+import { toast } from '../lib/toast'
+import { GoogleConnect } from './GoogleAccount'
+import { Tools } from './MyTikTok'
 import { useAsync } from '../lib/useAsync'
 import { usePages } from '../lib/usePages'
 import { compact } from '../lib/format'
@@ -79,12 +82,28 @@ export function MyChannelFinder({ onPick }: { onPick?: () => void }) {
   )
 }
 
+const studio = (page: string, title: string) => void openStudio(page, title).catch((e: Error) => toast(e.message))
+/** Titre, description, miniature, visibilité, suppression : la page de la vidéo dans YouTube Studio. */
+const Edit = ({ id }: { id: string }) => (
+  <div className="own-edit">
+    <button className="chip" onClick={() => studio(`video/${id}/edit`, 'Modifier la vidéo')}>
+      Modifier
+    </button>
+    <button className="chip" onClick={() => studio(`video/${id}/analytics/tab-overview/period-default`, 'Statistiques de la vidéo')}>
+      Statistiques
+    </button>
+  </div>
+)
+
 /** Bibliothèque › Ma chaîne : mes vidéos et mes Shorts publiés. */
 export function MyChannelPane() {
   const { myChannel: me } = useSettings()
   const [change, setChange] = useState(false)
   const [tab, setTab] = useState<'videos' | 'shorts'>('videos')
+  const acc = useAccount()
   const id = me?.id ?? ''
+  /** Chaîne du compte connecté : on peut tout y modifier. */
+  const own = acc?.mode === 'web' && !!id && acc.channelId === id
   const info = useAsync(() => (id ? getChannel(id) : Promise.resolve(undefined)), [id], id ? `ch:${id}` : undefined)
   const vids = useAsync(() => (id ? getPlaylistVideos('UU' + id.slice(2), 30) : Promise.resolve(undefined)), [id], id ? `chv:${id}` : undefined)
   const { videos: all, next, more } = usePages(id, vids.data, (n) => getPlaylistVideos('UU' + id.slice(2), 30, n))
@@ -114,6 +133,25 @@ export function MyChannelPane() {
           </button>
         </div>
       </div>
+      {own ? (
+        <Tools
+          list={[
+            { icon: 'plus', label: 'Publier', go: () => studio('/videos/upload?d=ud', 'Publier une vidéo') },
+            { icon: 'user', label: 'Modifier la chaîne', go: () => studio('/editing/profile', 'Nom, photo, bannière') },
+            { icon: 'menu', label: 'Gérer les vidéos', go: () => studio('/videos/upload', 'Mes vidéos') },
+            { icon: 'chart', label: 'Statistiques', go: () => studio('/analytics/tab-overview/period-default', 'Statistiques') },
+            { icon: 'comment', label: 'Commentaires', go: () => studio('/comments/inbox', 'Commentaires') },
+            { icon: 'settings', label: 'Studio', go: () => studio('', 'YouTube Studio') },
+          ]}
+        />
+      ) : (
+        <div className="own-ask">
+          <p className="muted">
+            {acc?.mode === 'web' && !acc.expired ? `Ton compte connecté est « ${acc.name} ». Pour modifier cette chaîne-ci, choisis-la dans ton compte.` : 'Connecte le compte de cette chaîne pour la modifier, publier et voir tes statistiques.'}
+          </p>
+          <GoogleConnect />
+        </div>
+      )}
       <div className="chips">
         <button className={`chip ${tab === 'videos' ? 'on' : ''}`} onClick={() => setTab('videos')}>
           Mes vidéos
@@ -132,7 +170,10 @@ export function MyChannelPane() {
         ) : (
           <div className="shorts-grid">
             {shorts.data.videos.map((v) => (
-              <ShortCard key={v.id} video={v} list={shorts.data!.videos} />
+              <div key={v.id} className="own-item">
+                <ShortCard video={v} list={shorts.data!.videos} />
+                {own && <Edit id={v.id} />}
+              </div>
             ))}
           </div>
         )
@@ -146,7 +187,10 @@ export function MyChannelPane() {
         <>
           <VideoGrid>
             {all.map((v) => (
-              <VideoCard key={v.id} video={{ ...v, channelAvatar: v.channelAvatar ?? c?.thumbnail }} />
+              <div key={v.id} className="own-item">
+                <VideoCard video={{ ...v, channelAvatar: v.channelAvatar ?? c?.thumbnail }} />
+                {own && <Edit id={v.id} />}
+              </div>
             ))}
           </VideoGrid>
           <Infinite hasMore={!!next} onMore={more} />

@@ -136,6 +136,7 @@ const asAccount = (c: YtIdentity | undefined, channels: YtIdentity[]): Account =
 export async function switchChannel(c: YtIdentity) {
   webClient = null
   set(asAccount(c, account?.channels ?? [c]))
+  await linkChannel().catch(() => {})
   ;(await import('./likes')).forgetLikes()
 }
 
@@ -156,12 +157,55 @@ async function loadIdentities(before: Account | null) {
   set(acc)
   return acc
 }
+/** Ta chaîne et ton logo partout dans l'appli : bouton du haut, liste des comptes, « Ma chaîne ». */
+export async function linkChannel() {
+  const acc = account
+  if (acc?.mode !== 'web' || acc.expired) return
+  let { channelId, avatar } = acc
+  // La liste des comptes de YouTube ne donne pas toujours l'identifiant de la chaîne : on le retrouve par son @pseudo.
+  if (!channelId && acc.handle) {
+    const r: any = await web((y) => y.actions.execute('/navigation/resolve_url', { url: `https://www.youtube.com/${acc.handle!.startsWith('@') ? '' : '@'}${acc.handle}`, parse: false }))
+    channelId = JSON.stringify(r.data ?? r).match(/"browseId":"(UC[\w-]{22})"/)?.[1] ?? ''
+  }
+  avatar = bigFace(avatar)
+  if (channelId && !avatar) avatar = await (await import('./youtube')).getChannel(channelId).then((c) => bigFace(c?.thumbnail ?? ''), () => '')
+  // Autre chaîne choisie pendant la recherche : ce résultat ne la concerne plus.
+  if (account !== acc) return
+  if (channelId !== acc.channelId || avatar !== acc.avatar) set({ ...acc, channelId, avatar, channels: acc.channels?.map((c) => ((c.pageId || '') === (acc.pageId || '') ? { ...c, channelId, avatar } : c)) })
+  const [p, st] = await Promise.all([import('./profiles'), import('./storage')])
+  if (channelId) st.saveSettings({ myChannel: { id: channelId, title: acc.name, thumbnail: avatar } })
+  // En dernier : c'est ce qui note que tout est relié (sinon, nouvel essai au prochain lancement).
+  p.editProfile(p.currentProfile().id, { yt: { name: acc.name, avatar, id: channelId || undefined } })
+}
+/** Photo nette (YouTube donne une adresse sans « https: » et une image de 48 à 88 points). */
+export const bigFace = (u: string) => u.replace(/^\/\//, 'https://').replace(/=s\d+-/, '=s240-')
+/** Compte relié avant cette version : la chaîne et le logo sont raccrochés au lancement. */
+async function linkOld() {
+  const p = await import('./profiles')
+  const yt = p.currentProfile().yt
+  if (account?.mode === 'web' && (!yt || (!yt.id && (account.channelId || account.handle)))) await linkChannel()
+}
+
+/** YouTube Studio (site officiel) sur sa chaîne : modifier, publier, statistiques. */
+export async function openStudio(page = '', title = 'YouTube Studio') {
+  if (!isNative()) throw new Error('Possible seulement dans l’appli Android')
+  const a = account
+  if (a?.mode !== 'web') throw new Error('Connecte d’abord ton compte YouTube')
+  if (a.expired) throw new Error(LOST)
+  const url = 'https://studio.youtube.com/' + (page.startsWith('video/') ? page : `${a.channelId ? `channel/${a.channelId}` : ''}${page}`)
+  // Plusieurs chaînes : on dit d'abord à YouTube laquelle, comme son propre menu « Changer de compte ».
+  const before = (a.channels?.length ?? 0) > 1 ? `https://www.youtube.com/signin?action_handle_signin=true&authuser=0&skip_identity_prompt=true&next=%2F${a.pageId ? `&pageid=${a.pageId}` : ''}` : ''
+  await (await import('./tiktok')).Site.site({ url, before, title })
+}
+
 /** Compte connecté avant cette version : ses chaînes n'ont jamais été lues. */
 export async function upgradeAccount() {
-  if (account?.mode !== 'web' || account.channels || account.expired) return
+  if (account?.mode !== 'web' || account.expired) return
+  if (account.channels) return linkOld().catch(() => {})
   const before = account
   const r = await loadIdentities(before)
   if (!r.channels?.length) set(before)
+  await linkOld().catch(() => {})
 }
 
 /** Ouvre le navigateur intégré ; une fois connecté, on lit le nom, la photo et la chaîne du compte. */
@@ -176,16 +220,12 @@ export async function connectWeb() {
   const acc = await loadIdentities(before)
   // Autre compte que le précédent : ses J'aime en attente ne partent pas sur celui-ci.
   if (before && before.channelId !== acc.channelId) (await import('./likes')).forgetLikes()
-  // Le compte de l'appli porte la chaîne reliée, et récupère ses abonnements.
+  // Le compte de l'appli porte le logo et la chaîne reliée, et récupère ses abonnements.
   const p = await import('./profiles')
-  p.editProfile(p.currentProfile().id, { yt: { name: acc.name, avatar: acc.avatar } })
+  p.editProfile(p.currentProfile().id, { yt: { name: acc.name, avatar: bigFace(acc.avatar) } })
+  await linkChannel().catch(() => {})
   void syncSubs().catch(() => {})
-  // Ta chaîne devient « Ma chaîne » dans la Bibliothèque.
-  if (acc.channelId) {
-    const { saveSettings, getSettings } = await import('./storage')
-    if (!getSettings().myChannel) saveSettings({ myChannel: { id: acc.channelId, title: acc.name, thumbnail: acc.avatar } })
-  }
-  return acc
+  return account ?? acc
 }
 /** Action avec son compte : en cas de refus, le vrai message de YouTube plutôt que « code 400 ». */
 async function web<T>(f: (y: import('youtubei.js/web').Innertube) => Promise<T>): Promise<T> {
