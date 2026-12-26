@@ -1718,4 +1718,6 @@ button.c-likes.on { color: var(--accent); opacity: 1; }
 .artist-hits span { min-width: 0; }
 .artist-hits strong, .artist-hits small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .artist-hits small { color: var(--muted); }
-.files-btn, .del-all { margin: 0 0 12px; }
+.files-btn { margin: 0 0 12px; }
+.off-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.off-count { flex: 1; min-width: 0; font-size: .88rem; }

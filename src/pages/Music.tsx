@@ -7,8 +7,8 @@ import { Icon } from '../components/Icon'
 import { playTracks, usePlayingId } from '../lib/music'
 import { AddToPlaylist } from '../components/AddToPlaylist'
 import { filterTracks } from '../lib/topics'
-import { useBlocked, usePlaylists } from '../lib/storage'
-import { offlineBlob, removeAllOffline, useOffline, useQueue } from '../lib/offline'
+import { createPlaylist, setPlaylistTracks, useBlocked, usePlaylists, type LocalPlaylist } from '../lib/storage'
+import { offlineBlob, removeAllOffline, removeOffline, useOffline, useQueue } from '../lib/offline'
 import { copyAll, dropAllFiles, stopCopy, useMusicFiles } from '../lib/musicFiles'
 import { isNative } from '../lib/nativeFetch'
 import { OfflineBtn } from '../components/OfflineBtn'
@@ -129,6 +129,100 @@ function DeleteAll({ tracks, sizes }: { tracks: Track[]; sizes: Record<string, {
   )
 }
 
+/** Titres hors ligne ; en mode sélection : tout cocher ou quelques-uns, puis supprimer ou ranger dans une playlist. */
+function OfflineList({ tracks, sizes, onAdd }: { tracks: Track[]; sizes: Record<string, { size: number }>; onAdd: (t: Track) => void }) {
+  const [picking, setPicking] = useState(false)
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [busy, setBusy] = useState('')
+  const [to, setTo] = useState(false)
+  const lists = usePlaylists()
+  const { files } = useMusicFiles()
+  // Un titre supprimé entre-temps ne compte plus.
+  const picked = tracks.filter((t) => sel.has(t.id))
+  const all = picked.length === tracks.length
+  const size = picked.reduce((a, t) => a + (sizes[t.id]?.size ?? 0) * (files[t.id] ? 2 : 1), 0)
+  const names = `${picked.length} titre${picked.length > 1 ? 's' : ''}`
+  const end = () => (setPicking(false), setSel(new Set()))
+  const flip = (id: string) => setSel((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))
+  const remove = async () => {
+    if (!confirm(`Supprimer ${names} du téléphone ? Tes playlists restent.`)) return
+    for (let i = 0; i < picked.length; i++) {
+      setBusy(`${i + 1} / ${picked.length}`)
+      await removeOffline(picked[i].id)
+    }
+    setBusy('')
+    end()
+    toast(`${names} supprimé${picked.length > 1 ? 's' : ''} du téléphone`)
+  }
+  const addTo = (p: LocalPlaylist) => {
+    const has = new Set(p.tracks.map((t) => t.id))
+    setPlaylistTracks(p.id, [...p.tracks, ...picked.filter((t) => !has.has(t.id))])
+    setTo(false)
+    end()
+    toast(`${names} dans « ${p.name} »`)
+  }
+  return (
+    <>
+      <div className="off-tools">
+        <button className="btn ghost small" disabled={!!busy} onClick={() => (picking ? end() : setPicking(true))}>
+          <Icon name={picking ? 'close' : 'check'} size={16} /> {picking ? 'Annuler' : 'Sélectionner'}
+        </button>
+        {picking ? (
+          <button className="btn small" disabled={!!busy} onClick={() => setSel(all ? new Set() : new Set(tracks.map((t) => t.id)))}>
+            {all ? 'Tout décocher' : `Tout sélectionner (${tracks.length})`}
+          </button>
+        ) : (
+          <DeleteAll tracks={tracks} sizes={sizes} />
+        )}
+      </div>
+      {!picking && isNative() && <FilesRow tracks={tracks} sizes={sizes} />}
+      <div className="track-list">
+        {tracks.map((t, i) =>
+          picking ? (
+            <div key={t.id} className="track off-pick">
+              <input type="checkbox" className="pl-check" checked={sel.has(t.id)} disabled={!!busy} onChange={() => flip(t.id)} aria-label={`Choisir ${t.title}`} />
+              <button className="track-main" disabled={!!busy} onClick={() => flip(t.id)}>
+                <img src={t.thumbnail || undefined} alt="" loading="lazy" />
+                <span>
+                  <strong>{t.title}</strong>
+                  <small>{t.artist}</small>
+                </span>
+              </button>
+              {t.duration && <small className="muted">{t.duration}</small>}
+            </div>
+          ) : (
+            <TrackRow key={t.id} t={t} list={tracks} i={i} onAdd={onAdd} />
+          ),
+        )}
+      </div>
+      {picking && (
+        <div className="pl-bar">
+          <span className="off-count">{busy ? `Suppression ${busy}` : picked.length ? `${names} · ${weight(size)}` : 'Coche des titres'}</span>
+          <button disabled={!picked.length || !!busy} onClick={() => setTo(true)}>
+            Playlist
+          </button>
+          <button className="danger" disabled={!picked.length || !!busy} onClick={() => void remove()}>
+            Supprimer
+          </button>
+        </div>
+      )}
+      <Sheet open={to} onClose={() => setTo(false)} title={`Mettre ${names} dans…`}>
+        <div className="sheet-list">
+          <button onClick={() => addTo(createPlaylist('Hors ligne'))}>
+            <Icon name="plus" /> Nouvelle playlist « Hors ligne »
+          </button>
+          {lists.map((p) => (
+            <button key={p.id} onClick={() => addTo(p)}>
+              <Icon name="music" /> {p.name}
+              <small>{p.tracks.length} titres</small>
+            </button>
+          ))}
+        </div>
+      </Sheet>
+    </>
+  )
+}
+
 export function Music() {
   const [q, setQ] = useState('')
   const [adding, setAdding] = useState<Track | null>(null)
@@ -230,13 +324,7 @@ export function Music() {
                 {savedTracks.length} titres · {mb} Mo
               </span>
             </div>
-            <DeleteAll tracks={savedTracks} sizes={off.saved} />
-            {isNative() && <FilesRow tracks={savedTracks} sizes={off.saved} />}
-            <div className="track-list">
-              {savedTracks.map((t, i) => (
-                <TrackRow key={t.id} t={t} list={savedTracks} i={i} onAdd={setAdding} />
-              ))}
-            </div>
+            <OfflineList tracks={savedTracks} sizes={off.saved} onAdd={setAdding} />
           </section>
         )}
               </>

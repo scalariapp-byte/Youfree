@@ -364,7 +364,7 @@ window.addEventListener('online', back)
 ;(navigator as { connection?: EventTarget }).connection?.addEventListener?.('change', back)
 
 export async function removeOffline(id: string) {
-  void dropFile(id)
+  await dropFile(id)
   await tx('readwrite', (s) => s.delete(id)).catch(() => {})
   const u = urls.get(id)
   if (u) URL.revokeObjectURL(u)
