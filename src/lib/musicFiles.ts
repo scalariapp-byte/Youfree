@@ -52,8 +52,10 @@ const b64 = (b: Blob) =>
     r.readAsDataURL(b)
   })
 let jobs = 0
+let era = 0
 async function copy(t: PlaylistTrack, blob: Blob) {
   const job = `${Date.now()}${++jobs}`
+  const me = era
   let uri: string | undefined
   for (let at = 0; at < blob.size; at += PIECE) {
     const last = at + PIECE >= blob.size
@@ -61,6 +63,8 @@ async function copy(t: PlaylistTrack, blob: Blob) {
     uri = r.uri
   }
   if (!uri) throw new Error('titre vide')
+  // Tout a été supprimé pendant la copie.
+  if (me !== era) return void (await Files.deleteAudio({ uri }).catch(() => {}))
   set({ files: { ...state.files, [t.id]: uri } })
 }
 
@@ -118,6 +122,20 @@ export async function copyAll(list: PlaylistTrack[], blobOf: (id: string) => Pro
     set({ busy: null })
   }
   toast(`${ok} titre${ok > 1 ? 's' : ''} copié${ok > 1 ? 's' : ''} dans Musique/Ecrin${error ? ` · ${error}` : ''}`)
+}
+
+/** Supprime toutes les copies de Musique/Ecrin. Renvoie le nombre de fichiers qu'Android a refusé de supprimer. */
+export async function dropAllFiles() {
+  era++
+  stop = true
+  const all = Object.entries(state.files)
+  if (!all.length) return 0
+  const uris = all.map(([, u]) => u)
+  for (const uri of uris) await Files.deleteAudio({ uri }).catch(() => {})
+  const gone = new Set((await Files.missingAudio({ uris })).missing)
+  // Ceux qui restent sont gardés en mémoire : on pourra réessayer.
+  set({ files: Object.fromEntries(Object.entries(state.files).filter(([, u]) => !gone.has(u))) })
+  return uris.length - gone.size
 }
 
 /** Titre retiré du téléphone : son fichier aussi. */

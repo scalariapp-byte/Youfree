@@ -8,8 +8,8 @@ import { playTracks, usePlayingId } from '../lib/music'
 import { AddToPlaylist } from '../components/AddToPlaylist'
 import { filterTracks } from '../lib/topics'
 import { useBlocked, usePlaylists } from '../lib/storage'
-import { offlineBlob, useOffline } from '../lib/offline'
-import { copyAll, stopCopy, useMusicFiles } from '../lib/musicFiles'
+import { offlineBlob, removeAllOffline, useOffline, useQueue } from '../lib/offline'
+import { copyAll, dropAllFiles, stopCopy, useMusicFiles } from '../lib/musicFiles'
 import { isNative } from '../lib/nativeFetch'
 import { OfflineBtn } from '../components/OfflineBtn'
 import { BatteryRow } from '../components/BatteryRow'
@@ -17,6 +17,8 @@ import { RobotCheck } from '../components/RobotCheck'
 import { Cover, PlaylistView, pinnedFirst } from '../components/Playlists'
 import { DownloadStatus } from '../components/DownloadStatus'
 import { ImportSheet, ImportStatus } from '../components/ImportSheet'
+import { Sheet } from '../components/Sheet'
+import { toast } from '../lib/toast'
 import type { Track } from '../lib/innertube'
 
 const music = () => import('../lib/innertube')
@@ -74,6 +76,56 @@ function FilesRow({ tracks, sizes }: { tracks: Track[]; sizes: Record<string, { 
     <button className="btn ghost files-btn" onClick={() => void copyAll(tracks, offlineBlob)}>
       <Icon name="download" size={16} /> Copier {todo.length} titre{todo.length > 1 ? 's' : ''} dans mes fichiers · {mb} Mo
     </button>
+  )
+}
+
+const weight = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(1).replace('.', ',')} Go` : `${Math.max(1, Math.round(b / 1e6))} Mo`)
+/** Tout supprimer d'un coup, ou seulement les copies faites dans les fichiers. */
+function DeleteAll({ tracks, sizes }: { tracks: Track[]; sizes: Record<string, { size: number }> }) {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const { files } = useMusicFiles()
+  const queue = useQueue()
+  const inApp = tracks.reduce((a, t) => a + (sizes[t.id]?.size ?? 0), 0)
+  const copies = Object.keys(files)
+  const inFiles = copies.reduce((a, id) => a + (sizes[id]?.size ?? 0), 0)
+  const run = async (f: () => Promise<number>, ok: string) => {
+    setBusy(true)
+    try {
+      const left = await f()
+      toast(left ? `${left} fichier(s) refusé(s) par Android : supprime-les dans Mes fichiers › Musique › Ecrin` : ok)
+    } catch (e) {
+      toast(`Suppression incomplète : ${(e as Error).message}`)
+    } finally {
+      setBusy(false)
+      setOpen(false)
+    }
+  }
+  return (
+    <>
+      <button className="btn ghost small danger-text del-all" onClick={() => setOpen(true)}>
+        <Icon name="trash" size={16} /> Tout supprimer
+      </button>
+      <Sheet open={open} onClose={() => !busy && setOpen(false)} title="Supprimer les musiques téléchargées">
+        <div className="as-body">
+          <p className="muted">
+            Tes playlists restent : les titres s’écouteront avec internet.
+            {queue ? ` Les ${queue.left} téléchargements en attente seront annulés si tu supprimes tout.` : ''}
+          </p>
+          <button className="btn big danger" disabled={busy} onClick={() => void run(removeAllOffline, 'Musiques supprimées du téléphone')}>
+            {busy ? 'Suppression…' : `Supprimer les ${tracks.length} titres · libère ${weight(inApp + inFiles)}`}
+          </button>
+          {copies.length > 0 && (
+            <button className="btn ghost" disabled={busy} onClick={() => void run(dropAllFiles, 'Copies supprimées, les titres restent dans l’appli')}>
+              Seulement les copies dans mes fichiers · {weight(inFiles)}
+            </button>
+          )}
+          <button className="btn ghost" disabled={busy} onClick={() => setOpen(false)}>
+            Annuler
+          </button>
+        </div>
+      </Sheet>
+    </>
   )
 }
 
@@ -178,6 +230,7 @@ export function Music() {
                 {savedTracks.length} titres · {mb} Mo
               </span>
             </div>
+            <DeleteAll tracks={savedTracks} sizes={off.saved} />
             {isNative() && <FilesRow tracks={savedTracks} sizes={off.saved} />}
             <div className="track-list">
               {savedTracks.map((t, i) => (

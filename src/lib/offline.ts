@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { range } from './blobAudio'
 import { getStreams } from './stream'
 import { isNative } from './nativeFetch'
-import { autoCopy, dropFile } from './musicFiles'
+import { autoCopy, dropAllFiles, dropFile } from './musicFiles'
 import type { PlaylistTrack } from './storage'
 
 interface Saved {
@@ -143,8 +143,18 @@ export function saveOffline(t: PlaylistTrack): Promise<void> {
   if (!live.has(t.id)) live.set(t.id, fetchTrack(t).finally(() => live.delete(t.id)))
   return live.get(t.id)!
 }
+/** Change quand tout est supprimé : un téléchargement commencé avant ne revient pas. */
+let era = 0
+async function store(t: PlaylistTrack, blob: Blob, me: number) {
+  if (me !== era) return
+  await tx('readwrite', (st) => st.put({ id: t.id, blob, track: t, size: blob.size, at: Date.now() } satisfies Saved))
+  if (me !== era) return void (await tx('readwrite', (st) => st.delete(t.id)))
+  saved = { ...saved, [t.id]: { track: t, size: blob.size } }
+  await autoCopy(t, blob)
+}
 async function fetchTrack(t: PlaylistTrack) {
   if (saved[t.id]) return
+  const me = era
   if (!isNative()) throw new Error('Téléchargement possible seulement dans l’appli Android')
   progress = { ...progress, [t.id]: 0 }
   emit()
@@ -158,9 +168,7 @@ async function fetchTrack(t: PlaylistTrack) {
         const { getSettings } = await import('./storage')
         const blob = await downloadHlsAudio(hlsUrl, getSettings().lang, false, (pct) => ((progress = { ...progress, [t.id]: pct }), emit()))
         if (!(await playable(blob))) throw new Error(`fichier illisible (${blob.type})`)
-        await tx('readwrite', (st) => st.put({ id: t.id, blob, track: t, size: blob.size, at: Date.now() } satisfies Saved))
-        saved = { ...saved, [t.id]: { track: t, size: blob.size } }
-        await autoCopy(t, blob)
+        await store(t, blob, me)
         lastOfflineError = ''
         return true
       } catch (e) {
@@ -190,9 +198,7 @@ async function fetchTrack(t: PlaylistTrack) {
           const parts = await fetchWhole(f.url, (pct) => ((progress = { ...progress, [t.id]: pct }), emit()))
           const blob = new Blob(parts as BlobPart[], { type: f.mime.split(';')[0] })
           if (!(await playable(blob))) throw new Error(`fichier illisible (${f.mime.split(';')[0]})`)
-          await tx('readwrite', (st) => st.put({ id: t.id, blob, track: t, size: blob.size, at: Date.now() } satisfies Saved))
-          saved = { ...saved, [t.id]: { track: t, size: blob.size } }
-          await autoCopy(t, blob)
+          await store(t, blob, me)
           lastOfflineError = ''
           return
         } catch (e) {
@@ -367,6 +373,18 @@ export async function removeOffline(id: string) {
   void _drop
   saved = rest
   emit()
+}
+
+/** Supprime toutes les musiques du téléphone, copies comprises, et arrête les téléchargements. Les playlists restent. */
+export async function removeAllOffline() {
+  era++
+  cancelQueue()
+  await tx('readwrite', (s) => s.clear())
+  urls.forEach((u) => URL.revokeObjectURL(u))
+  urls.clear()
+  saved = {}
+  emit()
+  return dropAllFiles()
 }
 
 export const offlineSize = () => Object.values(saved).reduce((a, x) => a + x.size, 0)
