@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { range } from './blobAudio'
 import { getStreams } from './stream'
 import { isNative } from './nativeFetch'
+import { autoCopy, dropFile } from './musicFiles'
 import type { PlaylistTrack } from './storage'
 
 interface Saved {
@@ -55,6 +56,12 @@ export const useOffline = () =>
 export const offlineReady = (async () => {
   try {
     const all = await tx<Saved[]>('readonly', (s) => s.getAll() as IDBRequest<Saved[]>)
+    // Téléphone restauré depuis une sauvegarde : la liste revient sans le son. Ces titres redeviennent à télécharger.
+    const heard = (x: Saved) => x.blob.slice(0, 1).arrayBuffer().then(() => true, () => false)
+    if (all.length && !(await heard(all[0]))) {
+      const ok = await Promise.all(all.map(heard))
+      all.splice(0, all.length, ...all.filter((_, i) => ok[i]))
+    }
     saved = Object.fromEntries(all.map((x) => [x.id, { track: x.track, size: x.size }]))
     emit()
   } catch {
@@ -63,6 +70,8 @@ export const offlineReady = (async () => {
 })()
 
 export const isOffline = (id: string) => !!saved[id]
+
+export const offlineBlob = async (id: string) => (await tx<Saved | undefined>('readonly', (s) => s.get(id) as IDBRequest<Saved | undefined>))?.blob
 
 const urls = new Map<string, string>()
 /** URL locale d'un titre enregistré (ou null). */
@@ -151,6 +160,7 @@ async function fetchTrack(t: PlaylistTrack) {
         if (!(await playable(blob))) throw new Error(`fichier illisible (${blob.type})`)
         await tx('readwrite', (st) => st.put({ id: t.id, blob, track: t, size: blob.size, at: Date.now() } satisfies Saved))
         saved = { ...saved, [t.id]: { track: t, size: blob.size } }
+        await autoCopy(t, blob)
         lastOfflineError = ''
         return true
       } catch (e) {
@@ -182,6 +192,7 @@ async function fetchTrack(t: PlaylistTrack) {
           if (!(await playable(blob))) throw new Error(`fichier illisible (${f.mime.split(';')[0]})`)
           await tx('readwrite', (st) => st.put({ id: t.id, blob, track: t, size: blob.size, at: Date.now() } satisfies Saved))
           saved = { ...saved, [t.id]: { track: t, size: blob.size } }
+          await autoCopy(t, blob)
           lastOfflineError = ''
           return
         } catch (e) {
@@ -347,6 +358,7 @@ window.addEventListener('online', back)
 ;(navigator as { connection?: EventTarget }).connection?.addEventListener?.('change', back)
 
 export async function removeOffline(id: string) {
+  void dropFile(id)
   await tx('readwrite', (s) => s.delete(id)).catch(() => {})
   const u = urls.get(id)
   if (u) URL.revokeObjectURL(u)

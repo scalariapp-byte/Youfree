@@ -35,7 +35,7 @@ public class DevicePlugin extends Plugin {
     private static final String FILES = "youtmusic_files";
 
     /** Garde la liste des fichiers enregistrés (vidéos, musiques, exports) pour pouvoir les supprimer. */
-    static void track(Context ctx, Uri uri) {
+    static synchronized void track(Context ctx, Uri uri) {
         if (uri == null) return;
         SharedPreferences p = ctx.getSharedPreferences(FILES, Context.MODE_PRIVATE);
         Set<String> set = new HashSet<>(p.getStringSet("uris", new HashSet<>()));

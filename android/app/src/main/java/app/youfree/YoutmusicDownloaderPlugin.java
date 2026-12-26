@@ -80,6 +80,162 @@ public class YoutmusicDownloaderPlugin extends Plugin {
         }
     }
 
+    // ---------- Musiques visibles dans les fichiers : Musique/Ecrin/Artiste/Titre
+    private static final String MUSIC = Environment.DIRECTORY_MUSIC + "/Ecrin/";
+    private final java.util.concurrent.ExecutorService copies = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** Reçoit une musique par morceaux (base64) ; au dernier, la range dans Musique/Ecrin. */
+    @PluginMethod
+    public void saveAudio(PluginCall call) {
+        copies.execute(() -> {
+            File tmp = new File(getContext().getCacheDir(), "mus_" + call.getString("job", "").replaceAll("\\W", "")), clean = null;
+            boolean last = Boolean.TRUE.equals(call.getBoolean("last", false));
+            try {
+                try (OutputStream os = new FileOutputStream(tmp, !Boolean.TRUE.equals(call.getBoolean("first", false)))) {
+                    os.write(android.util.Base64.decode(call.getString("data", ""), android.util.Base64.DEFAULT));
+                }
+                JSObject r = new JSObject();
+                if (last) {
+                    String mime = call.getString("mime", "audio/mp4"), ext = mime.contains("webm") ? "webm" : mime.contains("aac") ? "aac" : "m4a";
+                    File src = tmp;
+                    // Fichier ordinaire, lisible par tous les lecteurs (les flux de YouTube sont découpés en fragments).
+                    try {
+                        clean = File.createTempFile("mus_out", null, getContext().getCacheDir());
+                        String e = remuxAudio(tmp, clean);
+                        if (e != null) {
+                            ext = e;
+                            if (e.equals("m4a")) Tags.write(clean, call.getString("title", ""), call.getString("artist", ""));
+                            src = clean;
+                        }
+                    } catch (Exception ignored) {
+                        /* gardé tel quel */
+                    }
+                    String type = ext.equals("m4a") ? "audio/mp4" : ext.equals("ogg") ? "audio/ogg" : ext.equals("aac") ? "audio/aac" : "audio/webm";
+                    r.put("uri", publish(src, cleanName(call.getString("artist", "")), cleanName(call.getString("title", "")), ext, type));
+                }
+                call.resolve(r);
+            } catch (Exception e) {
+                last = true;
+                call.reject("Copie impossible : " + e.getMessage());
+            } finally {
+                if (last) tmp.delete();
+                if (clean != null) clean.delete();
+            }
+        });
+    }
+
+    /** Recopie la piste sonore sans la réencoder. Renvoie l'extension, ou null si ce format ne s'y prête pas. */
+    private String remuxAudio(File in, File out) throws Exception {
+        MediaExtractor ex = new MediaExtractor();
+        MediaMuxer m = null;
+        try {
+            ex.setDataSource(in.getAbsolutePath());
+            for (int i = 0; i < ex.getTrackCount(); i++) {
+                MediaFormat f = ex.getTrackFormat(i);
+                String mime = f.getString(MediaFormat.KEY_MIME);
+                boolean aac = MediaFormat.MIMETYPE_AUDIO_AAC.equals(mime);
+                boolean opus = MediaFormat.MIMETYPE_AUDIO_OPUS.equals(mime) && Build.VERSION.SDK_INT >= 29;
+                if (!aac && !opus) continue;
+                ex.selectTrack(i);
+                m = new MediaMuxer(out.getAbsolutePath(), aac ? MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4 : MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG);
+                int t = m.addTrack(f);
+                m.start();
+                copy(ex, m, t, f);
+                m.stop();
+                return aac ? "m4a" : "ogg";
+            }
+            return null;
+        } finally {
+            if (m != null) m.release();
+            ex.release();
+        }
+    }
+
+    private String publish(File src, String artist, String title, String ext, String mime) throws Exception {
+        // Un nom de dossier ne finit pas par un point et ne commence pas par un point (dossier caché).
+        String dir = "video".equals(artist) ? "" : artist.replaceAll("^[. ]+|[. ]+$", "");
+        if (dir.isEmpty()) dir = "Artiste inconnu";
+        String name = title.replaceAll("^[. ]+", "") + "." + ext;
+        if (Build.VERSION.SDK_INT < 29) {
+            File folder = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MUSIC), "Ecrin/" + dir);
+            folder.mkdirs();
+            File dest = new File(folder, name);
+            try (InputStream is = new FileInputStream(src); OutputStream os = new FileOutputStream(dest)) {
+                pour(is, os);
+            }
+            return Uri.fromFile(dest).toString();
+        }
+        android.content.ContentResolver cr = getContext().getContentResolver();
+        ContentValues cv = new ContentValues();
+        cv.put(MediaStore.Audio.Media.DISPLAY_NAME, name);
+        cv.put(MediaStore.Audio.Media.MIME_TYPE, mime);
+        cv.put(MediaStore.Audio.Media.RELATIVE_PATH, MUSIC + dir);
+        cv.put(MediaStore.Audio.Media.IS_PENDING, 1);
+        Uri uri = cr.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cv);
+        if (uri == null) throw new Exception("dossier Musique inaccessible");
+        try (OutputStream os = cr.openOutputStream(uri); InputStream is = new FileInputStream(src)) {
+            pour(is, os);
+        } catch (Exception e) {
+            // Stockage plein : pas de fichier incomplet.
+            cr.delete(uri, null, null);
+            throw e;
+        }
+        cv.clear();
+        cv.put(MediaStore.Audio.Media.IS_PENDING, 0);
+        cr.update(uri, cv, null, null);
+        DevicePlugin.track(getContext(), uri);
+        return uri.toString();
+    }
+
+    private static void pour(InputStream is, OutputStream os) throws Exception {
+        byte[] b = new byte[1 << 16];
+        int n;
+        while ((n = is.read(b)) > 0) os.write(b, 0, n);
+    }
+
+    /** Le fichier est-il toujours là, et bien dans Musique/Ecrin ? */
+    private boolean musicThere(Uri u) {
+        if ("file".equals(u.getScheme())) return new File(String.valueOf(u.getPath())).exists();
+        if (Build.VERSION.SDK_INT < 29) return false;
+        try (android.database.Cursor c = getContext().getContentResolver().query(u, new String[] { MediaStore.MediaColumns.RELATIVE_PATH }, null, null, null)) {
+            return c != null && c.moveToFirst() && String.valueOf(c.getString(0)).startsWith(MUSIC);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Parmi ces fichiers, ceux qui n'existent plus (supprimés depuis une autre appli). */
+    @PluginMethod
+    public void missingAudio(PluginCall call) {
+        copies.execute(() -> {
+            com.getcapacitor.JSArray gone = new com.getcapacitor.JSArray();
+            try {
+                for (Object u : call.getArray("uris").toList()) if (!musicThere(Uri.parse(String.valueOf(u)))) gone.put(u);
+                JSObject r = new JSObject();
+                r.put("missing", gone);
+                call.resolve(r);
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
+            }
+        });
+    }
+
+    @PluginMethod
+    public void deleteAudio(PluginCall call) {
+        copies.execute(() -> {
+            try {
+                Uri u = Uri.parse(call.getString("uri", ""));
+                if (musicThere(u)) {
+                    if ("file".equals(u.getScheme())) new File(String.valueOf(u.getPath())).delete();
+                    else getContext().getContentResolver().delete(u, null, null);
+                }
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(String.valueOf(e.getMessage()));
+            }
+        });
+    }
+
     /** Nom de fichier accepté par Android : sans caractère interdit, 80 caractères au plus (255 octets maximum, jusqu’à 3 par caractère). */
     private static String cleanName(String s) {
         String n = s.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim();

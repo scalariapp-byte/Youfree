@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { onMobileData, saveAllOffline, useOffline } from '../lib/offline'
-import { getPlaylists, setPlaylistTracks, upsertPlaylist, usePlaylists } from '../lib/storage'
+import { getPlaylists, getSettings, setPlaylistTracks, upsertPlaylist, usePlaylists } from '../lib/storage'
 import { filterTracks } from '../lib/topics'
 import { playTracks } from '../lib/music'
 import { isNative } from '../lib/nativeFetch'
@@ -111,7 +111,7 @@ export function ArtistSongs({ id, name }: { id: string; name: string }) {
                 <input type="checkbox" className="pl-check" checked={save} onChange={(e) => (setSave(e.target.checked), setData(false))} />
                 <span>
                   Télécharger sur le téléphone
-                  <small>{todo.length ? `${todo.length} titres à télécharger · environ ${mb >= 1000 ? `${(mb / 1000).toFixed(1).replace('.', ',')} Go` : `${mb} Mo`}` : 'Tout est déjà enregistré'}</small>
+                  <small>{todo.length ? `${todo.length} titres · environ ${mb >= 1000 ? `${(mb / 1000).toFixed(1).replace('.', ',')} Go` : `${mb} Mo`}${getSettings().musicFiles ? ' à télécharger, le double en place (copie dans tes fichiers)' : ''}` : 'Tout est déjà enregistré'}</small>
                 </span>
               </label>
             )}

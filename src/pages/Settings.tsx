@@ -625,6 +625,7 @@ export function Settings() {
               <Toggle on={s.antiBot !== false} set={(v) => saveSettings({ antiBot: v })} label="Vérification automatique" hint="Refait la vérification toute seule quand YouTube la redemande" />
               <label>Qualité audio</label>
               <Choice value={s.audioQuality} set={(v) => saveSettings({ audioQuality: v })} options={[['high', 'Haute'], ['low', 'Économie de données']]} />
+              {isNative() && <Toggle on={s.musicFiles} set={(v) => saveSettings({ musicFiles: v })} label="Musiques dans mes fichiers" hint="Chaque titre téléchargé est aussi copié dans Musique/Ecrin (prend deux fois la place)" />}
             </>
           )}
 

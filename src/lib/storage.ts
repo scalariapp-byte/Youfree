@@ -62,6 +62,8 @@ export interface Settings {
   notifyChannels: string[]
   captions: boolean
   dataSaver: boolean
+  /** Musiques hors ligne copiées aussi dans Musique/Ecrin. */
+  musicFiles: boolean
   folderUri: string
   folderLabel: string
   notificationsOn: boolean
@@ -128,6 +130,7 @@ const DEFAULT_SETTINGS: Settings = {
   notifyChannels: [],
   captions: false,
   dataSaver: false,
+  musicFiles: true,
   folderUri: '',
   folderLabel: '',
   notificationsOn: true,

@@ -5,9 +5,10 @@
         <include domain="sharedpref" path="." />
         <include domain="database" path="." />
         <include domain="file" path="." />
-        <include domain="external" path="." />
         <include domain="root" path="app_webview/Default/Local Storage" />
         <include domain="root" path="app_webview/Default/IndexedDB" />
+        <!-- Musiques et vidéos exclues : Google limite la sauvegarde à 25 Mo par appli, au-delà rien n'est sauvegardé. -->
+        <exclude domain="root" path="app_webview/Default/IndexedDB/https_localhost_0.indexeddb.blob" />
     </cloud-backup>
     <device-transfer>
         <include domain="sharedpref" path="." />

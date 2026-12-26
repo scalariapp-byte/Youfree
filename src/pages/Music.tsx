@@ -8,7 +8,9 @@ import { playTracks, usePlayingId } from '../lib/music'
 import { AddToPlaylist } from '../components/AddToPlaylist'
 import { filterTracks } from '../lib/topics'
 import { useBlocked, usePlaylists } from '../lib/storage'
-import { useOffline } from '../lib/offline'
+import { offlineBlob, useOffline } from '../lib/offline'
+import { copyAll, stopCopy, useMusicFiles } from '../lib/musicFiles'
+import { isNative } from '../lib/nativeFetch'
 import { OfflineBtn } from '../components/OfflineBtn'
 import { BatteryRow } from '../components/BatteryRow'
 import { RobotCheck } from '../components/RobotCheck'
@@ -43,6 +45,35 @@ function TrackRow({ t, list, i, onAdd }: { t: Track; list: Track[]; i: number; o
         </button>
       )}
     </div>
+  )
+}
+
+/** Titres écoutables seulement dans l'appli : les copier dans les fichiers du téléphone. */
+function FilesRow({ tracks, sizes }: { tracks: Track[]; sizes: Record<string, { size: number }> }) {
+  const f = useMusicFiles()
+  if (f.busy)
+    return (
+      <div className="imp-status">
+        <div>
+          <strong>
+            Copie dans Musique/Ecrin : {f.busy.done} / {f.busy.total}
+          </strong>
+          <i>
+            <b style={{ width: `${(f.busy.done / (f.busy.total || 1)) * 100}%` }} />
+          </i>
+        </div>
+        <button className="btn small" onClick={stopCopy}>
+          Arrêter
+        </button>
+      </div>
+    )
+  const todo = tracks.filter((t) => !f.files[t.id])
+  if (!todo.length) return <p className="muted">Dans tes fichiers : Musique › Ecrin</p>
+  const mb = Math.max(1, Math.round(todo.reduce((a, t) => a + (sizes[t.id]?.size ?? 0), 0) / 1e6))
+  return (
+    <button className="btn ghost files-btn" onClick={() => void copyAll(tracks, offlineBlob)}>
+      <Icon name="download" size={16} /> Copier {todo.length} titre{todo.length > 1 ? 's' : ''} dans mes fichiers · {mb} Mo
+    </button>
   )
 }
 
@@ -147,6 +178,7 @@ export function Music() {
                 {savedTracks.length} titres · {mb} Mo
               </span>
             </div>
+            {isNative() && <FilesRow tracks={savedTracks} sizes={off.saved} />}
             <div className="track-list">
               {savedTracks.map((t, i) => (
                 <TrackRow key={t.id} t={t} list={savedTracks} i={i} onAdd={setAdding} />
