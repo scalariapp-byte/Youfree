@@ -167,13 +167,7 @@ function OfflineList({ tracks, sizes, onAdd }: { tracks: Track[]; sizes: Record<
         <button className="btn ghost small" disabled={!!busy} onClick={() => (picking ? end() : setPicking(true))}>
           <Icon name={picking ? 'close' : 'check'} size={16} /> {picking ? 'Annuler' : 'Sélectionner'}
         </button>
-        {picking ? (
-          <button className="btn small" disabled={!!busy} onClick={() => setSel(all ? new Set() : new Set(tracks.map((t) => t.id)))}>
-            {all ? 'Tout décocher' : `Tout sélectionner (${tracks.length})`}
-          </button>
-        ) : (
-          <DeleteAll tracks={tracks} sizes={sizes} />
-        )}
+        {!picking && <DeleteAll tracks={tracks} sizes={sizes} />}
       </div>
       {!picking && isNative() && <FilesRow tracks={tracks} sizes={sizes} />}
       <div className="track-list">
@@ -197,7 +191,12 @@ function OfflineList({ tracks, sizes, onAdd }: { tracks: Track[]; sizes: Record<
       </div>
       {picking && (
         <div className="pl-bar">
-          <span className="off-count">{busy ? `Suppression ${busy}` : picked.length ? `${names} · ${weight(size)}` : 'Coche des titres'}</span>
+          <div className="pl-pick">
+            <span>{busy ? `Suppression ${busy}` : picked.length ? `${names} · ${weight(size)}` : 'Coche des titres'}</span>
+            <button className="link" disabled={!!busy} onClick={() => setSel(all ? new Set() : new Set(tracks.map((t) => t.id)))}>
+              {all ? 'Tout décocher' : `Tout sélectionner (${tracks.length})`}
+            </button>
+          </div>
           <button disabled={!picked.length || !!busy} onClick={() => setTo(true)}>
             Playlist
           </button>

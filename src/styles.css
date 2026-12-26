@@ -1670,10 +1670,12 @@ button.c-likes.on { color: var(--accent); opacity: 1; }
 .pl-view .drag-item > .track, .pl-view .track { flex: 1; min-width: 0; content-visibility: auto; contain-intrinsic-size: auto 68px; }
 .pl-view { padding-bottom: 70px; }
 .pl-check, .imp-pick input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
-.pl-bar { position: sticky; bottom: calc(var(--tab) + 90px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 2px; margin-top: 14px; padding: 6px 8px; border-radius: 16px; background: var(--bg-elev); border: 1px solid var(--border); box-shadow: 0 10px 30px rgb(0 0 0 / .35); overflow-x: auto; scrollbar-width: none; }
-.pl-bar button { flex: none; padding: 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: .86rem; font-weight: 600; }
+.pl-bar { position: sticky; bottom: calc(var(--tab) + 90px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 2px; margin-top: 14px; padding: 6px 8px; border-radius: 16px; background: var(--bg-elev); border: 1px solid var(--border); box-shadow: 0 10px 30px rgb(0 0 0 / .35); flex-wrap: wrap; }
+.pl-bar button { flex: 1 1 auto; padding: 10px 6px; border: 0; background: none; color: var(--text); font: inherit; font-size: .86rem; font-weight: 600; }
 .pl-bar button:disabled { opacity: .35; }
-.pl-bar .link { margin-right: auto; color: var(--accent); }
+.pl-pick { flex: 1 1 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 8px; border-bottom: 1px solid var(--border); font-size: .86rem; }
+.pl-pick span { min-width: 0; color: var(--muted); }
+.pl-bar .pl-pick button { flex: none; color: var(--accent); }
 .pl-bar .danger { color: #ff453a; }
 .pl-missing { margin: 10px 0 16px; padding-left: 18px; color: var(--text); overflow-wrap: anywhere; }
 .imp { display: flex; flex-direction: column; gap: 10px; }
@@ -1720,4 +1722,3 @@ button.c-likes.on { color: var(--accent); opacity: 1; }
 .artist-hits small { color: var(--muted); }
 .files-btn { margin: 0 0 12px; }
 .off-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.off-count { flex: 1; min-width: 0; font-size: .88rem; }

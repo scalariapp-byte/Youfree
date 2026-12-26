@@ -193,6 +193,7 @@ export function PlaylistView({ p, onBack }: { p: LocalPlaylist; onBack: () => vo
   const busy = tracks.some((t) => off.progress[t.id] !== undefined)
   const nq = plain(q.trim())
   const shown = nq ? tracks.filter((t) => plain(`${t.title} ${t.artist}`).includes(nq)) : tracks
+  const allIn = shown.length > 0 && shown.every((t) => sel.has(t.id))
   const flip = (id: string) => setSel((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))
   const sortBy = (f: (t: PlaylistTrack) => string) => setPlaylistTracks(p.id, [...tracks].sort((a, b) => f(a).localeCompare(f(b), undefined, { numeric: true })))
   const send = (to: LocalPlaylist, move: boolean) => {
@@ -299,9 +300,12 @@ export function PlaylistView({ p, onBack }: { p: LocalPlaylist; onBack: () => vo
       {edit && !nq ? <DragList items={tracks} keyOf={(t) => t.id} onChange={(l) => setPlaylistTracks(p.id, l)} render={row} /> : <div className="track-list">{shown.map(row)}</div>}
       {edit && (
         <div className="pl-bar">
-          <button className="link" onClick={() => setSel(sel.size < shown.length ? new Set(shown.map((t) => t.id)) : new Set())}>
-            {sel.size ? `${sel.size} choisi${sel.size > 1 ? 's' : ''}` : 'Tout choisir'}
-          </button>
+          <div className="pl-pick">
+            <span>{sel.size ? `${sel.size} choisi${sel.size > 1 ? 's' : ''}` : 'Coche des titres'}</span>
+            <button className="link" disabled={!shown.length} onClick={() => setSel(allIn ? new Set([...sel].filter((id) => !shown.some((t) => t.id === id))) : new Set([...sel, ...shown.map((t) => t.id)]))}>
+              {allIn ? 'Tout décocher' : `Tout sélectionner (${shown.length})`}
+            </button>
+          </div>
           <button disabled={!sel.size} onClick={() => setPlaylistTracks(p.id, [...tracks.filter((t) => sel.has(t.id)), ...tracks.filter((t) => !sel.has(t.id))])}>
             En haut
           </button>
