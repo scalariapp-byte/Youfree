@@ -14,7 +14,7 @@ Application Android au style macOS pour regarder YouTube **sans pub, sans compte
 
 **Mises à jour** : quand la bannière « Nouvelle version disponible » apparaît, « Mettre à jour » télécharge, vérifie et remplace l'appli, puis la relance. Si macOS refuse le remplacement, le bouton devient « Télécharger » : installe alors le fichier comme la première fois.
 
-Même interface que sur Android. Différences : fermer la fenêtre laisse la musique jouer (⌘Q pour quitter), les fichiers vont dans Téléchargements/Ecrin et Musique/Ecrin, le partage passe par le menu de macOS. Absents sur Mac : diffusion TV, reconnaissance au son, bouton micro (la dictée de macOS le remplace), widget.
+Même interface que sur Android. Différences : fermer la fenêtre laisse la musique jouer (⌘Q pour quitter), les fichiers vont dans Téléchargements/Ecrin et Musique/Ecrin, le partage passe par le menu de macOS. Le bouton « TV » (ou ⌘T) envoie le son sur un Chromecast ou une Google TV du même Wi-Fi (certaines vidéos y affichent aussi leur image). Le « + » à côté des réseaux ajoute ou retire TikTok, Instagram, Facebook, X, Threads, Snapchat, Reddit, Pinterest, LinkedIn, Twitch, Discord et WhatsApp. Absents sur Mac : partage de l'écran sur la TV, reconnaissance au son, bouton micro (la dictée de macOS le remplace), widget.
 
 ## Fonctionnalités
 

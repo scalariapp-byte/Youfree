@@ -529,6 +529,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
       <video
         ref={videoRef}
         src={src}
+        // Lu par la diffusion sur la télé : le son de cette image est une piste à part.
+        data-sound={s.audio && !ownSound ? 'separate' : undefined}
         poster={`https://i.ytimg.com/vi/${id}/${bare ? 'oar2' : 'hqdefault'}.jpg`}
         data-source={src && (src === s.hls || /m3u8|hls_playlist|hls_variant/.test(src)) ? 'HLS' : s.client}
         autoPlay={!paused}

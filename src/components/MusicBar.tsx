@@ -5,6 +5,7 @@ import { AddToPlaylist } from './AddToPlaylist'
 import { Icon } from './Icon'
 import { OfflineBtn } from './OfflineBtn'
 import { LyricsView } from './LyricsView'
+import { TeleButton } from './TeleSheet'
 
 /** Mini-lecteur musique, au-dessus de la barre d'onglets, sur toutes les pages. */
 export function MusicBar() {
@@ -48,6 +49,7 @@ export function MusicBar() {
           <button className="icon-btn" onClick={next} aria-label="Suivant">
             <Icon name="fwd" size={30} />
           </button>
+          <TeleButton />
         </div>
         <div className="segmented np-tabs">
           <button className={tab === 'next' ? 'on' : ''} onClick={() => setTab('next')}>
@@ -93,6 +95,7 @@ export function MusicBar() {
       <button className="icon-btn" onClick={next} aria-label="Suivant">
         <Icon name="fwd" />
       </button>
+      <TeleButton />
       <button className="icon-btn small" onClick={stopMusic} aria-label="Fermer">
         <Icon name="close" size={16} />
       </button>

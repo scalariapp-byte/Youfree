@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from '../components/Icon'
-import { NetSwitch } from '../components/NetSwitch'
+import { NetPicker, NetSwitch } from '../components/NetSwitch'
 import { Sheet } from '../components/Sheet'
 import { ZoneEditor } from '../components/ZoneEditor'
 import { useZone } from '../lib/layout'
 import { isNative } from '../lib/nativeFetch'
-import { confOf, darkNow, isNet, NETS, noteNet, pageOf, savePicks, Social as Pane, type Net } from '../lib/social'
+import { confOf, darkNow, isAdapted, isNet, NETS, noteNet, pageOf, savePicks, Social as Pane, type Net } from '../lib/social'
 import { diagnose, reportText, type Look } from '../lib/netscan'
 import { useSettings, type SocialPick } from '../lib/storage'
 import { connectTikTok, disconnectTikTok, useTikTok } from '../lib/tiktok'
@@ -30,6 +30,7 @@ function Site({ net }: { net: Net }) {
   const { keys } = useZone('tiktokBar')
   const [tune, setTune] = useState(false)
   const [picking, setPicking] = useState(false)
+  const [choose, setChoose] = useState(false)
   const [failed, setFailed] = useState(false)
   const [logged, setLogged] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -39,7 +40,8 @@ function Site({ net }: { net: Net }) {
   const halt = useRef(false)
   const box = useRef<HTMLDivElement>(null)
   const opened = useRef('')
-  const picks = s.socialPicks?.[net] ?? []
+  const adapted = isAdapted(net)
+  const picks = (adapted && s.socialPicks?.[net]) || []
   const dark = darkNow(s.theme)
   const native = isNative()
 
@@ -60,7 +62,7 @@ function Site({ net }: { net: Net }) {
   }, [net, asked, where, dark])
 
   // La page du site est posée par-dessus l'appli : elle s'efface dès qu'une feuille s'ouvre.
-  const covered = tune || failed || busy || !!found
+  const covered = tune || choose || failed || busy || !!found
   useEffect(() => {
     if (!native) return
     if (covered) return void Pane.hide()
@@ -95,13 +97,14 @@ function Site({ net }: { net: Net }) {
     } catch {
       /* page rechargée entre-temps */
     }
-    if (save && Array.isArray(got) && got.length) {
+    if (adapted && save && Array.isArray(got) && got.length) {
       savePicks(net, [...picks, ...got])
       toast(`${got.length} retiré${got.length > 1 ? 's' : ''}. Pour remettre : ⚙ en haut`)
     }
     await Pane.config({ net, conf: confOf(net) }).catch(() => {})
   }
   const inspect = async (here: boolean) => {
+    if (!adapted) return
     setTune(false)
     halt.current = false
     setDiag('Diagnostic…')
@@ -117,7 +120,7 @@ function Site({ net }: { net: Net }) {
   }
   // Demandé depuis la page Diagnostic.
   useEffect(() => {
-    if (native && params.get('diag')) void inspect(false)
+    if (native && adapted && params.get('diag')) void inspect(false)
     return () => void (halt.current = true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -175,7 +178,7 @@ function Site({ net }: { net: Net }) {
           </>
         ) : (
           <>
-            <NetSwitch at={net} />
+            <NetSwitch at={net} onEdit={() => setChoose(true)} />
             <button className="so-tune" onClick={() => setTune(true)} aria-label={`Boutons de ${NETS[net].name}`}>
               <Icon name="settings" size={20} />
             </button>
@@ -210,7 +213,7 @@ function Site({ net }: { net: Net }) {
         </nav>
       )}
       <Sheet open={tune} onClose={() => (setTune(false), setSure(false))} title={NETS[net].name}>
-        <button
+        {adapted && <button
           className="btn big"
           onClick={() => {
             setTune(false)
@@ -220,20 +223,20 @@ function Site({ net }: { net: Net }) {
           }}
         >
           Retirer un bouton en le touchant
-        </button>
+        </button>}
         {picks.length > 0 && (
           <div className="so-picks">
             <label>Retirés au toucher (touche pour remettre)</label>
             <div className="zone-chips">
               {picks.map((p) => (
-                <button key={p.sel} className="zone-chip off" onClick={() => savePicks(net, picks.filter((x) => x.sel !== p.sel))}>
+                <button key={p.sel} className="zone-chip off" onClick={() => adapted && savePicks(net, picks.filter((x) => x.sel !== p.sel))}>
                   {p.name || 'Bouton'} <span aria-hidden>↺</span>
                 </button>
               ))}
             </div>
           </div>
         )}
-        {native && (
+        {native && adapted && (
           <div className="so-picks">
             <label>Diagnostic : cherche ce qui est coupé, caché, vide ou lent</label>
             <button className="btn big" onClick={() => void inspect(false)}>
@@ -244,7 +247,7 @@ function Site({ net }: { net: Net }) {
             </button>
           </div>
         )}
-        <ZoneEditor zone={net} />
+        {adapted && <ZoneEditor zone={net} />}
         {net === 'tiktok' && <ZoneEditor zone="tiktokBar" />}
         <ZoneEditor zone="nets" />
         {logged && (
@@ -253,6 +256,7 @@ function Site({ net }: { net: Net }) {
           </button>
         )}
       </Sheet>
+      <NetPicker open={choose} onClose={() => setChoose(false)} />
       <Sheet open={!!found} onClose={() => setFound(null)} title={`Diagnostic ${NETS[net].name}`}>
         {found && (
           <div className="so-diag">

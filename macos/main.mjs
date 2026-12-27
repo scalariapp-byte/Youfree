@@ -9,6 +9,7 @@ import * as fichiers from './fichiers.mjs'
 import * as comptes from './comptes.mjs'
 import * as reseaux from './reseaux.mjs'
 import * as maj from './maj.mjs'
+import * as tele from './tele.mjs'
 
 const APP = 'ecrin://app'
 const PAGE = `${APP}/index.html`
@@ -124,6 +125,7 @@ const plugins = {
     },
     remove: ({ id }) => comptes.remove(id),
   },
+  Tele: tele.plugin((s) => emit('Tele', 'state', s), (on) => win?.webContents.setAudioMuted(on)),
   Maj: { install: () => maj.update((p) => emit('Maj', 'progress', p)) },
   Social: reseaux.plugin(() => win, (net) => emit('Social', 'fail', { net })),
 }
@@ -206,7 +208,10 @@ function createWindow() {
     outside(e.url)
   })
   // Page rechargée : plus personne n'annonce la lecture en cours.
-  wc.on('did-start-loading', () => awake(false))
+  wc.on('did-start-loading', () => {
+    awake(false)
+    if (wc.isLoadingMainFrame()) tele.stop()
+  })
   wc.on('render-process-gone', (e, d) => d.reason !== 'clean-exit' && !quitting && wc.reload())
   wc.on('context-menu', (e, p) => {
     if (!p.isEditable && !p.selectionText) return
@@ -229,6 +234,7 @@ function menus() {
     { label: 'Titre suivant', accelerator: 'CmdOrCtrl+Right', click: play('next') },
     { label: 'Titre précédent', accelerator: 'CmdOrCtrl+Left', click: play('prev') },
   ]
+  const tv = [{ type: 'separator' }, { label: 'Son sur la télé…', accelerator: 'CmdOrCtrl+T', click: () => (show(), win?.webContents.executeJavaScript("window.dispatchEvent(new Event('youfree:tv'))")) }]
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
@@ -269,7 +275,7 @@ function menus() {
           { label: 'Bibliothèque', accelerator: 'CmdOrCtrl+5', click: () => go('#/library') },
         ],
       },
-      { label: 'Lecture', submenu: music },
+      { label: 'Lecture', submenu: [...music, ...tv] },
       {
         label: 'Présentation',
         submenu: [
@@ -310,7 +316,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', (e, argv) => (show(), openLink(argv.find((a) => a.startsWith('youtmusic://')))))
   app.on('open-url', (e, url) => (e.preventDefault(), openLink(url)))
-  app.on('before-quit', () => (quitting = true))
+  app.on('before-quit', () => ((quitting = true), tele.stop()))
   app.on('window-all-closed', () => app.quit())
   app.on('activate', () => (win ? show() : createWindow()))
   void app.whenReady().then(() => {

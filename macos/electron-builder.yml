@@ -30,6 +30,8 @@ mac:
   notarize: false
   extendInfo:
     CFBundleDisplayName: Écrin
+    NSLocalNetworkUsageDescription: Écrin cherche ta télé sur ton Wi-Fi pour y envoyer le son.
+    NSBonjourServices: [_googlecast._tcp]
     NSDownloadsFolderUsageDescription: Écrin enregistre ici tes vidéos et tes sauvegardes.
 dmg:
   title: Écrin

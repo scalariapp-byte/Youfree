@@ -10,6 +10,8 @@ import { Icon } from './Icon'
 import { AccountButton } from './AccountSheet'
 import { UpdateBanner } from './UpdateBanner'
 import { MusicBar } from './MusicBar'
+import { TeleSheet } from './TeleSheet'
+import { canTele } from '../lib/tele'
 import { ShareSheet } from './ShareSheet'
 import { suggest } from '../lib/youtube'
 
@@ -275,6 +277,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <MiniVideo />
       <RotateHelper />
       <MusicBar />
+      {canTele && <TeleSheet />}
       <ShareSheet />
       <Toast />
       {immersive && (

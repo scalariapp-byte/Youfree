@@ -1,4 +1,8 @@
 import { saveSettings, useSettings, getSettings } from './storage'
+import { isMac } from './nativeFetch'
+
+/** Réseaux en plus, sur Mac : le vrai site, tel quel. Cachés tant qu'on ne les a pas choisis. */
+export const MORE_NETS = [['x', 'X (Twitter)'], ['threads', 'Threads'], ['snapchat', 'Snapchat'], ['reddit', 'Reddit'], ['pinterest', 'Pinterest'], ['linkedin', 'LinkedIn'], ['twitch', 'Twitch'], ['discord', 'Discord'], ['whatsapp', 'WhatsApp']] as const
 
 /** Zones personnalisables : chaque élément peut être déplacé (ordre) ou retiré (masqué). */
 export const ZONES = {
@@ -21,7 +25,7 @@ export const ZONES = {
     items: [['dark', 'Mode sombre'], ['oled', 'Noir pur (OLED)'], ['shorts', 'Afficher les Shorts'], ['translate', 'Traduire en français'], ['lang', 'Seulement ma langue'], ['ai', 'Masquer les vidéos IA'], ['bait', 'Masquer les putaclics'], ['hate', 'Masquer humiliation et haine'], ['politics', 'Masquer la politique'], ['notifs', 'Notifications'], ['saver', 'Économie de données'], ['update', 'Mises à jour']],
   },
   search: { label: 'Raccourcis de la recherche', items: [['filters', 'Filtres'], ['kind', 'Vidéos / Shorts / Tout'], ['exact', 'Mots exacts'], ['popular', 'Populaires'], ['recent', 'Récentes']] },
-  nets: { label: 'Réseaux (en haut de l’accueil)', items: [['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['facebook', 'Facebook']] },
+  nets: { label: 'Réseaux (en haut de l’accueil)', items: [['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ...(isMac ? MORE_NETS : [])] },
   tiktokBar: { label: 'TikTok : barre du bas', items: [['foryou', 'Pour toi'], ['explore', 'Explorer'], ['following', 'Suivis'], ['upload', 'Publier'], ['messages', 'Messages'], ['profile', 'Profil']] },
   tiktok: {
     label: 'TikTok : boutons et contenus',
@@ -59,7 +63,9 @@ const legacyHidden = (zone: Zone): string[] => {
 export function arrange(zone: Zone, st: ZoneState | undefined) {
   const all = ZONES[zone].items.map((i) => i[0] as string)
   const order = [...new Set((st?.order ?? []).filter((k) => all.includes(k))), ...all.filter((k) => !(st?.order ?? []).includes(k))]
-  const hidden = st?.hidden ?? legacyHidden(zone)
+  let hidden = st?.hidden ?? legacyHidden(zone)
+  // Jamais proposé jusqu'ici : il n'apparaît pas tout seul.
+  if (zone === 'nets') hidden = [...new Set([...hidden, ...MORE_NETS.map((n) => n[0] as string).filter((k) => all.includes(k) && !st?.order?.includes(k))])]
   return { order, hidden, keys: order.filter((k) => !hidden.includes(k)) }
 }
 

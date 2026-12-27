@@ -4,7 +4,21 @@ import path from 'node:path'
 import { HERE, raw } from './commun.mjs'
 import { forget, guard, jar, logged, UA } from './comptes.mjs'
 
-const HOSTS = { tiktok: ['www.tiktok.com'], instagram: ['www.instagram.com'], facebook: ['m.facebook.com', 'www.facebook.com'] }
+// Réseaux adaptés à l'appli, puis ceux affichés tels quels, sur toute la largeur.
+const ADAPTED = { tiktok: ['www.tiktok.com'], instagram: ['www.instagram.com'], facebook: ['m.facebook.com', 'www.facebook.com'] }
+const PLAIN = {
+  x: ['x.com', 'twitter.com'],
+  threads: ['www.threads.com', 'threads.net'],
+  snapchat: ['www.snapchat.com', 'accounts.snapchat.com'],
+  reddit: ['www.reddit.com'],
+  pinterest: ['www.pinterest.com'],
+  linkedin: ['www.linkedin.com'],
+  twitch: ['www.twitch.tv'],
+  discord: ['discord.com'],
+  whatsapp: ['web.whatsapp.com'],
+}
+const HOSTS = { ...ADAPTED, ...PLAIN }
+const plain = (n) => Object.hasOwn(PLAIN, n)
 const HOME = { tiktok: 'https://www.tiktok.com/', instagram: 'https://www.instagram.com/', facebook: 'https://m.facebook.com/' }
 // Les adaptations du site sont faites pour un écran de téléphone : on lui donne cette largeur, au milieu de la fenêtre.
 const WIDTH = 520
@@ -14,7 +28,6 @@ const sites = new Map()
 let win = null
 let current = ''
 let shown = false
-let rect = { x: 0, y: 0, width: 0, height: 0 }
 let dark = true
 let script = ''
 
@@ -36,7 +49,7 @@ const isLogged = (n) => logged(HOME[n], n === 'facebook' ? 'c_user' : 'sessionid
 // Avant tout le reste de la page, à chaque page du site (voir reseaux-preload.cjs).
 ipcMain.on('ecrin-site', (e) => {
   let code = ''
-  for (const [n, s] of sites) if (s.view.webContents === e.sender && new RegExp(`(^|\\.)${n}\\.com$`).test(new URL(e.senderFrame?.url || 'about:blank').hostname)) code = `window.__ecrinConf=${s.conf};${script}`
+  for (const [n, s] of sites) if (!plain(n) && s.view.webContents === e.sender && new RegExp(`(^|\\.)${n}\\.com$`).test(new URL(e.senderFrame?.url || 'about:blank').hostname)) code = `window.__ecrinConf=${s.conf};${script}`
   e.returnValue = code
 })
 
@@ -77,7 +90,7 @@ function make(n, conf, fail) {
   sites.set(n, s)
   const wc = view.webContents
   // TikTok : sa version ordinateur est complète ; la mobile renvoie vers son appli.
-  wc.setUserAgent(n === 'tiktok' ? UA : MOBILE)
+  wc.setUserAgent(n === 'tiktok' || plain(n) ? UA : MOBILE)
   view.setBackgroundColor(dark ? '#111113' : '#ffffff')
   guard(wc)
   theme(wc)
@@ -96,9 +109,10 @@ function make(n, conf, fail) {
 function place({ x = 0, y = 0, w = 0, h = 0, vw = 0 }) {
   if (!(vw > 0) || !win) return
   const k = win.getContentSize()[0] / vw
-  const width = Math.min(w * k, WIDTH)
-  rect = { x: Math.round(x * k + (w * k - width) / 2), y: Math.round(y * k), width: Math.round(width), height: Math.round(h * k) }
-  for (const s of sites.values()) s.view.setBounds(rect)
+  for (const [n, s] of sites) {
+    const width = plain(n) ? w * k : Math.min(w * k, WIDTH)
+    s.view.setBounds({ x: Math.round(x * k + (w * k - width) / 2), y: Math.round(y * k), width: Math.round(width), height: Math.round(h * k) })
+  }
 }
 function config(n, conf) {
   const s = sites.get(n)
@@ -151,7 +165,7 @@ export const plugin = (getWin, fail) => {
     },
     /** Page préparée sans être montrée. Seulement pour un compte connecté. */
     async preload(o) {
-      if (sites.size || !known(o.net, o.url) || !(await isLogged(o.net)) || sites.size) return
+      if (sites.size || plain(o.net) || !known(o.net, o.url) || !(await isLogged(o.net)) || sites.size) return
       frame(o.dark)
       const s = make(o.net, o.conf, fail)
       place(o)
@@ -188,11 +202,14 @@ export const plugin = (getWin, fail) => {
       const r = await js(wc, `window.__ecrinScan?window.__ecrinScan(${c ? "'comment'" : ''}):''`)
       return { json: typeof r === 'string' ? r : '', light: l }
     },
-    state: async ({ net: n }) => ({ logged: isNet(n) && (await isLogged(n)) }),
+    state: async ({ net: n }) => ({ logged: isNet(n) && (plain(n) || (await isLogged(n))) }),
     async logout({ net: n }) {
       if (!isNet(n)) throw new Error('Site inconnu')
       drop(n)
-      await forget(`${n}.com`)
+      if (!plain(n)) return forget(`${n}.com`)
+      await forget(...PLAIN[n].map((h) => h.replace(/^(www|web|accounts)\./, '')))
+      // Certains gardent la connexion ailleurs que dans les cookies (WhatsApp, Discord).
+      for (const h of PLAIN[n]) await jar().clearStorageData({ origin: `https://${h}`, storages: ['localstorage', 'indexdb', 'serviceworkers', 'cachestorage'] })
     },
   }
 }

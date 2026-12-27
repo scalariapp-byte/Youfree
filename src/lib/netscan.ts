@@ -1,6 +1,6 @@
 // Diagnostic d'un réseau : parcourt ses pages dans l'appli et dit, en mots simples, ce qui cloche.
 // Le rapport décrit la forme des pages (coupé, caché, vide, lent) : aucun nom, message ni texte de publication.
-import { NETS, pageOf, Social, type Net } from './social'
+import { NETS, pageOf, Social, type Adapted, type Net } from './social'
 
 export interface Scan {
   error?: string
@@ -43,7 +43,7 @@ interface Step {
   feed?: boolean
   comment?: boolean
 }
-export const STEPS: Record<Net, Step[]> = {
+export const STEPS: Record<Adapted, Step[]> = {
   tiktok: [
     { name: 'Pour toi', p: 'foryou', feed: true },
     { name: 'Commentaires', comment: true },
@@ -123,7 +123,7 @@ async function settled(net: Net, stop: () => boolean) {
   return got
 }
 
-export async function diagnose(net: Net, o: { here?: boolean; dark: boolean; off: string[]; logged: boolean; stop: () => boolean; step: (name: string, i: number, n: number) => void }): Promise<Look[]> {
+export async function diagnose(net: Adapted, o: { here?: boolean; dark: boolean; off: string[]; logged: boolean; stop: () => boolean; step: (name: string, i: number, n: number) => void }): Promise<Look[]> {
   const steps: Step[] = o.here ? [{ name: 'Page affichée' }] : STEPS[net].filter((s) => !s.comment || !o.off.includes('comment'))
   const out: Look[] = []
   for (let i = 0; i < steps.length && !o.stop(); i++) {

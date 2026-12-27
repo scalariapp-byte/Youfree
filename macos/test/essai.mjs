@@ -4,12 +4,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import tele, { fakeTv } from './tele.mjs'
 
 const root = path.join(import.meta.dirname, '..')
 const exe = process.argv[2] ?? createRequire(import.meta.url)('electron')
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'ecrin-essai-'))
 const port = Number(process.env.ECRIN_PORT) || 9333
-const p = spawn(exe, [...(process.argv[2] ? [] : [root]), '--mute-audio', ...(process.env.ECRIN_OPTIONS ?? '').split(' ').filter(Boolean), `--remote-debugging-port=${port}`, `--user-data-dir=${data}`], { env: { ...process.env, ECRIN_CACHE: '1' }, stdio: ['ignore', 'inherit', 'inherit'] })
+const tv = await fakeTv(data)
+const p = spawn(exe, [...(process.argv[2] ? [] : [root]), '--mute-audio', ...(process.env.ECRIN_OPTIONS ?? '').split(' ').filter(Boolean), `--remote-debugging-port=${port}`, `--user-data-dir=${data}`], { env: { ...process.env, ECRIN_CACHE: '1', ECRIN_TELE: `127.0.0.1:${tv.port}` }, stdio: ['ignore', 'inherit', 'inherit'] })
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 let bad = 0
 const check = (name, ok, more = '') => {
@@ -50,11 +52,13 @@ try {
   check('adresse interdite refusée', /refusée/.test(await js('return Capacitor.Plugins.WebLogin.request({url:"https://example.com/",headers:{},body:""}).then(()=>"",e=>e.message)')))
   check('erreur transmise telle quelle', (await js('return Capacitor.Plugins.Social.show({net:"x",url:"y"}).then(()=>"",e=>e.message)')) === 'Adresse refusée')
   check('fichier hors de l’appli refusé', (await js('return (await fetch("ecrin://app/..%2f..%2fpackage.json")).status')) === 404)
+  await tele({ js, check, wait, tv })
   if (process.env.ECRIN_RESEAU) await (await import('./reseau.mjs')).default({ js, cdp, check, wait, port })
 } catch (e) {
   check('essai', false, e.message)
 } finally {
   p.kill()
+  tv.close()
   await wait(1500)
   fs.rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 })
 }

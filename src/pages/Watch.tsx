@@ -14,6 +14,7 @@ import { useAsync } from '../lib/useAsync'
 import { getChannel, getPlaylistVideos, getVideos } from '../lib/youtube'
 import { compact, ago, decode } from '../lib/format'
 import { castToTv, updateWidget } from '../lib/device'
+import { TeleButton } from '../components/TeleSheet'
 import { usePlaylists, getSettings, getHistory, recordWatch, saveSettings, toggleLike, toggleLocalSub, toggleWatchLater, useLiked, useLocalSubs, useSettings, useWatchLater } from '../lib/storage'
 import { useAllSubs } from '../lib/useSubs'
 import { Icon } from '../components/Icon'
@@ -221,7 +222,7 @@ export function Watch() {
                       <Icon name="music" size={18} /> Musique
                     </button>
                   )
-                  if (k === 'cast') return isMac ? null : (
+                  if (k === 'cast') return isMac ? <TeleButton key={k} pill /> : (
                     <button
                       key={k}
                       className="pill"
