@@ -152,7 +152,7 @@ const Toggle = ({ on, set, label, hint }: { on: boolean; set: (v: boolean) => vo
       <strong>{label}</strong>
       {hint && <small>{hint}</small>}
     </span>
-    <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+    <button role="switch" aria-checked={on} className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
   </div>
 )
 
@@ -340,7 +340,7 @@ export function Settings() {
         </div>
         <label className="ms-search">
           <Icon name="search" size={16} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" enterKeyHint="search" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un réglage" aria-label="Chercher un réglage" enterKeyHint="search" />
           {q && (
             <button onClick={() => setQ('')} aria-label="Effacer">
               <Icon name="close" size={14} />
@@ -361,7 +361,7 @@ export function Settings() {
           <div className="ms-tiles">
             {TILES.map(([k, icon, label]) => (
               <button key={k} className={`ms-tile ${pane === k ? 'on' : ''}`} onClick={() => setPane(k)}>
-                <span className="ms-ico" style={{ background: COLORS[k as string] }}>
+                <span className="ms-ico" style={{ ['--category' as string]: COLORS[k as string] }}>
                   <Icon name={icon} size={18} />
                 </span>
                 <span>{label}</span>
@@ -375,14 +375,14 @@ export function Settings() {
             <div className="ms-list">
               {quickShown.map(([icon, color, label, on, set, hint]) => (
                 <div key={label} className="ms-row">
-                  <span className="ms-ico" style={{ background: color }}>
+                  <span className="ms-ico" style={{ ['--category' as string]: color }}>
                     <Icon name={icon} size={16} />
                   </span>
                   <span className="sm-text">
                     <strong>{label}</strong>
                     {hint && <small>{hint}</small>}
                   </span>
-                  <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+                  <button role="switch" aria-checked={on} className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
                 </div>
               ))}
             </div>
@@ -394,7 +394,7 @@ export function Settings() {
             <div className="ms-list">
               {items.map(([k, icon, label, hint]) => (
                 <button key={k} className={`ms-row ${pane === k ? 'on' : ''}`} onClick={() => setPane(k)}>
-                  <span className="ms-ico" style={{ background: COLORS[k as string] }}>
+                  <span className="ms-ico" style={{ ['--category' as string]: COLORS[k as string] }}>
                     <Icon name={icon} size={16} />
                   </span>
                   <span className="sm-text">
@@ -437,14 +437,14 @@ export function Settings() {
             <div className="ms-list">
               {quick.filter((t) => qz.has(QUICK_KEYS[t[2]] ?? '')).map(([icon, color, label, on, set, hint]) => (
                 <div key={label} className="ms-row">
-                  <span className="ms-ico" style={{ background: color }}>
+                  <span className="ms-ico" style={{ ['--category' as string]: color }}>
                     <Icon name={icon} size={16} />
                   </span>
                   <span className="sm-text">
                     <strong>{label}</strong>
                     {hint && <small>{hint}</small>}
                   </span>
-                  <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+                  <button role="switch" aria-checked={on} className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
                 </div>
               ))}
             </div>

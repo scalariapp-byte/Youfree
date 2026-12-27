@@ -1,3 +1,4 @@
+import { PageHeading } from '../components/PageHeading'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { VideoCard, VideoGrid, Skeletons, ShortsShelf } from '../components/VideoCard'
@@ -25,7 +26,7 @@ export function Subscriptions() {
   if (!all.length && !loading)
     return (
       <div className="page">
-        <h1 className="page-title">Abonnements</h1>
+        <PageHeading scene="subscriptions" title="Abonnements" detail={all.length ? all.length + (all.length === 1 ? " chaîne" : " chaînes") : "Trouve tes premières chaînes"} />
         <SyncJob />
         <Wipe kind="subs" />
         <ChannelFinder />
@@ -34,7 +35,7 @@ export function Subscriptions() {
 
   return (
     <div className="page">
-      <h1 className="page-title">Abonnements</h1>
+      <PageHeading scene="subscriptions" title="Abonnements" detail={all.length ? all.length + (all.length === 1 ? " chaîne" : " chaînes") : "Trouve tes premières chaînes"} />
       <div className="chips">
         <button className={`chip ${tab === 'feed' ? 'on' : ''}`} onClick={() => setTab('feed')}>
           Dernières vidéos

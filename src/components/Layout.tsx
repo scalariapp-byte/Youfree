@@ -226,6 +226,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
+            <Logo />
             <button className="search-fake mobile-only" onClick={() => setSearching(true)} aria-label="Rechercher">
               <Icon name="search" size={17} />
               <span className={asked ? 'asked' : ''}>{asked || 'Rechercher'}</span>
@@ -240,9 +241,9 @@ export function Layout({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <nav className="sidebar">
+      <nav aria-label="Navigation principale" className="sidebar">
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} viewTransition>
+          <NavLink aria-label={n.label} key={n.to} to={n.to} end={n.end} viewTransition>
             <Icon name={n.icon} /> <span>{n.label}</span>
           </NavLink>
         ))}
@@ -283,9 +284,9 @@ export function Layout({ children }: { children: ReactNode }) {
           <Icon name={dock ? 'close' : 'menu'} size={18} />
         </button>
       )}
-      <nav className={`tabbar dock ${immersive && !dock ? 'dock-hidden' : ''}`} onPointerDown={() => immersive && showDock()}>
+      <nav aria-label="Onglets" className={`tabbar dock ${immersive && !dock ? 'dock-hidden' : ''}`} onPointerDown={() => immersive && showDock()}>
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} viewTransition>
+          <NavLink aria-label={n.label} key={n.to} to={n.to} end={n.end} viewTransition>
             <Icon name={n.icon} size={24} />
             <span>{n.label}</span>
           </NavLink>

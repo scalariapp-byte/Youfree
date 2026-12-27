@@ -151,7 +151,8 @@ export function Search() {
   const loading = !error && !done && items.length === 0 && shelf.length === 0
 
   return (
-    <div className="page">
+    <div className="page results">
+      <h1 className="page-title">{q ? <>Résultats pour <em>« {q} »</em></> : 'Recherche'}</h1>
       <div className="chips">
         {sz.keys.map((k) => (
           <Fragment key={k}>

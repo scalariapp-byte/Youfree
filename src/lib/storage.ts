@@ -210,7 +210,7 @@ try {
     const raw = localStorage.getItem('youfree:settings')
     if (raw) {
       const st = JSON.parse(raw)
-      if (!st.accent || st.accent === '#19c3ae') st.accent = '#0a84ff'
+      if (!st.accent) st.accent = DEFAULT_SETTINGS.accent
       if (!st.background || st.background === 'halo') st.background = 'plain'
       localStorage.setItem('youfree:settings', JSON.stringify(st))
     }

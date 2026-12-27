@@ -212,8 +212,8 @@ export function Diagnostic() {
   const report = steps.map((s) => `[${s.status.toUpperCase()}] ${s.name}${s.ms != null ? ` (${s.ms} ms)` : ''}\n${s.detail}`).join('\n\n')
 
   return (
-    <div className="page settings">
-      <h1>Diagnostic</h1>
+    <div className="page settings diagnostics">
+      <h1 className="page-title">Diagnostic</h1>
       <p className="muted">Teste chaque étape du mode sans clé. Si quelque chose échoue, copie le rapport et envoie-le.</p>
       <label className="diag-id">
         Vidéo à tester (lien ou identifiant, sinon la dernière regardée)
