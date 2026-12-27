@@ -286,3 +286,9 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .sync-job b { display: block; height: 100%; background: var(--accent); }
 .sync-job strong, .sync-job small { white-space: normal; }
 .confirm-box .warn { color: #ff6961; }
+
+/* Grand texte ou petit écran : les noms d'onglets restent côte à côte. */
+@media (max-width: 860px) {
+  .tabbar.dock a span { font-size: min(.62rem, 2.7vw); letter-spacing: -.01em; }
+  .pl-bar { border-radius: 22px; padding: 4px 10px; }
+}

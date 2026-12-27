@@ -78,7 +78,7 @@ export function ArtistSongs({ id, name }: { id: string; name: string }) {
   }
   return (
     <>
-      <div className="pl-main">
+      <div className="as-main">
         <button className="btn" onClick={() => (setOpen(true), void load())}>
           <Icon name="download" size={16} /> Toutes ses musiques
         </button>

@@ -606,7 +606,7 @@ export async function musicArtist(id: string): Promise<ArtistInfo> {
   return {
     id,
     name: txt(h.title),
-    bio: txt(h.description),
+    bio: txt(h.description).replace(/\uFFFC/g, '').trim(),
     thumbnail: bestThumb(h.thumbnail?.contents ?? h.thumbnail ?? h.foreground_thumbnail ?? []),
     stats: [txt(h.subscription_button?.subscriber_count), txt(h.monthly_listener_count), findString(h, /(subscribers|monthly|views|listeners|abonnés|auditeurs|vues)/i)].filter(Boolean),
     sections: shelves(a.sections),

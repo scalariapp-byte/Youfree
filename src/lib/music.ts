@@ -41,7 +41,21 @@ audio.addEventListener('durationchange', () => (emit({ duration: audio.duration 
 audio.addEventListener('seeked', () => (emit({ time: audio.currentTime }), announce()))
 audio.addEventListener('ended', () => mode === 'audio' && next())
 
-async function load(i: number, at = 0) {
+/** Titres illisibles à la suite : au-delà de 3, on s'arrête et on le dit. */
+let failed = 0
+const toast = (detail: string) => void window.dispatchEvent(new CustomEvent('youfree:toast', { detail }))
+/** Titre illisible : le suivant, au lieu de couper la musique. */
+function skip(why: string) {
+  if (++failed <= 3 && index + 1 < queue.length) {
+    toast(`« ${queue[index].title} » illisible : titre suivant`)
+    return void load(index + 1)
+  }
+  failed = 0
+  emit({ error: why, playing: false, loading: false })
+  announce()
+}
+
+async function load(i: number, at = 0, dir = 1) {
   if (i < 0 || i >= queue.length) return
   index = i
   const g = ++gen
@@ -59,11 +73,22 @@ async function load(i: number, at = 0) {
   resumeAt = at
   try {
     // Titre enregistré sur le téléphone : lecture locale, sans connexion.
-    const { offlineUrl } = await import('./offline')
+    const { offlineUrl, offlineReady, isOffline } = await import('./offline')
+    await offlineReady
     const local = await offlineUrl(t.id)
     if (stale()) return
-    if (local && (await tryPlay(local))) return
+    if (local && (await tryPlay(local))) return void (failed = 0)
     if (stale()) return
+    // Sans connexion : on passe directement au prochain titre enregistré sur le téléphone.
+    if (!navigator.onLine) {
+      let j = i + dir
+      while (queue[j] && !isOffline(queue[j].id)) j += dir
+      if (queue[j]) {
+        toast('Hors connexion : seuls les titres téléchargés sont lus')
+        return void load(j, 0, dir)
+      }
+      return void (emit({ error: 'Hors connexion : titre non téléchargé', playing: false, loading: false }), announce())
+    }
     const s = await getStreams(t.id)
     if (stale()) return
     // Plusieurs pistes audio candidates : si l'une est refusée, on passe à la suivante.
@@ -116,6 +141,7 @@ async function load(i: number, at = 0) {
     }
     if (stale()) return
     if (!ok) throw new Error(cands.length ? `${cands.length} pistes audio refusées (${audio.error?.message || 'code ' + (audio.error?.code ?? '?')})` : 'aucune piste audio')
+    failed = 0
     emit({ loading: false })
     // Complète la file avec les titres suggérés par YouTube Music.
     if (i >= queue.length - 2) {
@@ -132,7 +158,7 @@ async function load(i: number, at = 0) {
     try {
       await playEmbed(t.id, stale)
     } catch (e2) {
-      if (!stale()) (emit({ error: `Lecture impossible : ${lastMusicError} / ${(e2 as Error).message}`, playing: false, loading: false }), announce())
+      if (!stale()) skip(`Lecture impossible : ${lastMusicError} / ${(e2 as Error).message}`)
     }
   } finally {
     if (!stale()) emit({ loading: false })
@@ -163,10 +189,10 @@ async function playEmbed(id: string, stale: () => boolean) {
           onStateChange: (e: any) => {
             if (mode !== 'embed') return void (e.data === YT.PlayerState.PLAYING && yt.pauseVideo())
             if (e.data === YT.PlayerState.ENDED) next()
-            if (e.data === YT.PlayerState.PLAYING) (emit({ playing: true, error: '' }), announce())
+            if (e.data === YT.PlayerState.PLAYING) (failed = 0, emit({ playing: true, error: '' }), announce())
             if (e.data === YT.PlayerState.PAUSED) (emit({ playing: false }), announce())
           },
-          onError: (e: any) => mode === 'embed' && emit({ error: `Lecture impossible (lecteur intégré, code ${e.data})` }),
+          onError: (e: any) => mode === 'embed' && skip(`Lecture impossible (lecteur intégré, code ${e.data})`),
         },
       })
     })
@@ -199,7 +225,7 @@ function tryPlay(url: string): Promise<boolean> {
 
 export const playTracks = (list: Track[], start = 0) => ((queue = list.slice()), load(start))
 export const next = () => load(index + 1)
-export const prev = () => (state.time > 3 || index <= 0 ? seek(0) : load(index - 1))
+export const prev = () => (state.time > 3 || index <= 0 ? seek(0) : load(index - 1, 0, -1))
 export const musicPlaying = () => state.playing
 export const getQueue = () => ({ queue, index })
 export const playAt = (i: number) => load(i)

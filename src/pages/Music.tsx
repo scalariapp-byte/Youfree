@@ -335,7 +335,7 @@ export function Music() {
             <div className="album-row">
               {s.items.map((t, i) => (
                 <div key={t.id + i} className="album">
-                  <button className="album-play" onClick={() => playTracks(s.items, i)}>
+                  <button className="album-play" onClick={() => playTracks(s.items, i)} aria-label={`Écouter ${t.title}`}>
                     <img src={t.thumbnail || undefined} alt="" loading="lazy" />
                   </button>
                   <strong>{t.title}</strong>

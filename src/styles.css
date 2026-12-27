@@ -1485,8 +1485,11 @@ html.shorts-fs .shorts-fs-exit { display: flex; }
 .pl-hero img, .pl-hero .pl-cover { width: 96px; height: 96px; border-radius: 14px; object-fit: cover; flex: none; }
 .pl-hero h2 { margin: 0 0 4px; font-size: 22px; overflow: hidden; text-overflow: ellipsis; }
 .pl-hero .muted { font-size: 13px; }
-.pl-main { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 8px; margin-bottom: 12px; }
-.pl-main .btn { justify-content: center; }
+.pl-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px 44px; gap: 8px; margin-bottom: 12px; }
+.pl-main .btn { justify-content: center; padding-left: 8px; padding-right: 8px; min-width: 0; }
+@media (max-width: 400px) { .pl-main .btn svg { display: none; } }
+.as-main { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.as-main .btn { flex: 1 1 auto; justify-content: center; padding-left: 14px; padding-right: 14px; }
 .pl-main .icon-btn { width: 44px; height: 44px; border-radius: 12px; background: var(--surface-2); }
 .pl-main .icon-btn.on { background: var(--accent); color: var(--accent-text, #fff); }
 .pl-edit { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; margin-bottom: 12px; border-radius: 14px; border: 1px dashed var(--border, rgb(127 127 127 / .4)); }
@@ -1583,7 +1586,8 @@ html.shorts-fs .shorts-top { padding-top: calc(env(safe-area-inset-top) + 6px); 
 .lib-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .lib-thumb i { position: absolute; left: 0; bottom: 0; height: 4px; background: #ff3b30; }
 .lib-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
-.lib-head .page-title { margin: 0; flex: 1; }
+.lib-head { flex-wrap: wrap; }
+.lib-head .page-title { margin: 0; flex: 1; min-width: 0; }
 .lib-search { margin-bottom: 16px; }
 
 /* Accueil complet : listes d'options */
@@ -1722,3 +1726,10 @@ button.c-likes.on { color: var(--accent); opacity: 1; }
 .artist-hits small { color: var(--muted); }
 .files-btn { margin: 0 0 12px; }
 .off-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+/* Petits écrans et grand texte : rien ne sort de l'écran ni ne se chevauche. */
+.shorts-search { min-width: 0; }
+.shorts-top .icon-btn { flex: none; }
+@media (max-width: 860px) {
+  body:has(.mini-video) .pl-bar { bottom: calc(var(--tab) + 122px + env(safe-area-inset-bottom)); }
+  body:has(.music-bar):has(.mini-video) .pl-bar { bottom: calc(var(--tab) + 192px + env(safe-area-inset-bottom)); }
+}
