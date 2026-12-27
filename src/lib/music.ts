@@ -2,7 +2,7 @@
 import { filterTracks } from './topics'
 import { useSyncExternalStore } from 'react'
 import type { Track } from './innertube'
-import { getStreams } from './stream'
+import { getStreams, getStreamsOther, type Streams } from './stream'
 import { audioBlobUrl } from './blobAudio'
 import { log } from './log'
 import { isSlow } from './net'
@@ -41,6 +41,59 @@ audio.addEventListener('durationchange', () => (emit({ duration: audio.duration 
 audio.addEventListener('seeked', () => (emit({ time: audio.currentTime }), announce()))
 audio.addEventListener('ended', () => mode === 'audio' && next())
 
+/** Lit les flux directs. Renvoie '' si le son démarre (ou si le chargement est dépassé), sinon la raison du refus. */
+async function playDirect(id: string, s: Streams, stale: () => boolean): Promise<string> {
+  // Plusieurs pistes audio candidates : si l'une est refusée, on passe à la suivante.
+  const low = getSettings().audioQuality === 'low' || isSlow()
+  // Musique : jamais de doublage automatique, version originale d'abord.
+  const cands = s.formats
+    .filter((f) => f.audio && !f.video && !f.aiDub)
+    .sort((x, y) => Number(!!y.original) - Number(!!x.original))
+    .sort((x, y) => (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || (low ? x.bitrate - y.bitrate : y.bitrate - x.bitrate))
+    .map((f) => f.url)
+  cands.push(...s.formats.filter((f) => f.audio && f.video).map((f) => f.url))
+  let ok = false
+  // HLS (sans jeton anti-robot) : piste audio seule, lue directement par le téléphone.
+  const viaHls = async () => {
+    if (ok || !s.hls) return
+    try {
+      const { hlsAudioUri } = await import('./hls')
+      const u = await hlsAudioUri(s.hls, getSettings().lang, false)
+      if (!stale() && (await tryPlay(u)) && !stale()) {
+        ok = true
+        localStorage.setItem('youfree:musicHls', '1')
+      }
+    } catch (e) {
+      log('musique', `${id} HLS KO : ${(e as Error).message}`)
+    }
+  }
+  if (localStorage.getItem('youfree:musicHls') === '1') await viaHls()
+  const blob = localStorage.getItem('youfree:audioBlob') === '1'
+  if (!ok && !blob)
+    for (const url of cands.slice(0, 2)) {
+      if (stale()) return ''
+      if (await tryPlay(url)) {
+        ok = true
+        break
+      }
+    }
+  if (stale()) return ''
+  await viaHls()
+  if (stale()) return ''
+  // Le téléphone refuse les URL audio directes : téléchargement natif puis lecture en mémoire.
+  if (!ok) {
+    const f = s.formats.filter((x) => x.audio && !x.video && !x.aiDub).sort((x, y) => (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))[0]
+    if (f) {
+      const u = await audioBlobUrl(f.url, f.mime).catch(() => '')
+      if (u && !stale() && (await tryPlay(u)) && !stale()) {
+        ok = true
+        localStorage.setItem('youfree:audioBlob', '1')
+      }
+    }
+  }
+  return ok ? '' : cands.length ? `${cands.length} pistes audio refusées (${audio.error?.message || 'code ' + (audio.error?.code ?? '?')})` : 'aucune piste audio'
+}
+
 async function load(i: number, at = 0) {
   if (i < 0 || i >= queue.length) return
   index = i
@@ -53,6 +106,7 @@ async function load(i: number, at = 0) {
   window.dispatchEvent(new Event('youfree:music'))
   if (mode === 'embed') yt?.pauseVideo?.()
   mode = 'audio'
+  embed = null
   // L'ancien titre se tait : il continuait pendant le chargement, et sa fin sautait un morceau.
   audio.pause()
   announce()
@@ -66,56 +120,17 @@ async function load(i: number, at = 0) {
     if (stale()) return
     const s = await getStreams(t.id)
     if (stale()) return
-    // Plusieurs pistes audio candidates : si l'une est refusée, on passe à la suivante.
-    const low = getSettings().audioQuality === 'low' || isSlow()
-    // Musique : jamais de doublage automatique, version originale d'abord.
-    const cands = s.formats
-      .filter((f) => f.audio && !f.video && !f.aiDub)
-      .sort((x, y) => Number(!!y.original) - Number(!!x.original))
-      .sort((x, y) => (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || (low ? x.bitrate - y.bitrate : y.bitrate - x.bitrate))
-      .map((f) => f.url)
-    cands.push(...s.formats.filter((f) => f.audio && f.video).map((f) => f.url))
-    let ok = false
-    // HLS (sans jeton anti-robot) : piste audio seule, lue directement par le téléphone.
-    const viaHls = async () => {
-      if (ok || !s.hls) return
-      try {
-        const { hlsAudioUri } = await import('./hls')
-        const u = await hlsAudioUri(s.hls, getSettings().lang, false)
-        if (!stale() && (await tryPlay(u)) && !stale()) {
-          ok = true
-          localStorage.setItem('youfree:musicHls', '1')
-        }
-      } catch (e) {
-        log('musique', `${t.id} HLS KO : ${(e as Error).message}`)
-      }
+    let why = await playDirect(t.id, s, stale)
+    if (stale()) return
+    if (why) {
+      // Flux refusés : un autre client YouTube donne souvent des adresses acceptées.
+      log('musique', `${t.id} ${s.client} KO : ${why} → autre client`)
+      const o = await getStreamsOther(t.id, s.client).catch((e) => ((why += ` · ${(e as Error).message}`), null))
+      if (stale()) return
+      if (o) why = await playDirect(t.id, o, stale)
+      if (stale()) return
     }
-    if (localStorage.getItem('youfree:musicHls') === '1') await viaHls()
-    const blob = localStorage.getItem('youfree:audioBlob') === '1'
-    if (!ok && !blob)
-      for (const url of cands.slice(0, 2)) {
-        if (stale()) return
-        if (await tryPlay(url)) {
-          ok = true
-          break
-        }
-      }
-    if (stale()) return
-    await viaHls()
-    if (stale()) return
-    // Le téléphone refuse les URL audio directes : téléchargement natif puis lecture en mémoire.
-    if (!ok) {
-      const f = s.formats.filter((x) => x.audio && !x.video && !x.aiDub).sort((x, y) => (/mp4/.test(y.mime) ? 1 : 0) - (/mp4/.test(x.mime) ? 1 : 0) || Math.abs(x.bitrate - 130000) - Math.abs(y.bitrate - 130000))[0]
-      if (f) {
-        const u = await audioBlobUrl(f.url, f.mime).catch(() => '')
-        if (u && !stale() && (await tryPlay(u)) && !stale()) {
-          ok = true
-          localStorage.setItem('youfree:audioBlob', '1')
-        }
-      }
-    }
-    if (stale()) return
-    if (!ok) throw new Error(cands.length ? `${cands.length} pistes audio refusées (${audio.error?.message || 'code ' + (audio.error?.code ?? '?')})` : 'aucune piste audio')
+    if (why) throw new Error(why)
     emit({ loading: false })
     // Complète la file avec les titres suggérés par YouTube Music.
     if (i >= queue.length - 2) {
@@ -130,21 +145,73 @@ async function load(i: number, at = 0) {
     log('musique', `${t.id} direct KO : ${lastMusicError} → lecteur intégré`)
     // Bascule sur le lecteur intégré invisible plutôt que de rester muet.
     try {
-      await playEmbed(t.id, stale)
+      await playEmbed(t, stale)
     } catch (e2) {
       if (!stale()) (emit({ error: `Lecture impossible : ${lastMusicError} / ${(e2 as Error).message}`, playing: false, loading: false }), announce())
     }
   } finally {
-    if (!stale()) emit({ loading: false })
+    if (!stale() && !searching()) emit({ loading: false })
   }
 }
 
-async function playEmbed(id: string, stale: () => boolean) {
+// Codes du lecteur intégré : vidéo supprimée ou privée (100), lecture hors de YouTube interdite par l'ayant droit (101 et 150).
+const REFUSED = [100, 101, 150]
+/** Titre confié au lecteur intégré : autres versions à essayer si YouTube refuse celle-ci. */
+let embed: { track: Track; at: number; stale: () => boolean; others?: string[]; busy?: boolean } | null = null
+const searching = () => !!embed?.busy
+
+/** Autres mises en ligne du même titre (même artiste, même version), les plus ressemblantes d'abord. */
+async function otherVersions(t: Track): Promise<string[]> {
+  const [{ musicSearch, search }, { score, seconds }] = await Promise.all([import('./innertube'), import('./importer')])
+  const main = t.artist.split(/[,&;]/)[0].trim()
+  const q = `${main} ${t.title}`.trim()
+  const want: [string, string, number] = [t.title, t.artist, seconds(t.duration)]
+  const songs = filterTracks(await musicSearch(q).catch(() => []))
+  // Vidéos classiques : « Artiste - Titre (Lyrics) », l'habillage du nom est retiré avant de comparer.
+  const bare = (s: string) => {
+    const i = s.toLowerCase().indexOf(main.toLowerCase())
+    return (main && i >= 0 ? s.slice(0, i) + s.slice(i + main.length) : s)
+      .replace(/[([][^)\]]*\b(?:lyrics?|paroles|audio|video|vidéo|clip|visualizer)\b[^)\]]*[)\]]|\b(?:lyrics?|paroles)\b/gi, ' ')
+      .replace(/^[\s\-–—:|]+|[\s\-–—:|]+$/g, '')
+  }
+  const { videos } = await search(q).catch(() => ({ videos: [] }))
+  const clips = filterTracks(
+    videos
+      .filter((v) => !v.live && !v.isShort)
+      .map((v) => ({ id: v.id, title: bare(v.title), artist: v.title.toLowerCase().includes(main.toLowerCase()) ? t.artist : v.channelTitle, thumbnail: v.thumbnail, duration: v.durationSec ? `${Math.floor(v.durationSec / 60)}:${String(v.durationSec % 60).padStart(2, '0')}` : undefined })),
+  )
+  const ranked = [...songs, ...clips].map((x) => ({ id: x.id, s: score(want, x) })).filter((x) => x.id !== t.id && x.s >= 0.6)
+  return [...new Set(ranked.sort((a, b) => b.s - a.s).map((x) => x.id))].slice(0, 4)
+}
+
+async function embedError(code: number) {
+  const e = embed
+  if (mode !== 'embed' || !e || e.stale() || e.busy) return
+  if (REFUSED.includes(code)) {
+    e.busy = true
+    emit({ loading: true })
+    e.others ??= await otherVersions(e.track).catch(() => [])
+    if (e.stale()) return
+    e.busy = false
+    const id = e.others.shift()
+    if (id) {
+      log('musique', `${e.track.id} refusé par le lecteur intégré (code ${code}) → autre version ${id}`)
+      return void yt.loadVideoById(id, e.at || undefined)
+    }
+  }
+  log('musique', `${e.track.id} lecteur intégré KO : code ${code} ; flux direct : ${lastMusicError}`)
+  emit({ error: `Lecture impossible : ${REFUSED.includes(code) ? 'YouTube bloque ce titre hors de son site' : 'lecteur intégré en erreur'} (code ${code}). Flux direct : ${lastMusicError}`, playing: false, loading: false })
+  announce()
+}
+
+async function playEmbed(t: Track, stale: () => boolean) {
+  const id = t.id
   audio.pause()
   mode = 'embed'
   const { loadYT } = await import('../components/Player')
   const YT = await loadYT()
   if (stale()) return
+  embed = { track: t, at: resumeAt, stale }
   if (!ytReady) {
     const host = document.createElement('div')
     host.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;bottom:0;opacity:0;pointer-events:none'
@@ -163,10 +230,10 @@ async function playEmbed(id: string, stale: () => boolean) {
           onStateChange: (e: any) => {
             if (mode !== 'embed') return void (e.data === YT.PlayerState.PLAYING && yt.pauseVideo())
             if (e.data === YT.PlayerState.ENDED) next()
-            if (e.data === YT.PlayerState.PLAYING) (emit({ playing: true, error: '' }), announce())
+            if (e.data === YT.PlayerState.PLAYING) (emit({ playing: true, loading: false, error: '' }), announce())
             if (e.data === YT.PlayerState.PAUSED) (emit({ playing: false }), announce())
           },
-          onError: (e: any) => mode === 'embed' && emit({ error: `Lecture impossible (lecteur intégré, code ${e.data})` }),
+          onError: (e: any) => void embedError(Number(e.data)),
         },
       })
     })

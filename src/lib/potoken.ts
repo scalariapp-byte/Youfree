@@ -8,7 +8,7 @@ import { WebPoMinter } from 'bgutils-js/webpo'
 import { buildURL, getHeaders } from 'bgutils-js/utils'
 import type { WebPoSignalOutput } from 'bgutils-js/shared-types'
 import { Innertube, Platform } from 'youtubei.js/web'
-import { localFetch } from './nativeFetch'
+import { isNative, localFetch } from './nativeFetch'
 import { getSettings } from './storage'
 
 const REQUEST_KEY = 'O43z0dpjhgX20SCx4KAo'
@@ -129,7 +129,8 @@ export async function potStreams(id: string): Promise<{ formats: any[]; hls?: st
       }
       if (!formats.length) throw new Error('aucune adresse déchiffrée')
       // Première fois : on vérifie que YouTube accepte vraiment le jeton (1 Mo de son, au-delà du seuil de refus).
-      if (!validated) {
+      // Sur ordinateur, le navigateur interdit cette lecture (CORS) même quand le jeton est bon : c'est le lecteur qui tranche.
+      if (!validated && isNative()) {
         const aud = formats.find((f) => f.has_audio && !f.has_video) ?? formats[0]
         const { range } = await import('./blobAudio')
         try {
