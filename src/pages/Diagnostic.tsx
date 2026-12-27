@@ -3,12 +3,12 @@
 import { copyText } from '../lib/toast'
 import { useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { localFetch, canUseLocal, isNative } from '../lib/nativeFetch'
+import { DEVICE, localFetch, canUseLocal, isNative } from '../lib/nativeFetch'
 import { getHistory, getSettings } from '../lib/storage'
 import { netCap } from '../lib/net'
 import { getLog } from '../lib/log'
 import { useNavigate } from 'react-router-dom'
-import { NETS, type Net } from '../lib/social'
+import { NETS, isAdapted } from '../lib/social'
 import { startTapDiag, stopTapDiag, tapDiagOn, tapEntries, tapVerdict } from '../lib/tapdiag'
 
 interface Step {
@@ -43,7 +43,7 @@ function NetTests() {
       <strong>Réseaux</strong>
       <p className="muted">Ouvre les pages une par une (30 à 60 secondes) et liste ce qui est coupé, caché, vide ou lent. Le rapport ne contient ni nom, ni message, ni publication.</p>
       <div className="row-btns">
-        {(Object.keys(NETS) as Net[]).map((n) => (
+        {Object.keys(NETS).filter(isAdapted).map((n) => (
           <button key={n} className="btn" onClick={() => nav(`/social/${n}?diag=1`)}>
             {NETS[n].name}
           </button>
@@ -260,7 +260,7 @@ async function qualityDiag(step: StepFn, id: string) {
       cap < 720 ? '⚠ la connexion fait baisser la qualité de départ' : '✓ pas de bridage par la connexion',
     ].join('\n'),
   )
-  await step('Qualité vidéo : décodeurs du téléphone', async () => {
+  await step(`Qualité vidéo : décodeurs du ${DEVICE}`, async () => {
     const codecs: [string, string][] = [
       ['H.264 1080p', 'video/mp4; codecs="avc1.640028"'],
       ['VP9', 'video/webm; codecs="vp9"'],

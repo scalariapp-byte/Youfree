@@ -1,6 +1,7 @@
 // Lecture et téléchargement sans pub : le téléphone récupère lui-même les flux.
 // Plusieurs clients InnerTube sont essayés : le premier qui renvoie des URL directes gagne.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { isMac } from './nativeFetch'
 import { getSettings } from './storage'
 export interface Fmt {
   url: string
@@ -200,6 +201,8 @@ export function getVideoStreams(id: string): Promise<Streams> {
       try {
         const o = await fetchStreams(id, r.client.includes('jeton') ? r.client : 'POT')
         const oTop = o.qualities[0]?.height ?? 0
+        // Mac : YouTube coupe souvent ces flux après le premier Mo. Vérifié avant de lâcher le 360p qui, lui, marche.
+        if (isMac && !o.hls && oTop > top) await (await import('./blobAudio')).range(o.audio ?? o.video, 2 << 20, (2 << 20) + 65535)
         if (o.hls || oTop > top) return { ...o, captions: o.captions?.length ? o.captions : r.captions, timings: [...r.timings, `meilleure qualité via ${o.client}`, ...o.timings] }
       } catch {
         /* on garde le premier résultat */

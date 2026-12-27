@@ -1,3 +1,4 @@
+import { DEVICE, isMac } from '../lib/nativeFetch'
 import { copyText } from '../lib/toast'
 import { useState } from 'react'
 import { Icon } from './Icon'
@@ -73,7 +74,7 @@ export function GoogleConnect() {
         </svg>
         {busy ? 'Connexion en cours…' : acc?.expired ? 'Se reconnecter' : 'Se connecter avec Google'}
       </button>
-      <p className="muted small-hint">Une page de connexion Google s’ouvre dans un navigateur intégré. Ton mot de passe est tapé chez Google, jamais dans l’appli ; seule la session YouTube est gardée sur ton téléphone.</p>
+      <p className="muted small-hint">Une page de connexion Google s’ouvre dans un navigateur intégré. Ton mot de passe est tapé chez Google, jamais dans l’appli ; seule la session YouTube est gardée sur ton {DEVICE}.</p>
       {err && <p className="cloud-err">{err}</p>}
     </>
   )
@@ -103,7 +104,7 @@ export function GooglePane() {
         Facultatif. Connecte ton compte pour que tes « J’aime », commentaires et abonnements soient publiés sur ta chaîne YouTube. Tout le reste fonctionne sans compte.
       </p>
       <GoogleConnect />
-      {!acc && (
+      {!acc && !isMac && (
         <details className="alt-login">
           <summary>Autre méthode (avancé) : identifiant Google Cloud</summary>
           <button className="btn ghost export-btn" disabled={busy} onClick={go}>

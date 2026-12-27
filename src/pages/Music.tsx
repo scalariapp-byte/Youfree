@@ -10,7 +10,7 @@ import { filterTracks } from '../lib/topics'
 import { createPlaylist, setPlaylistTracks, useBlocked, usePlaylists, type LocalPlaylist } from '../lib/storage'
 import { offlineBlob, removeAllOffline, removeOffline, useOffline, useQueue } from '../lib/offline'
 import { copyAll, dropAllFiles, stopCopy, useMusicFiles } from '../lib/musicFiles'
-import { isNative } from '../lib/nativeFetch'
+import { DEVICE, isNative } from '../lib/nativeFetch'
 import { OfflineBtn } from '../components/OfflineBtn'
 import { BatteryRow } from '../components/BatteryRow'
 import { RobotCheck } from '../components/RobotCheck'
@@ -93,7 +93,7 @@ function DeleteAll({ tracks, sizes }: { tracks: Track[]; sizes: Record<string, {
     setBusy(true)
     try {
       const left = await f()
-      toast(left ? `${left} fichier(s) refusé(s) par Android : supprime-les dans Mes fichiers › Musique › Ecrin` : ok)
+      toast(left ? `${left} fichier(s) non supprimé(s) : supprime-les dans ${isNative() && DEVICE === 'Mac' ? 'Finder' : 'Mes fichiers'} › Musique › Ecrin` : ok)
     } catch (e) {
       toast(`Suppression incomplète : ${(e as Error).message}`)
     } finally {
@@ -112,7 +112,7 @@ function DeleteAll({ tracks, sizes }: { tracks: Track[]; sizes: Record<string, {
             Tes playlists restent : les titres s’écouteront avec internet.
             {queue ? ` Les ${queue.left} téléchargements en attente seront annulés si tu supprimes tout.` : ''}
           </p>
-          <button className="btn big danger" disabled={busy} onClick={() => void run(removeAllOffline, 'Musiques supprimées du téléphone')}>
+          <button className="btn big danger" disabled={busy} onClick={() => void run(removeAllOffline, `Musiques supprimées du ${DEVICE}`)}>
             {busy ? 'Suppression…' : `Supprimer les ${tracks.length} titres · libère ${weight(inApp + inFiles)}`}
           </button>
           {copies.length > 0 && (
@@ -145,14 +145,14 @@ function OfflineList({ tracks, sizes, onAdd }: { tracks: Track[]; sizes: Record<
   const end = () => (setPicking(false), setSel(new Set()))
   const flip = (id: string) => setSel((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))
   const remove = async () => {
-    if (!confirm(`Supprimer ${names} du téléphone ? Tes playlists restent.`)) return
+    if (!confirm(`Supprimer ${names} du ${DEVICE} ? Tes playlists restent.`)) return
     for (let i = 0; i < picked.length; i++) {
       setBusy(`${i + 1} / ${picked.length}`)
       await removeOffline(picked[i].id)
     }
     setBusy('')
     end()
-    toast(`${names} supprimé${picked.length > 1 ? 's' : ''} du téléphone`)
+    toast(`${names} supprimé${picked.length > 1 ? 's' : ''} du ${DEVICE}`)
   }
   const addTo = (p: LocalPlaylist) => {
     const has = new Set(p.tracks.map((t) => t.id))

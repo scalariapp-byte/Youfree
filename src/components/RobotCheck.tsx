@@ -1,3 +1,4 @@
+import { DEVICE } from '../lib/nativeFetch'
 import { useSyncExternalStore } from 'react'
 import { botState, onBotState, verifyHuman } from '../lib/potoken'
 import { saveSettings, useSettings } from '../lib/storage'
@@ -17,7 +18,7 @@ export function RobotCheck({ compact = false }: { compact?: boolean }) {
           <strong>Je ne suis pas un robot</strong>
           <small>
             {st.message ||
-              'YouTube vérifie que c’est un vrai téléphone. Touche pour lancer la vérification : elle débloque musique, téléchargements et meilleures qualités.'}
+              `YouTube vérifie que c’est un vrai ${DEVICE}. Touche pour lancer la vérification : elle débloque musique, téléchargements et meilleures qualités.`}
           </small>
         </span>
         <button className="btn" disabled={st.status === 'checking'} onClick={() => (antiBot === false && saveSettings({ antiBot: true }), verifyHuman(true))}>

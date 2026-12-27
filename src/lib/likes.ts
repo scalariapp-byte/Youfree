@@ -1,6 +1,7 @@
 // « J'aime » envoyés à YouTube : une file d'attente enregistrée sur le téléphone.
 // - un seul envoi à la fois, toujours le dernier choix (plus de croisement si on touche deux fois vite) ;
 // - hors connexion ou session expirée : rien n'est perdu, l'envoi repart tout seul.
+import { DEVICE } from './nativeFetch'
 import { getLiked, setLikedLocal, type StoredVideo } from './storage'
 import { accountReady, isConnected, rate, YtError } from './google'
 
@@ -65,7 +66,7 @@ export async function flushLikes(tapped = false) {
 let told = false
 export function sendLike(id: string, on: boolean) {
   if (!isConnected()) {
-    if (on && !told) toast('J’aime gardé sur ton téléphone. Pour l’envoyer à YouTube : Réglages › Compte Google.')
+    if (on && !told) toast(`J’aime gardé sur ton ${DEVICE}. Pour l’envoyer à YouTube : Réglages › Compte Google.`)
     told = true
     return
   }

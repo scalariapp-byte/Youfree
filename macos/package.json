@@ -1,0 +1,23 @@
+{
+  "name": "ecrin-macos",
+  "productName": "Ecrin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Écrin pour macOS",
+  "author": "MyBlackWhite",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "web": "npm --prefix .. run build",
+    "start": "electron .",
+    "test": "node test/essai.mjs",
+    "dist": "electron-builder --mac --publish never"
+  },
+  "dependencies": {
+    "mediabunny": "1.66.8"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  }
+}

@@ -1,7 +1,7 @@
 // Notifications de nouvelles vidéos pour les chaînes choisies (vérifiées tant que l'appli tourne).
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { getLocalSubs, getSettings } from './storage'
-import { isNative } from './nativeFetch'
+import { DEVICE, isNative } from './nativeFetch'
 import { toast } from './toast'
 
 const LAST = 'youfree:lastSeen'
@@ -17,7 +17,7 @@ export async function askPermission() {
   if (!isNative()) return false
   try {
     const p = await LocalNotifications.requestPermissions()
-    if (p.display !== 'granted') toast('Notifications refusées par Android : autorise-les dans les réglages du téléphone.')
+    if (p.display !== 'granted') toast(`Notifications refusées : autorise-les dans les réglages du ${DEVICE}.`)
     return p.display === 'granted'
   } catch {
     return false // l'interrupteur doit fonctionner même si la demande échoue

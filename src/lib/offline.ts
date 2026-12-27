@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { range } from './blobAudio'
 import { getStreams } from './stream'
-import { isNative } from './nativeFetch'
+import { DEVICE, isNative } from './nativeFetch'
 import { autoCopy, dropAllFiles, dropFile } from './musicFiles'
 import type { PlaylistTrack } from './storage'
 
@@ -36,7 +36,7 @@ async function tx<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequ
     t.oncomplete = () => res(r.result)
     t.onabort = t.onerror = () => {
       const e = t.error ?? r.error
-      rej(e?.name === 'QuotaExceededError' ? new Error('mémoire du téléphone pleine') : e ?? new Error('enregistrement interrompu'))
+      rej(e?.name === 'QuotaExceededError' ? new Error(`mémoire du ${DEVICE} pleine`) : e ?? new Error('enregistrement interrompu'))
     }
   })
 }
@@ -306,7 +306,7 @@ export async function resumeQueue() {
       if (error) {
         // Le titre n'y est pour rien : il reste dans la file, en pause.
         if (!navigator.onLine) return pause('Pas de connexion internet')
-        if (/pleine/.test(error)) return pause('Mémoire du téléphone pleine')
+        if (/pleine/.test(error)) return pause(`Mémoire du ${DEVICE} pleine`)
         if (++bad >= 6) return pause('YouTube refuse pour l’instant : reprends dans quelques minutes')
         // Premier échec : un second essai, après les autres.
         if (!failed.has(t.id)) {
@@ -329,7 +329,7 @@ export async function resumeQueue() {
   queue = null
   keep()
   show()
-  tell(fails ? `${fails} titre(s) non téléchargé(s) : ${lastOfflineError}` : `${total} titre${total > 1 ? 's' : ''} enregistré${total > 1 ? 's' : ''} sur le téléphone`)
+  tell(fails ? `${fails} titre(s) non téléchargé(s) : ${lastOfflineError}` : `${total} titre${total > 1 ? 's' : ''} enregistré${total > 1 ? 's' : ''} sur le ${DEVICE}`)
 }
 export const pauseQueue = () => queue && pause('En pause')
 /** Les titres déjà enregistrés restent ; ceux en attente sont oubliés. */

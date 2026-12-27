@@ -5,6 +5,13 @@ import { isNative } from './nativeFetch'
 
 const cache = new Map<string, Promise<string>>()
 const CHUNK = 2 << 20
+/** Piste d'origine de chaque adresse blob: (la télé, elle, va la chercher à la source). */
+export const origins = new Map<string, { url: string; mime: string }>()
+const remember = (obj: string, url: string, mime: string) => {
+  origins.set(obj, { url, mime })
+  while (origins.size > 20) origins.delete(origins.keys().next().value!)
+  return obj
+}
 
 export async function range(url: string, from: number, to: number) {
   const r = await CapacitorHttp.request({ url, method: 'GET', headers: { Range: `bytes=${from}-${to}` }, responseType: 'arraybuffer' })
@@ -30,7 +37,7 @@ export function audioBlobUrl(url: string, mime: string): Promise<string> {
         jobs.push(range(url, f, Math.min(f + CHUNK, first.total) - 1).then((r) => void (parts[k] = r.bytes)))
       }
       await Promise.all(jobs)
-      return URL.createObjectURL(new Blob(parts as BlobPart[], { type: mime.split(';')[0] }))
+      return remember(URL.createObjectURL(new Blob(parts as BlobPart[], { type: mime.split(';')[0] })), url, mime)
     })()
     cache.set(url, p)
     p.catch(() => cache.delete(url))
@@ -56,7 +63,7 @@ export function audioBlobUrl(url: string, mime: string): Promise<string> {
 export function streamAudioUrl(url: string, mime: string, onError: (e: Error) => void): string | null {
   if (!isNative() || typeof MediaSource === 'undefined' || !MediaSource.isTypeSupported(mime)) return null
   const ms = new MediaSource()
-  const obj = URL.createObjectURL(ms)
+  const obj = remember(URL.createObjectURL(ms), url, mime)
   ms.addEventListener(
     'sourceopen',
     async () => {

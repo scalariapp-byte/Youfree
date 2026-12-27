@@ -5,6 +5,10 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core'
 
 export const isNative = () => Capacitor.isNativePlatform()
+/** Appli macOS (dossier macos/) : même interface, partie native différente. */
+export const isMac = Capacitor.getPlatform() === 'macos'
+/** « le téléphone », « ton Mac »… */
+export const DEVICE = isMac ? 'Mac' : 'téléphone'
 export const canUseLocal = () => isNative() || import.meta.env.DEV
 
 function headersToObject(h: Headers) {

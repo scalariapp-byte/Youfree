@@ -1,3 +1,4 @@
+import { isMac } from '../lib/nativeFetch'
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
@@ -133,7 +134,7 @@ export function MusicFinder({ video, isShort, open, onClose }: { video: { id: st
             <Icon name="clock" size={16} /> À {fmt(at)} dans « {video.title.slice(0, 60)} »
           </p>
           {items === null && <p className="mf-empty">Recherche…</p>}
-          {items?.length === 0 && <p className="mf-empty">Aucun titre indiqué par YouTube pour cette vidéo. Essaie la reconnaissance ci-dessous.</p>}
+          {items?.length === 0 && <p className="mf-empty">Aucun titre indiqué par YouTube pour cette vidéo.{!isMac && ' Essaie la reconnaissance ci-dessous.'}</p>}
           {items?.map((f) => (
             <div className="mf-row" key={f.title + f.artist}>
               <div className="mf-txt">
@@ -149,7 +150,7 @@ export function MusicFinder({ video, isShort, open, onClose }: { video: { id: st
               </button>
             </div>
           ))}
-          <button
+          {!isMac && <button
             className="mf-listen"
             onClick={() =>
               recognizeSong().then(
@@ -159,7 +160,7 @@ export function MusicFinder({ video, isShort, open, onClose }: { video: { id: st
             }
           >
             <Icon name="volume" size={18} /> Reconnaître au son (Google / Shazam)
-          </button>
+          </button>}
         </div>
       </Sheet>
       <AddToPlaylist track={pl} open={!!pl} onClose={() => setPl(null)} />

@@ -3,7 +3,7 @@ import { onMobileData, saveAllOffline, useOffline } from '../lib/offline'
 import { getPlaylists, getSettings, setPlaylistTracks, upsertPlaylist, usePlaylists } from '../lib/storage'
 import { filterTracks } from '../lib/topics'
 import { playTracks } from '../lib/music'
-import { isNative } from '../lib/nativeFetch'
+import { DEVICE, isNative } from '../lib/nativeFetch'
 import { toast } from '../lib/toast'
 import type { Track } from '../lib/innertube'
 import { Icon } from './Icon'
@@ -110,7 +110,7 @@ export function ArtistSongs({ id, name }: { id: string; name: string }) {
               <label className="as-row">
                 <input type="checkbox" className="pl-check" checked={save} onChange={(e) => (setSave(e.target.checked), setData(false))} />
                 <span>
-                  Télécharger sur le téléphone
+                  Télécharger sur le {DEVICE}
                   <small>{todo.length ? `${todo.length} titres · environ ${mb >= 1000 ? `${(mb / 1000).toFixed(1).replace('.', ',')} Go` : `${mb} Mo`}${getSettings().musicFiles ? ' à télécharger, le double en place (copie dans tes fichiers)' : ''}` : 'Tout est déjà enregistré'}</small>
                 </span>
               </label>

@@ -5,7 +5,7 @@ import { getSettings, useSettings, updatePosition, saveSettings } from '../lib/s
 import { Icon } from './Icon'
 import { clearNowPlaying, nowPlayingOwner, setNowPlaying } from '../lib/background'
 import { musicPlaying, pauseMusic } from '../lib/music'
-import { canUseLocal } from '../lib/nativeFetch'
+import { DEVICE, canUseLocal } from '../lib/nativeFetch'
 import { audioChoices, getVideoStreams, getStreamsOther, type Streams } from '../lib/stream'
 import { audioBlobUrl, streamAudioUrl } from '../lib/blobAudio'
 import { log } from '../lib/log'
@@ -529,6 +529,8 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
       <video
         ref={videoRef}
         src={src}
+        // Lu par la diffusion sur la télé : le son de cette image est une piste à part.
+        data-sound={s.audio && !ownSound ? 'separate' : undefined}
         poster={`https://i.ytimg.com/vi/${id}/${bare ? 'oar2' : 'hqdefault'}.jpg`}
         data-source={src && (src === s.hls || /m3u8|hls_playlist|hls_variant/.test(src)) ? 'HLS' : s.client}
         autoPlay={!paused}
@@ -1118,7 +1120,7 @@ function LiveQuality({ video }: { video: { current: HTMLVideoElement | null } })
         `image réelle : ${el.videoWidth}×${el.videoHeight} (${h}p)${h && h < 480 ? ' ⚠ basse' : ''}`,
         `affichage : ${Math.round(el.clientWidth * devicePixelRatio)}×${Math.round(el.clientHeight * devicePixelRatio)} px`,
         `réserve chargée : ${ahead.toFixed(1)} s${ahead < 2 && !el.paused ? ' ⚠ réseau juste' : ''}`,
-        `images perdues : ${q?.droppedVideoFrames ?? 0}/${q?.totalVideoFrames ?? 0}${lost > 5 ? ' ⚠ téléphone à la peine' : ''}`,
+        `images perdues : ${q?.droppedVideoFrames ?? 0}/${q?.totalVideoFrames ?? 0}${lost > 5 ? ` ⚠ ${DEVICE} à la peine` : ''}`,
       ])
     }
     read()

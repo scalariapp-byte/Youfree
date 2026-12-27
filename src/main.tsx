@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { Crash } from './components/Crash'
 import './lib/log'
+import { isMac } from './lib/nativeFetch'
 import { startAutoUpdate } from './lib/update'
 import { seedBlacklist } from './lib/topics'
 import { resumeSwitch } from './lib/profiles'
@@ -65,6 +66,8 @@ import('@capacitor/app').then(({ App: CapApp }) =>
     else CapApp.minimizeApp()
   }),
 ).catch(() => {})
+
+if (isMac) import('./lib/clavier').then((k) => k.startKeys())
 
 // Liens du widget (youtmusic://…) et sauvegarde automatique.
 import('./lib/device').then((d) => {

@@ -3,7 +3,7 @@
 // Les appels passent par l'API officielle YouTube Data v3.
 import { registerPlugin } from '@capacitor/core'
 import { useSyncExternalStore } from 'react'
-import { isNative } from './nativeFetch'
+import { isMac, isNative } from './nativeFetch'
 
 interface GooglePlugin {
   authorize(o: { interactive: boolean }): Promise<{ accessToken: string }>
@@ -73,7 +73,7 @@ async function freshCookie() {
   return fresh
 }
 // Même navigateur annoncé dans l'en-tête et dans la requête (avant : « Dalvik » d'un côté, un navigateur au hasard de l'autre).
-const UA = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? '140'}.0.0.0 Safari/537.36`
+const UA = isMac ? navigator.userAgent : `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${navigator.userAgent.match(/Chrome\/(\d+)/)?.[1] ?? '140'}.0.0.0 Safari/537.36`
 /** YouTube ne refuse pas une session inconnue : il répond « 200 », page vide, avec ce repère à 0. */
 export const seenAsStranger = (body: string) => /"key":\s*"logged_in",\s*"value":\s*"0"/.test(body)
 const authedFetch: typeof fetch = async (input, init) => {
@@ -273,7 +273,7 @@ export async function connectWeb() {
   // Sans chaîne précisée pendant la lecture de la liste.
   set({ name: 'Compte YouTube', avatar: '', channelId: '', mode: 'web' })
   const acc = await loadIdentities(before)
-  if (acc.expired) throw new Error('Google t’a connecté, mais YouTube n’a pas gardé la session. Réessaie ; si ça recommence, mets à jour « Android System WebView » dans le Play Store.')
+  if (acc.expired) throw new Error('Google t’a connecté, mais YouTube n’a pas gardé la session. Réessaie' + (isMac ? '.' : ' ; si ça recommence, mets à jour « Android System WebView » dans le Play Store.'))
   // Autre compte que le précédent : ses J'aime en attente ne partent pas sur celui-ci.
   if (before && before.channelId !== acc.channelId) (await import('./likes')).forgetLikes()
   // Le compte de l'appli porte le logo et la chaîne reliée, et récupère ses abonnements.
