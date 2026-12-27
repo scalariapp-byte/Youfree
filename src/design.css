@@ -2,21 +2,21 @@
    Une seule idée : l'image d'abord. Fond encre, aucun cadre autour du contenu, blanc = choisi,
    couleur du compte = une action ou une progression. Titres en Bricolage Grotesque, texte en Inter. */
 :root {
-  --bg: #111113; --bg-elev: #1b1b1e; --surface: #1b1b1e; --surface-2: #232327; --surface-3: #2f2f34;
-  --text: #f4f3f1; --muted: #a09fa6; --border: rgb(255 255 255 / .07); --hair: rgb(255 255 255 / .09);
-  --glass: rgb(17 17 19 / .9); --glass-border: transparent;
+  --bg: #0b1416; --bg-elev: #132124; --surface: #132124; --surface-2: #1c2d30; --surface-3: #293f42;
+  --text: #f4f3f1; --muted: #a4b9b9; --border: rgb(255 255 255 / .07); --hair: rgb(255 255 255 / .09);
+  --glass: rgb(11 20 22 / .9); --glass-border: transparent;
   --radius: 16px; --radius-sm: 12px; --top: 60px; --gap: 16px;
   --display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
   --shadow: 0 12px 40px rgb(0 0 0 / .4);
 }
 :root[data-theme='light'] {
-  --bg: #fbfaf8; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #f0eeeb; --surface-3: #e4e1dc;
+  --bg: #f4f8f6; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #e5efeb; --surface-3: #d6e5df;
   --text: #17161a; --muted: #67656d; --border: rgb(23 22 26 / .09); --hair: rgb(23 22 26 / .1);
   --glass: rgb(251 250 248 / .92); --glass-border: transparent; --shadow: 0 12px 40px rgb(23 22 26 / .14);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
-    --bg: #fbfaf8; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #f0eeeb; --surface-3: #e4e1dc;
+    --bg: #f4f8f6; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #e5efeb; --surface-3: #d6e5df;
     --text: #17161a; --muted: #67656d; --border: rgb(23 22 26 / .09); --hair: rgb(23 22 26 / .1);
     --glass: rgb(251 250 248 / .92); --glass-border: transparent; --shadow: 0 12px 40px rgb(23 22 26 / .14);
   }
@@ -227,7 +227,7 @@ html[data-videos] .immersive .tabbar.dock:not(.dock-hidden) { background: rgb(17
 .welcome { background: var(--bg); }
 .welcome-bg { display: none; }
 .welcome h1, .welcome h2 { font-family: var(--display); letter-spacing: -.03em; }
-.welcome-step { padding-top: 44px !important; }
+.welcome-step { justify-content: flex-start; padding: 18px 0; }
 .welcome .btn.big { box-shadow: none; }
 .google-web { box-shadow: none !important; margin-bottom: 14px; }
 .album img { box-shadow: none; }
@@ -286,3 +286,55 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .sync-job b { display: block; height: 100%; background: var(--accent); }
 .sync-job strong, .sync-job small { white-space: normal; }
 .confirm-box .warn { color: #ff6961; }
+
+/* Aurore — paysage commun à l'accueil et à la configuration. */
+.discovery, .welcome-logo {
+  background: linear-gradient(90deg, #082e30 0%, #082e30bc 32%, transparent 68%),
+    url('./aurore.svg') right center / auto 100% no-repeat, #082e30;
+  border-radius: 24px;
+  color: #fff8e9;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(18px, 5vw, 36px);
+}
+.discovery { min-height: clamp(136px, 31vw, 200px); margin-bottom: 20px; gap: 14px; }
+.discovery h1 { margin: 0; font: 750 clamp(2rem, 8vw, 3.2rem)/1 var(--display); letter-spacing: -.04em; }
+.discovery a { display: inline-flex; gap: 8px; align-items: center; min-height: 42px; padding: 0 16px; border-radius: 24px; color: #08332e; background: #d3f8e7; font-weight: 650; font-size: .9rem; }
+.welcome-logo { width: 100%; min-height: clamp(122px, 22dvh, 214px); filter: none; margin-top: auto; }
+.welcome-step > * { flex-shrink: 0; }
+.welcome-dots { gap: 4px; padding-right: 64px; min-height: 20px; align-items: center; justify-content: flex-start; width: min(100%,560px); margin-inline: auto; }
+.welcome-dots i { height: 5px; width: 12px; }
+.welcome .perks { width: 100%; margin-bottom: auto; }
+.welcome-nav > span:only-of-type + .btn { flex: 1; }
+.welcome-nav > span:empty { display: none; }
+.welcome-nav .btn { min-height: 48px; height: auto; padding-block: 10px; white-space: normal; }
+.welcome .grad, .perks svg { color: var(--text); -webkit-text-fill-color: currentColor; }
+.perks svg { background: var(--surface-3); padding: 7px; width: 34px; height: 34px; border-radius: 12px; }
+.perks li { padding: 9px 12px; font-size: .94rem; font-weight: 550; }
+:root { --tint: color-mix(in srgb, var(--accent) 15%, var(--surface)); }
+.app:not(.immersive) .tabbar.dock a.active svg, .sidebar a.active, .chip.on, .filter-opts .chip.on, .pill.on, .segmented button.on {
+  background: var(--tint); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.search, .search-fake.mobile-only, .music-search, .ms-search, .lib-tile, .music-bar, .pref, .perks li {
+  border: 1px solid var(--hair);
+}
+.music-bar { background: linear-gradient(110deg, var(--tint), var(--surface)); }
+.music-bar .play { background: var(--accent); color: var(--accent-text); }
+.lib-tile { min-width: 0; overflow-wrap: anywhere; }
+.section-head h2, .page-title { text-wrap: balance; }
+.card-title { font-weight: 650; }
+.app:not(.immersive) .tabbar.dock { border-top: 1px solid var(--hair); }
+:focus-visible, .search:focus-within { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (hover:hover) {
+  .discovery a:hover, .lib-tile:hover, .sheet-list button:hover { background: var(--text); color: var(--bg); }
+}
+@media (max-width: 370px) {
+  .lib-tiles { grid-template-columns: minmax(0,1fr); }
+  .welcome { padding-inline: 14px; }
+  .welcome-nav .btn { padding-inline: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome *, .page, .card, .tabbar.dock a svg { animation: none !important; transition: none !important; }
+}

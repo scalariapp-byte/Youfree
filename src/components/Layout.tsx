@@ -47,7 +47,7 @@ export function useTheme() {
     const mq = matchMedia('(prefers-color-scheme: dark)')
     const bar = () => {
       const dark = theme === 'dark' || (theme === 'system' && mq.matches)
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#111113' : '#fbfaf8')
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#0b1416' : '#f4f8f6')
     }
     bar()
     mq.addEventListener('change', bar)

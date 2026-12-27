@@ -77,7 +77,7 @@ function parseTakeout(csv: string) {
 }
 
 // Couleurs d'accentuation de macOS (+ l'ancien turquoise).
-const ACCENTS = ['#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#8e8e93', '#19c3ae']
+const ACCENTS = ['#60dfbc', '#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#8e8e93', '#19c3ae']
 
 function BlockedSection() {
   const list = useBlocked().filter((c) => !c.id.startsWith('topic:'))

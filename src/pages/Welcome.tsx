@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon'
 import { GoogleConnect } from '../components/GoogleAccount'
 
 const STEPS = 10
-const ACCENTS = ['#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#19c3ae']
+const ACCENTS = ['#60dfbc', '#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#19c3ae']
 
 /** Une ligne interrupteur. */
 function Sw({ on, set, label, hint }: { on: boolean; set: (v: boolean) => void; label: string; hint?: string }) {
@@ -19,7 +19,7 @@ function Sw({ on, set, label, hint }: { on: boolean; set: (v: boolean) => void; 
         <strong>{label}</strong>
         {hint && <small>{hint}</small>}
       </span>
-      <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+      <button role="switch" aria-checked={on} className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
     </div>
   )
 }
@@ -64,7 +64,7 @@ export function Welcome() {
           Passer
         </button>
       )}
-      <div className="welcome-dots">
+      <div className="welcome-dots" role="progressbar" aria-label="Configuration" aria-valuemin={1} aria-valuemax={seq.length} aria-valuenow={at + 1}>
         {seq.map((k, i) => (
           <i key={k} className={i === at ? 'on' : i < at ? 'done' : ''} />
         ))}
@@ -74,21 +74,21 @@ export function Welcome() {
         {step === 0 && (
           <>
             <div className="welcome-logo">
-              <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="96" height="96" alt="" />
+              <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="68" height="68" alt="" />
             </div>
             <h1>
               Bienvenue sur <span className="grad">Écrin</span>
             </h1>
-            <p className="lead">Tes vidéos, sans pub ni compte. Réglons l’essentiel en 30 secondes.</p>
+            <p className="lead">Choisis tes thèmes pour créer un accueil qui te ressemble.</p>
             <ul className="perks">
               <li style={{ ['--i' as string]: 0 }}>
-                <Icon name="check" /> Zéro publicité
+                <Icon name="trend" /> Explore les tendances
               </li>
               <li style={{ ['--i' as string]: 1 }}>
-                <Icon name="check" /> Aucune donnée envoyée à ton nom
+                <Icon name="history" /> Reprends tes vidéos où tu veux
               </li>
               <li style={{ ['--i' as string]: 2 }}>
-                <Icon name="check" /> Shorts, recherche instantanée, abonnements
+                <Icon name="music" /> Retrouve tes playlists hors ligne
               </li>
             </ul>
           </>
