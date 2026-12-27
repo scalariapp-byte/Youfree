@@ -69,14 +69,13 @@ async function playDirect(id: string, s: Streams, stale: () => boolean): Promise
   }
   if (localStorage.getItem('youfree:musicHls') === '1') await viaHls()
   const blob = localStorage.getItem('youfree:audioBlob') === '1'
-  if (!ok && !blob)
+  const viaUrl = async () => {
     for (const url of cands.slice(0, 2)) {
-      if (stale()) return ''
-      if (await tryPlay(url)) {
-        ok = true
-        break
-      }
+      if (ok || stale()) return
+      ok = await tryPlay(url)
     }
+  }
+  if (!blob) await viaUrl()
   if (stale()) return ''
   await viaHls()
   if (stale()) return ''
@@ -89,6 +88,12 @@ async function playDirect(id: string, s: Streams, stale: () => boolean): Promise
         ok = true
         localStorage.setItem('youfree:audioBlob', '1')
       }
+    }
+    if (stale()) return ''
+    // Téléchargement refusé alors qu'il marchait avant : l'adresse directe est réessayée, et le réglage gardé seulement s'il sert.
+    if (!ok && blob) {
+      await viaUrl()
+      if (ok && !stale()) localStorage.removeItem('youfree:audioBlob')
     }
   }
   return ok ? '' : cands.length ? `${cands.length} pistes audio refusées (${audio.error?.message || 'code ' + (audio.error?.code ?? '?')})` : 'aucune piste audio'
