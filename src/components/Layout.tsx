@@ -37,7 +37,7 @@ export function useTheme() {
     const st = document.documentElement.style
     st.setProperty('--accent', accent)
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16))
-    st.setProperty('--accent-text', 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#03201c' : '#ffffff')
+    st.setProperty('--accent-text', 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#191322' : '#ffffff')
     document.documentElement.dataset.density = density
   }, [accent, density])
   useEffect(() => {
@@ -47,7 +47,7 @@ export function useTheme() {
     const mq = matchMedia('(prefers-color-scheme: dark)')
     const bar = () => {
       const dark = theme === 'dark' || (theme === 'system' && mq.matches)
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#0b1416' : '#f4f8f6')
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#101019' : '#faf8f4')
     }
     bar()
     mq.addEventListener('change', bar)

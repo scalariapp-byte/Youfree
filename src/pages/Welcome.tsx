@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon'
 import { GoogleConnect } from '../components/GoogleAccount'
 
 const STEPS = 10
-const ACCENTS = ['#60dfbc', '#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#19c3ae']
+const ACCENTS = ['#ffb77a', '#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#19c3ae']
 
 /** Une ligne interrupteur. */
 function Sw({ on, set, label, hint }: { on: boolean; set: (v: boolean) => void; label: string; hint?: string }) {

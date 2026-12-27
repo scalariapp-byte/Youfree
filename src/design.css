@@ -2,21 +2,21 @@
    Une seule idée : l'image d'abord. Fond encre, aucun cadre autour du contenu, blanc = choisi,
    couleur du compte = une action ou une progression. Titres en Bricolage Grotesque, texte en Inter. */
 :root {
-  --bg: #0b1416; --bg-elev: #132124; --surface: #132124; --surface-2: #1c2d30; --surface-3: #293f42;
-  --text: #f4f3f1; --muted: #a4b9b9; --border: rgb(255 255 255 / .07); --hair: rgb(255 255 255 / .09);
-  --glass: rgb(11 20 22 / .9); --glass-border: transparent;
+  --bg: #101019; --bg-elev: #1b1b2a; --surface: #1b1b2a; --surface-2: #242439; --surface-3: #363651;
+  --text: #f4f3f1; --muted: #b8b7cd; --border: rgb(255 255 255 / .07); --hair: rgb(255 255 255 / .09);
+  --glass: rgb(16 16 25 / .9); --glass-border: transparent;
   --radius: 16px; --radius-sm: 12px; --top: 60px; --gap: 16px;
   --display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
   --shadow: 0 12px 40px rgb(0 0 0 / .4);
 }
 :root[data-theme='light'] {
-  --bg: #f4f8f6; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #e5efeb; --surface-3: #d6e5df;
+  --bg: #faf8f4; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #eeebf4; --surface-3: #e3dfec;
   --text: #17161a; --muted: #67656d; --border: rgb(23 22 26 / .09); --hair: rgb(23 22 26 / .1);
   --glass: rgb(251 250 248 / .92); --glass-border: transparent; --shadow: 0 12px 40px rgb(23 22 26 / .14);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
-    --bg: #f4f8f6; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #e5efeb; --surface-3: #d6e5df;
+    --bg: #faf8f4; --bg-elev: #ffffff; --surface: #ffffff; --surface-2: #eeebf4; --surface-3: #e3dfec;
     --text: #17161a; --muted: #67656d; --border: rgb(23 22 26 / .09); --hair: rgb(23 22 26 / .1);
     --glass: rgb(251 250 248 / .92); --glass-border: transparent; --shadow: 0 12px 40px rgb(23 22 26 / .14);
   }
@@ -289,8 +289,8 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 
 /* Aurore — paysage commun à l'accueil et à la configuration. */
 .discovery, .welcome-logo {
-  background: linear-gradient(90deg, #082e30 0%, #082e30bc 32%, transparent 68%),
-    url('./aurore.svg') right center / auto 100% no-repeat, #082e30;
+  background: linear-gradient(90deg, #19182f 0%, #19182fbc 32%, transparent 68%),
+    url('./solstice.svg') right center / auto 100% no-repeat, #19182f;
   border-radius: 24px;
   color: #fff8e9;
   display: flex;
@@ -301,7 +301,7 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 }
 .discovery { min-height: clamp(136px, 31vw, 200px); margin-bottom: 20px; gap: 14px; }
 .discovery h1 { margin: 0; font: 750 clamp(2rem, 8vw, 3.2rem)/1 var(--display); letter-spacing: -.04em; }
-.discovery a { display: inline-flex; gap: 8px; align-items: center; min-height: 42px; padding: 0 16px; border-radius: 24px; color: #08332e; background: #d3f8e7; font-weight: 650; font-size: .9rem; }
+.discovery a { display: inline-flex; gap: 8px; align-items: center; min-height: 42px; padding: 0 16px; border-radius: 24px; color: #301c27; background: #ffe1b9; font-weight: 650; font-size: .9rem; }
 .welcome-logo { width: 100%; min-height: clamp(122px, 22dvh, 214px); filter: none; margin-top: auto; }
 .welcome-step > * { flex-shrink: 0; }
 .welcome-dots { gap: 4px; padding-right: 64px; min-height: 20px; align-items: center; justify-content: flex-start; width: min(100%,560px); margin-inline: auto; }
@@ -449,3 +449,76 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 @media (max-width: 365px) {
   .ms-side .ms-tiles { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+/* Solstice — navigation, collections et commandes de lecture */
+.shortcuts {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: -8px 0 18px;
+}
+.shortcuts a {
+  display: flex; align-items: center; justify-content: center; min-height: 52px;
+  padding: 8px 2px; gap: 7px; color: var(--text); font-weight: 580;
+  background: var(--surface); border-radius: 16px; border: 1px solid var(--hair);
+  font-size: .88rem; overflow-wrap: anywhere;
+}
+.shortcuts svg { color: color-mix(in srgb,var(--accent) 56%,var(--text)); flex: none; }
+.shortcuts a:nth-child(2) svg { color: color-mix(in srgb,#ae82ff 65%,var(--text)); }
+.shortcuts a:last-child svg { color: color-mix(in srgb,#ef7098 65%,var(--text)); }
+.discovery h1 { font-weight: 800; }
+.discovery a { background: #ffe3c3; }
+.discovery, .welcome-logo { background-position: center,right center,center; }
+.page-heading { background: radial-gradient(ellipse at 92% 104%,var(--scene),transparent 74%),#211c33; }
+.scene-library { --scene: #196c66; }
+.page-heading, .discovery, .welcome-logo { box-shadow: inset 0 0 0 1px #ffffff18; }
+.topbar .logo-icon { border-radius: 12px; }
+.search, .music-search, .ms-search, .search-fake.mobile-only { background: var(--surface); border-radius: 16px; }
+.suggest { padding: 10px; border: 1px solid var(--hair); }
+.suggest li.sel { background: var(--tint); }
+.net-switch { padding: 4px; background: var(--surface); border-radius: 16px; }
+.net-switch button { background: transparent; border-radius: 12px; padding-inline: 5px; }
+.net-switch button.on { background: var(--surface-3); color: var(--text); }
+.app .net-switch button.on svg { color: color-mix(in srgb,var(--c) 72%,var(--text)); }
+.sidebar a.active, .chip.on, .filter-opts .chip.on, .segmented button.on { color: var(--accent-text); background: var(--accent); box-shadow: none; }
+.sidebar a.active svg { color: inherit; }
+.section-head h2, .lib-group h2, .music section > h2 { font: 720 1.32rem/1.2 var(--display); letter-spacing: -.025em; }
+.section-head a, .lib-sec .link { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--surface-3); }
+.grid > .card:not(.skeleton) { box-shadow: none; background: transparent; }
+.grid > .card .card-info { padding: 0 5px 8px; }
+.grid > .card .thumb { border-radius: var(--radius); }
+.thumb .badge { background: #100e20e6; }
+.thumb .badge.live { background: #b31f4d; }
+.short-card .short-info { background: linear-gradient(transparent,#0b071de8); }
+.lib-tiles { grid-template-columns: repeat(auto-fit,minmax(min(158px,100%),1fr)); }
+.lib-tiles .lib-tile { gap: 10px; min-height: 116px; padding: 14px; }
+.lib-tiles .lib-ico { width: 36px; height: 36px; }
+.lib-tiles .lib-tile:has(.lib-ico) { background: linear-gradient(125deg,var(--surface),var(--surface-2)); }
+.ms-side .ms-tiles { grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 8px; }
+.ms-side .ms-tile {
+  display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+  padding: 12px 14px; min-height: 68px; gap: 14px; text-align: left;
+}
+.ms-tile .ms-ico { width: 38px; height: 38px; flex-shrink: 0; border-radius: 14px; }
+.ms-tile .ms-ico svg { width: 21px; height: 21px; }
+.ms-side .ms-tile > span:last-child { font-size: .96rem; font-weight: 650; }
+.ms-tile small { display: block; color: var(--muted); font-size: .8rem; font-weight: 450; margin-top: 3px; }
+.ms-side .ms-tile.on { border-color: var(--accent); }
+.ms-side .ms-tile::after { content: ''; margin-left: auto; width: 7px; height: 7px; flex: none; border: solid var(--muted); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); }
+.artist-hero, .channel-head, .pl-hero { box-shadow: inset 0 0 0 1px var(--hair); }
+.watch .desc, .watch-queue, .comments-wrap .comments, .sheet, .info-sheet, .so-box { background-color: var(--bg-elev); }
+.watch-actions .pill { border: 1px solid var(--hair); }
+.short-actions { background: #161124bd; }
+.music-bar { background: linear-gradient(118deg,var(--surface-3),var(--surface)); }
+.music-bar .play, .np-controls .np-play { box-shadow: 0 4px 20px color-mix(in srgb,var(--accent) 22%,transparent); }
+.np-cover { border-radius: 20px; }
+.now-playing { background: radial-gradient(ellipse at 50% 12%,color-mix(in srgb,#9a60ac 28%,var(--bg)),var(--bg) 67%); }
+.track.on { box-shadow: inset 3px 0 var(--accent); }
+@media (max-width: 600px) {
+  .shortcuts a { flex-direction: column; font-size: .8rem; min-height: 66px; }
+  .app:not(.immersive) .tabbar.dock a.active svg { border-radius: 13px; width: 48px; }
+}
+@media (max-width: 359px) {
+  .lib-tiles .lib-tile { flex-direction: row; align-items: center; min-height: 68px; padding-right: 32px; }
+}
+@media (hover:hover) {
+  .shortcuts a:hover, .ms-side .ms-tile:hover, .lib-tiles .lib-tile:hover { background: var(--surface-3); }
+}
+:root[data-radius='square'] :is(.shortcuts a,.ms-side .ms-tile,.grid > .card .thumb,.net-switch,.net-switch button) { border-radius: 4px; }

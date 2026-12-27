@@ -182,11 +182,16 @@ export function Home() {
   const shown = order.map((k) => blocks[k]).filter(Boolean)
   return (
     <div className="page home">
-      <NetSwitch at="youtube" />
       <header className="discovery">
-        <h1>Pour toi</h1>
+        <h1>À la une</h1>
         <Link to="/trending"><Icon name="trend" size={18} /> Tendances</Link>
       </header>
+      <nav className="shortcuts" aria-label="Accès rapide">
+        <Link to="/library?tab=history"><Icon name="history" size={19} /> Historique</Link>
+        <Link to="/library?tab=later"><Icon name="clock" size={19} /> Plus tard</Link>
+        <Link to="/library?tab=playlists"><Icon name="music" size={19} /> Playlists</Link>
+      </nav>
+      <NetSwitch at="youtube" />
       {settings.interests.length > 0 && (
         <div className="chips home-chips">
           <button aria-pressed={!cat} className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>

@@ -114,7 +114,7 @@ const DEFAULT_SETTINGS: Settings = {
   interests: [],
   onboarded: false,
   theme: 'dark',
-  accent: '#60dfbc',
+  accent: '#ffb77a',
   density: 'comfort',
   sections: { continue: true, shorts: true, subs: true, popular: true },
   autoNext: false,
