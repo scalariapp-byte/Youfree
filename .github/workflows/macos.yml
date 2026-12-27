@@ -44,7 +44,11 @@ jobs:
         env:
           BUILD: ${{ github.run_number }}
         run: |
-          NOTES="$(git log -1 --pretty=%s)" node -e "require('fs').writeFileSync('macos/sortie/version.json', JSON.stringify({ build: Number(process.env.BUILD), notes: process.env.NOTES }))"
+          NOTES="$(git log -1 --pretty=%s)" node -e "require('fs').writeFileSync('macos/sortie/version.json', JSON.stringify({ build: Number(process.env.BUILD), notes: process.env.NOTES, size: require('fs').statSync('macos/sortie/Ecrin-mac.dmg').size, sha256: require('crypto').createHash('sha256').update(require('fs').readFileSync('macos/sortie/Ecrin-mac.dmg')).digest('hex') }))"
+      - name: Essai de la mise à jour en un clic, sur ce Mac
+        working-directory: macos
+        timeout-minutes: 5
+        run: node test/maj.mjs sortie/mac-universal/Ecrin.app sortie/Ecrin-mac.dmg sortie/version.json
       - uses: actions/upload-artifact@v4
         with:
           name: ecrin-mac

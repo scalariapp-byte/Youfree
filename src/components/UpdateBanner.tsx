@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { APK, BUILD, useUpdate } from '../lib/update'
+import { BUILD, useUpdate } from '../lib/update'
+import { UpdateButton } from './UpdateButton'
 
 /** Bannière : nouvelle version disponible, ou confirmation après mise à jour. */
 export function UpdateBanner() {
@@ -25,9 +26,7 @@ export function UpdateBanner() {
             Version {u.latest} (tu as la {BUILD}){u.notes ? ` · ${u.notes}` : ''}
           </small>
         </div>
-        <a className="btn small" href={APK}>
-          Mettre à jour
-        </a>
+        <UpdateButton label="Mettre à jour" />
         <button className="icon-btn small" onClick={() => setHidden(u.latest)} aria-label="Plus tard">
           ✕
         </button>

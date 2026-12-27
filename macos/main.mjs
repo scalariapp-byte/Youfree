@@ -8,6 +8,7 @@ import * as http from './http.mjs'
 import * as fichiers from './fichiers.mjs'
 import * as comptes from './comptes.mjs'
 import * as reseaux from './reseaux.mjs'
+import * as maj from './maj.mjs'
 
 const APP = 'ecrin://app'
 const PAGE = `${APP}/index.html`
@@ -123,6 +124,7 @@ const plugins = {
     },
     remove: ({ id }) => comptes.remove(id),
   },
+  Maj: { install: () => maj.update((p) => emit('Maj', 'progress', p)) },
   Social: reseaux.plugin(() => win, (net) => emit('Social', 'fail', { net })),
 }
 

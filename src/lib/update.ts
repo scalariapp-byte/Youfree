@@ -1,7 +1,9 @@
 // Vérification des mises à jour : automatique (si activée) ou manuelle depuis les paramètres.
 import { useSyncExternalStore } from 'react'
+import { registerPlugin } from '@capacitor/core'
 import { localFetch, isMac, isNative } from './nativeFetch'
 import { getSettings } from './storage'
+import { toast } from './toast'
 
 export const BUILD = Number(import.meta.env.VITE_BUILD ?? 0)
 const TAG = isMac ? 'macos-latest' : 'android-latest'
@@ -10,7 +12,7 @@ const FILES = `https://github.com/scalariapp-byte/Youfree/releases/download/${TA
 /** Fichier d'installation de cet appareil. */
 export const APK = `${FILES}/${isMac ? 'Ecrin-mac.dmg' : 'youfree.apk'}`
 
-let state = { latest: 0, notes: '', checking: false, checkedAt: 0, error: '' }
+let state = { latest: 0, notes: '', checking: false, checkedAt: 0, error: '', step: '', failed: false }
 const subs = new Set<() => void>()
 const set = (p: Partial<typeof state>) => ((state = { ...state, ...p }), subs.forEach((f) => f()))
 export const useUpdate = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state)
@@ -39,6 +41,28 @@ export async function checkUpdate() {
     set({ error: 'Vérification impossible (réseau)' })
   } finally {
     set({ checking: false })
+  }
+}
+
+type MajPlugin = {
+  install(): Promise<{ build: number }>
+  addListener(e: 'progress', f: (p: { step: 'download' | 'install'; percent: number }) => void): Promise<{ remove(): Promise<void> }>
+}
+const Maj = registerPlugin<MajPlugin>('Maj')
+
+/** Mac : télécharge, remplace l'appli et la relance (macos/maj.mjs). */
+export async function installUpdate() {
+  if (state.step) return
+  set({ step: 'Préparation…', failed: false })
+  const heard = await Maj.addListener('progress', (p) => set({ step: p.step === 'download' ? `${p.percent} %` : 'Installation…' }))
+  try {
+    await Maj.install()
+    set({ step: 'Redémarrage…' })
+  } catch (e) {
+    set({ step: '', failed: true })
+    toast((e as Error)?.message || 'Mise à jour impossible')
+  } finally {
+    void heard.remove()
   }
 }
 

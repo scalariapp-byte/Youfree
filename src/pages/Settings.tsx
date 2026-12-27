@@ -3,7 +3,7 @@ import { useState, type ChangeEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { askPermission } from '../lib/notify'
-import { APK, BUILD, checkUpdate, useUpdate } from '../lib/update'
+import { BUILD, checkUpdate, useUpdate } from '../lib/update'
 import { copyReport, sendReport } from '../lib/report'
 import { clearLog } from '../lib/log'
 import { getSettings, exportAll, importAll, importLocalSubs, saveSettings, toggleBlock, useBlocked, useLocalSubs, useSettings } from '../lib/storage'
@@ -12,6 +12,7 @@ import { LANGS } from '../lib/i18n'
 import { DEVICE, isMac, isNative } from '../lib/nativeFetch'
 import { ago } from '../lib/format'
 import { Icon } from '../components/Icon'
+import { UpdateButton } from '../components/UpdateButton'
 import { InterestPicker } from '../components/InterestPicker'
 import { TopicsSection } from '../components/TopicBlock'
 import { GooglePane } from '../components/GoogleAccount'
@@ -119,9 +120,7 @@ function UpdatePane() {
           </small>
         </span>
         {u.latest > BUILD ? (
-          <a className="btn small" href={APK}>
-            Installer
-          </a>
+          <UpdateButton label="Installer" />
         ) : (
           <button className="btn small ghost" disabled={u.checking} onClick={checkUpdate}>
             Vérifier

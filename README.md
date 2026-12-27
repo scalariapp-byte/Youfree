@@ -10,7 +10,9 @@ Application Android au style macOS pour regarder YouTube **sans pub, sans compte
 
 1. Ouvre le fichier et glisse Ecrin dans Applications.
 2. Lance Ecrin. macOS le bloque, car l'appli n'est pas signée par un compte développeur Apple (payant) : ferme le message.
-3. Réglages Système › Confidentialité et sécurité, tout en bas : « Ouvrir quand même ». Une seule fois par version installée.
+3. Réglages Système › Confidentialité et sécurité, tout en bas : « Ouvrir quand même ». 
+
+**Mises à jour** : quand la bannière « Nouvelle version disponible » apparaît, « Mettre à jour » télécharge, vérifie et remplace l'appli, puis la relance. Si macOS refuse le remplacement, le bouton devient « Télécharger » : installe alors le fichier comme la première fois.
 
 Même interface que sur Android. Différences : fermer la fenêtre laisse la musique jouer (⌘Q pour quitter), les fichiers vont dans Téléchargements/Ecrin et Musique/Ecrin, le partage passe par le menu de macOS. Absents sur Mac : diffusion TV, reconnaissance au son, bouton micro (la dictée de macOS le remplace), widget.
 
