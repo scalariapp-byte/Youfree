@@ -14,7 +14,7 @@ export function usePages(key: string, first: Page | undefined, load: (next: stri
     if (!next) return
     const r = await load(next)
     if (now.current !== key) return
-    setExtra((e) => ({ key, videos: [...(e.key === key ? e.videos : []), ...r.videos], next: r.next ?? '' }))
+    setExtra((e) => ({ key, videos: [...(e.key === key ? e.videos : []), ...r.videos], next: r.next && r.next !== next ? r.next : '' }))
   }
   const videos = [...new Map([...(first?.videos ?? []), ...mine.videos].map((v) => [v.id, v])).values()]
   return { videos, next, more }

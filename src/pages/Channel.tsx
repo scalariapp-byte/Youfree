@@ -145,7 +145,7 @@ export function Channel() {
               <VideoCard key={v.id} video={{ ...v, channelAvatar: v.channelAvatar ?? c?.thumbnail }} />
             ))}
           </VideoGrid>
-          <Infinite hasMore={!!pages.next} onMore={pages.more} />
+          <Infinite key={id} hasMore={!!pages.next} onMore={pages.more} />
         </>
       )}
     </div>

@@ -34,7 +34,7 @@ export function Trending() {
               <VideoCard key={v.id} video={v} />
             ))}
           </VideoGrid>
-          <Infinite hasMore={!!next} onMore={more} />
+          <Infinite key={settings.lang + settings.region} hasMore={!!next} onMore={more} />
         </>
       )}
     </div>

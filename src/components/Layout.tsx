@@ -58,7 +58,8 @@ export function useTheme() {
 const RECENT = 'youfree:recentSearches'
 const getRecent = (): string[] => {
   try {
-    return JSON.parse(localStorage.getItem(RECENT) || '[]')
+    const entries = JSON.parse(localStorage.getItem(RECENT) || '[]')
+    return Array.isArray(entries) ? entries.filter((v): v is string => typeof v === 'string' && !!v.trim()).slice(0, 12) : []
   } catch {
     return []
   }
@@ -90,7 +91,8 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   // Suggestions pendant la frappe (anti-rebond 120 ms).
   useEffect(() => {
     setSel(-1)
-    if (!q.trim()) return setSugg([])
+    setSugg([])
+    if (!q.trim()) return
     let ok = true // réponse arrivée après une autre frappe : ignorée
     const t = setTimeout(() => suggest(q).then((l) => ok && setSugg([...new Set(l)]), () => ok && setSugg([])), 120)
     // Recherche lancée en avance : à la validation, les résultats sont déjà là.
@@ -115,7 +117,7 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   const list = q.trim() ? [...getRecent().filter((r) => r.toLowerCase().startsWith(q.toLowerCase()) && r !== q).slice(0, 3), ...sugg.filter((x) => x !== q)].slice(0, 10) : getRecent()
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    go(sel >= 0 ? list[sel] : q)
+    go(list[sel] ?? q)
   }
   return (
     <form className="search" onSubmit={submit} role="search">
@@ -193,7 +195,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const asked = pathname === '/search' ? (new URLSearchParams(search).get('q') ?? '') : ''
   const immersive = pathname.startsWith('/shorts')
   const { tabs } = useSettings()
-  const nav = [NAV[0], ...tabs.map((t) => NAV.find((n) => n.to === t)).filter((n): n is (typeof NAV)[number] => !!n && n.to !== '/')].filter((n) => showShorts || n.to !== '/shorts')
+  const nav = [NAV[0], ...[...new Set(tabs)].map((t) => NAV.find((n) => n.to === t)).filter((n): n is (typeof NAV)[number] => !!n && n.to !== '/')].filter((n) => showShorts || n.to !== '/shorts')
 
   useEffect(() => setSearching(false), [pathname])
   // Shorts : Dock caché ; un glissement vers le haut depuis le bas de l'écran l'affiche quelques secondes.

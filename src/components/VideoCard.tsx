@@ -1,3 +1,4 @@
+import { ShortThumbnail } from '../components/ShortThumbnail'
 import { Children, memo, useState } from 'react'
 import { VideoMenu } from './VideoActions'
 import { Link } from 'react-router-dom'
@@ -146,7 +147,7 @@ export function Skeletons({ n = 12 }: { n?: number }) {
 export function ShortCard({ video, list }: { video: Video; list?: Video[] }) {
   return (
     <Link to={`/shorts?v=${video.id}`} state={{ list }} className="short-card">
-      <img src={video.thumbnail || undefined} alt="" loading="lazy" onError={(e) => ((e.currentTarget.src = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`))} />
+      <ShortThumbnail id={video.id} thumbnail={video.thumbnail} />
       <span className="short-info">
         <span className="short-title">
           <Tr text={decode(video.title)} />
