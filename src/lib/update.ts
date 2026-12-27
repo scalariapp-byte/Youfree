@@ -1,18 +1,21 @@
 // Vérification des mises à jour : automatique (si activée) ou manuelle depuis les paramètres.
 import { useSyncExternalStore } from 'react'
-import { localFetch, isNative } from './nativeFetch'
+import { localFetch, isMac, isNative } from './nativeFetch'
 import { getSettings } from './storage'
 
 export const BUILD = Number(import.meta.env.VITE_BUILD ?? 0)
-const API = 'https://api.github.com/repos/scalariapp-byte/Youfree/releases/tags/android-latest'
-export const APK = 'https://github.com/scalariapp-byte/Youfree/releases/download/android-latest/youfree.apk'
+const TAG = isMac ? 'macos-latest' : 'android-latest'
+const API = `https://api.github.com/repos/scalariapp-byte/Youfree/releases/tags/${TAG}`
+const FILES = `https://github.com/scalariapp-byte/Youfree/releases/download/${TAG}`
+/** Fichier d'installation de cet appareil. */
+export const APK = `${FILES}/${isMac ? 'Ecrin-mac.dmg' : 'youfree.apk'}`
 
 let state = { latest: 0, notes: '', checking: false, checkedAt: 0, error: '' }
 const subs = new Set<() => void>()
 const set = (p: Partial<typeof state>) => ((state = { ...state, ...p }), subs.forEach((f) => f()))
 export const useUpdate = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state)
 
-const VERSION = 'https://github.com/scalariapp-byte/Youfree/releases/download/android-latest/version.json'
+const VERSION = `${FILES}/version.json`
 
 export async function checkUpdate() {
   if (!isNative()) return set({ error: 'Disponible dans l’application Android' })

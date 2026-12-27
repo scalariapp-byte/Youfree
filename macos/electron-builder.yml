@@ -1,0 +1,35 @@
+appId: app.youfree.mac
+productName: Ecrin
+artifactName: Ecrin-mac.${ext}
+directories:
+  output: sortie
+files:
+  - '*.mjs'
+  - '*.cjs'
+  - barre.html
+  - barre.js
+  - package.json
+  - from: ../dist
+    to: dist-web
+  - from: ../android/app/src/main/res/raw
+    to: raw
+electronLanguages: [fr, en]
+protocols:
+  - name: Écrin
+    schemes: [youtmusic]
+mac:
+  target:
+    # Un seul fichier pour les Mac Apple Silicon (M1 et suivants) et Intel.
+    - target: dmg
+      arch: universal
+  icon: icone.png
+  category: public.app-category.video
+  # Pas de compte développeur Apple : signature locale, l'appli se lance après une autorisation (voir README).
+  identity: '-'
+  hardenedRuntime: false
+  notarize: false
+  extendInfo:
+    CFBundleDisplayName: Écrin
+    NSDownloadsFolderUsageDescription: Écrin enregistre ici tes vidéos et tes sauvegardes.
+dmg:
+  title: Écrin

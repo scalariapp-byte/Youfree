@@ -1,11 +1,14 @@
 // Recherche vocale : dictée native d'Android, ou reconnaissance vocale du navigateur.
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import { isMac } from './nativeFetch'
 
 const Native = registerPlugin<{ listen(o: { lang?: string; prompt?: string }): Promise<{ text: string }> }>('VoiceSearch')
 
 type SR = { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onerror: (e: { error: string }) => void; onend: () => void; start(): void }
 
 export function voiceAvailable() {
+  // Sur Mac, la dictée du système (touche micro) marche dans tous les champs.
+  if (isMac) return false
   const w = window as unknown as Record<string, unknown>
   return Capacitor.isNativePlatform() || !!(w.SpeechRecognition || w.webkitSpeechRecognition)
 }

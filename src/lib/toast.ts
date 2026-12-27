@@ -21,6 +21,6 @@ export async function copyText(text: string, ok = 'Copié') {
       /* refusé */
     }
     t.remove()
-    toast(done ? ok : 'Copie refusée par le téléphone')
+    toast(done ? ok : 'Copie refusée')
   }
 }

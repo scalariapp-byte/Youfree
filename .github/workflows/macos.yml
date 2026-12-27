@@ -1,0 +1,80 @@
+name: Construire l'appli macOS
+
+on:
+  push:
+    branches: [main, ccr-fc9f6980-dm8omf, macos]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            macos/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_BUILD: ${{ github.run_number }}
+      - run: npm ci
+        working-directory: macos
+      - run: npm run dist -- -c.buildVersion=${{ github.run_number }}
+        working-directory: macos
+      - name: Essai de l'appli construite, sur ce Mac
+        working-directory: macos
+        timeout-minutes: 3
+        run: |
+          codesign --verify --deep --strict sortie/mac-universal/Ecrin.app
+          node test/essai.mjs "$PWD/sortie/mac-universal/Ecrin.app/Contents/MacOS/Ecrin"
+      - name: Fichier de version
+        env:
+          BUILD: ${{ github.run_number }}
+        run: |
+          NOTES="$(git log -1 --pretty=%s)" node -e "require('fs').writeFileSync('macos/sortie/version.json', JSON.stringify({ build: Number(process.env.BUILD), notes: process.env.NOTES }))"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecrin-mac
+          path: |
+            macos/sortie/Ecrin-mac.dmg
+            macos/sortie/version.json
+
+  # Seule cette étape peut écrire dans le dépôt : elle n'exécute aucun paquet externe.
+  publier:
+    needs: dmg
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ecrin-mac
+      - name: Publier dans la release « macos-latest »
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          {
+            echo "build $BUILD"
+            echo "Nouveautés : $(jq -r .notes version.json)"
+            echo "Construit depuis $GITHUB_SHA. Installation : voir « Sur Mac » dans le README."
+          } > notes.md
+          gh release view macos-latest > /dev/null 2>&1 || gh release create macos-latest --prerelease --target "$GITHUB_SHA" --title "Écrin macOS (dernière version)" --notes-file notes.md
+          # L'appli d'abord, puis le fichier de version : personne n'est prévenu avant qu'elle soit prête.
+          gh release upload macos-latest Ecrin-mac.dmg --clobber
+          gh release upload macos-latest version.json --clobber
+          gh release edit macos-latest --prerelease --title "Écrin macOS (dernière version)" --notes-file notes.md

@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { registerPlugin } from '@capacitor/core'
 import { getSettings, type PlaylistTrack } from './storage'
 import { toast } from './toast'
+import { DEVICE } from './nativeFetch'
 
 interface FilesPlugin {
   saveAudio(o: { job: string; data: string; first: boolean; last: boolean; mime?: string; title?: string; artist?: string }): Promise<{ uri?: string }>
@@ -113,7 +114,7 @@ export async function copyAll(list: PlaylistTrack[], blobOf: (id: string) => Pro
       } catch (e) {
         error = (e as Error).message
         if (/ENOSPC|space/i.test(error)) {
-          error = 'mémoire du téléphone pleine'
+          error = `mémoire du ${DEVICE} pleine`
           break
         }
       }

@@ -1,3 +1,4 @@
+import { isMac } from '../lib/nativeFetch'
 import { VideoExtras } from '../components/VideoExtras'
 import { getMini, setMini } from '../components/MiniVideo'
 import { dislikes, seekTo } from '../lib/extras'
@@ -220,7 +221,7 @@ export function Watch() {
                       <Icon name="music" size={18} /> Musique
                     </button>
                   )
-                  if (k === 'cast') return (
+                  if (k === 'cast') return isMac ? null : (
                     <button
                       key={k}
                       className="pill"

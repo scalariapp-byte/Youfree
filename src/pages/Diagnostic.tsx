@@ -3,7 +3,7 @@
 import { copyText } from '../lib/toast'
 import { useState } from 'react'
 import { Capacitor } from '@capacitor/core'
-import { localFetch, canUseLocal, isNative } from '../lib/nativeFetch'
+import { DEVICE, localFetch, canUseLocal, isNative } from '../lib/nativeFetch'
 import { getHistory, getSettings } from '../lib/storage'
 import { netCap } from '../lib/net'
 import { getLog } from '../lib/log'
@@ -260,7 +260,7 @@ async function qualityDiag(step: StepFn, id: string) {
       cap < 720 ? '⚠ la connexion fait baisser la qualité de départ' : '✓ pas de bridage par la connexion',
     ].join('\n'),
   )
-  await step('Qualité vidéo : décodeurs du téléphone', async () => {
+  await step(`Qualité vidéo : décodeurs du ${DEVICE}`, async () => {
     const codecs: [string, string][] = [
       ['H.264 1080p', 'video/mp4; codecs="avc1.640028"'],
       ['VP9', 'video/webm; codecs="vp9"'],

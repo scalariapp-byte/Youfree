@@ -9,7 +9,7 @@ import { clearLog } from '../lib/log'
 import { getSettings, exportAll, importAll, importLocalSubs, saveSettings, toggleBlock, useBlocked, useLocalSubs, useSettings } from '../lib/storage'
 import { canUseLocal } from '../lib/nativeFetch'
 import { LANGS } from '../lib/i18n'
-import { isNative } from '../lib/nativeFetch'
+import { DEVICE, isMac, isNative } from '../lib/nativeFetch'
 import { ago } from '../lib/format'
 import { Icon } from '../components/Icon'
 import { InterestPicker } from '../components/InterestPicker'
@@ -130,7 +130,7 @@ function UpdatePane() {
       </div>
       <Toggle on={s.autoUpdate} set={(v) => saveSettings({ autoUpdate: v })} label="Vérifier automatiquement" hint="Au lancement, au retour dans l’appli et toutes les 30 min" />
       <label>Signaler un problème</label>
-      <p className="muted">Le rapport contient la version, ton téléphone, quelques réglages et le journal des dernières actions (erreurs, lectures, son). Aucune donnée personnelle.</p>
+      <p className="muted">Le rapport contient la version, ton {DEVICE}, quelques réglages et le journal des dernières actions (erreurs, lectures, son). Aucune donnée personnelle.</p>
       <div className="row-btns">
         <button className="btn" onClick={sendReport}>
           <Icon name="share" size={16} /> Envoyer le rapport
@@ -561,6 +561,8 @@ export function Settings() {
 
           {pane === 'play' && (
             <>
+              {!isMac && (
+              <>
               <label>Plein écran : tourner l’écran</label>
               <Choice value={s.rotateMode} set={(v) => saveSettings({ rotateMode: v })} options={[['button', 'Bouton'], ['auto', 'Automatique'], ['off', 'Jamais']]} />
               <p className="muted small-hint">
@@ -577,6 +579,8 @@ export function Settings() {
                   <label>Place du bouton</label>
                   <Choice value={s.rotatePos} set={(v) => saveSettings({ rotatePos: v })} options={[['tl', '↖ Haut gauche'], ['tr', '↗ Haut droite'], ['bl', '↙ Bas gauche'], ['br', '↘ Bas droite']]} />
                 </>
+              )}
+              </>
               )}
               <label>Lecteur</label>
               <Choice
@@ -607,7 +611,11 @@ export function Settings() {
                   })}
                 </div>
               )}
-              <p className="muted small-hint">Gestes : double toucher à gauche/droite = −10 s/+10 s · glisser à gauche = luminosité, à droite = volume · appui long = 2× · pincer = remplir l’écran.</p>
+              <p className="muted small-hint">
+                {isMac
+                  ? 'Clavier : espace = lecture/pause · ← → = 10 s · ↑ ↓ = volume · F = plein écran · M = couper le son · Échap = fermer.'
+                  : 'Gestes : double toucher à gauche/droite = −10 s/+10 s · glisser à gauche = luminosité, à droite = volume · appui long = 2× · pincer = remplir l’écran.'}
+              </p>
               <label>Langue de la vidéo (doublages)</label>
               <p className="muted small-hint">Quand le créateur a ajouté une version française (comme MrBeast), elle est choisie automatiquement. Les autres langues sont dans ⚙ du lecteur → Langue audio.</p>
               <Toggle on={!!s.autoDubAI} set={(v) => saveSettings({ autoDubAI: v })} label="Doublage automatique (IA) si pas de VF" hint="Utilise la traduction vocale générée par YouTube quand il n’existe pas de version française humaine" />
@@ -739,7 +747,7 @@ function UninstallButton() {
               ? 'Recherche des fichiers…'
               : info.count
                 ? `${info.count} fichier(s) téléchargé(s) (${mb(info.bytes)}) : vidéos, musiques et sauvegardes dans ${getSettings().folderLabel || 'Téléchargements/Ecrin'}.`
-                : 'Aucun fichier téléchargé trouvé dans le téléphone.'}
+                : `Aucun fichier téléchargé trouvé dans le ${DEVICE}.`}
           </p>
           <button className="btn danger" disabled={busy} onClick={() => go(true)}>
             <Icon name="block" size={18} /> Tout supprimer et désinstaller
@@ -786,7 +794,7 @@ function ResetPane() {
     <>
       <p>L’appli redevient comme au premier lancement : écran de bienvenue, centres d’intérêt à choisir, réglages par défaut.</p>
       <p className="muted small-hint">Sont effacés : abonnements, historique, J’aime, Plus tard, playlists, musique hors ligne, chaînes masquées, compte Google connecté, disposition personnalisée et tous les réglages.</p>
-      {isNative() && <Toggle on={files} set={setFiles} label="Supprimer aussi les vidéos téléchargées" hint="Fichiers du dossier Ecrin (sinon ils restent dans le téléphone)" />}
+      {isNative() && <Toggle on={files} set={setFiles} label="Supprimer aussi les vidéos téléchargées" hint={`Fichiers du dossier Ecrin (sinon ils restent dans le ${DEVICE})`} />}
       <button className="btn danger" disabled={busy} onClick={reset}>
         <Icon name="refresh" size={18} /> {busy ? 'Réinitialisation…' : 'Réinitialiser l’appli'}
       </button>

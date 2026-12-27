@@ -1,3 +1,4 @@
+import { DEVICE } from '../lib/nativeFetch'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
@@ -254,7 +255,7 @@ export function Library() {
           </VideoGrid>
         </section>
       )}
-      {!history.length && !seenShorts.length && <p className="muted">Ce que tu regardes apparaîtra ici. Tout reste sur ton téléphone.</p>}
+      {!history.length && !seenShorts.length && <p className="muted">Ce que tu regardes apparaîtra ici. Tout reste sur ton {DEVICE}.</p>}
     </div>
   )
 }
