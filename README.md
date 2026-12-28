@@ -1,34 +1,63 @@
+<div align="center">
+
+<img src="public/favicon.svg" width="96" alt="Logo d'Écrin">
+
 # Écrin
 
-Application Android au style macOS pour regarder YouTube **sans pub, sans compte, sans clé** : le téléphone interroge YouTube et lit les flux lui-même. Aucun serveur intermédiaire.
+**YouTube sans pub, et ta musique dans la même appli.**
 
-**Télécharger** : [youfree.apk](https://github.com/scalariapp-byte/Youfree/releases/download/android-latest/youfree.apk) (publié automatiquement à chaque modification ; l'appli signale les nouvelles versions à l'ouverture).
+[Télécharger pour Android](https://github.com/scalariapp-byte/Youfree/releases/download/android-latest/youfree.apk) · [Télécharger pour Mac](https://github.com/scalariapp-byte/Youfree/releases/download/macos-latest/Ecrin-mac.dmg) · [Nouveautés](https://github.com/scalariapp-byte/Youfree/releases)
 
-## Fonctionnalités
+</div>
 
-- Lecteur sans pub (flux lus directement, choix de qualité), repli sur le lecteur intégré si besoin.
-- Accueil par thèmes, nouveautés des abonnements dans l'ordre chronologique, pas de jeux.
-- Shorts : lecteur vertical à défilement, étagères, onglet par chaîne.
-- Recherche : suggestions, historique, filtres (date, durée, popularité), scroll infini.
-- Affichage instantané (cache), préchargement au toucher, pages chargées à la demande.
-- Abonnements, historique avec reprise, « Plus tard », import Google Takeout, sauvegarde JSON.
-- Diagnostic intégré (Réglages → Diagnostic).
+> Écrin s'appelait Youfree : le dépôt et le fichier APK gardent l'ancien nom.
 
-## Fonctionnement
+## Ce que ça fait
 
-Un navigateur ne peut pas interroger youtube.com (CORS). Dans l'app, les requêtes passent par la couche HTTP native du téléphone (Capacitor) et l'API interne de YouTube (InnerTube, via [youtubei.js](https://github.com/LuanRT/YouTube.js)), comme NewPipe ou FreeTube.
+| | |
+|---|---|
+| **Vidéos** | Lecture sans pub, choix de la qualité, mini-lecteur, minuterie, passages sponsorisés sautés (SponsorBlock). |
+| **Shorts** | Défilement vertical en plein écran, avec des boutons à placer où tu veux. |
+| **Musique** | Lecture en arrière-plan, playlists, écoute hors ligne, paroles, import depuis Spotify et YouTube. |
+| **Filtres** | Masque au choix les vidéos faites par IA, les titres putaclics, la politique ou les autres langues. |
+| **Compte YouTube** (facultatif) | Abonnements, J'aime, « Plus tard » et playlists synchronisés, réponses aux commentaires. |
+| **Réseaux** (facultatif) | TikTok, Instagram et Facebook ouverts dans l'appli, avec ton propre compte. |
 
-Limites : API non documentée (une mise à jour de YouTube peut casser une fonction jusqu'à correction) ; usage contraire aux conditions d'utilisation de YouTube ; la page « Tendances » n'existant plus côté YouTube, l'onglet montre les vidéos populaires de la semaine par thème.
+L'appli marche sans compte. Le téléphone interroge YouTube lui-même : aucun serveur intermédiaire.
+
+## Installer
+
+**Android 7 ou plus** : télécharge [youfree.apk](https://github.com/scalariapp-byte/Youfree/releases/download/android-latest/youfree.apk), ouvre-le et autorise l'installation. L'appli signale les nouvelles versions.
+
+**Mac (Apple Silicon et Intel)** :
+
+1. Ouvre [Ecrin-mac.dmg](https://github.com/scalariapp-byte/Youfree/releases/download/macos-latest/Ecrin-mac.dmg) et glisse Ecrin dans Applications.
+2. Lance Ecrin. macOS le bloque, car l'appli n'est pas signée par un compte développeur Apple : ferme le message.
+3. Va dans **Réglages Système → Confidentialité et sécurité**, tout en bas, puis **Ouvrir quand même**.
+
+## À savoir
+
+- Écrin utilise l'accès interne de YouTube, qui n'est pas documenté. Une modification de leur côté peut casser une fonction jusqu'à la mise à jour suivante.
+- Cet usage est contraire aux conditions d'utilisation de YouTube.
+- Un problème de lecture ? **Réglages → Diagnostic** montre ce qui bloque.
 
 ## Développement
 
 ```bash
 npm install
-npm run dev          # sur ordinateur, via le proxy de développement Vite (/__yt)
+npm run dev                               # sur ordinateur, avec le proxy de développement
 npm run build && npx cap sync android
-cd android && ./gradlew assembleRelease   # JDK 21 + Android SDK
+cd android && ./gradlew assembleRelease   # JDK 21 et Android SDK
 ```
 
-La clé de signature `android/app/youfree-test.keystore` est volontairement publique (APK de test, mises à jour installables par-dessus). Pour une publication sur un store, utiliser une clé privée.
+React 19, TypeScript, Vite, Capacitor et [youtubei.js](https://github.com/LuanRT/YouTube.js). Un navigateur ordinaire ne peut pas interroger youtube.com (CORS) : dans l'appli, les requêtes passent par la couche réseau du téléphone.
 
-Stack : React 19, React Router, Vite, TypeScript, Capacitor, youtubei.js.
+Chaque modification est compilée et publiée par GitHub Actions. La version Mac se trouve sur la branche [`macos`](https://github.com/scalariapp-byte/Youfree/tree/macos).
+
+## Licence
+
+Usage personnel gratuit, redistribution et usage commercial interdits sans autorisation : voir [LICENSE](LICENSE).
+
+---
+
+Fait par **MyBlackWhite** · [Site](https://scalariapp-byte.github.io/) · [Toutes les applis](https://scalariapp-byte.github.io/applis.html)
