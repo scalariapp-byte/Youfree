@@ -277,9 +277,11 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 /* Même hauteur, mêmes marges et mêmes largeurs de chaque côté : la barre des réseaux ne bouge pas d'un réseau à l'autre. */
 .so-top { display: flex; align-items: center; gap: 6px; flex: none; height: var(--top); padding: 0 8px; }
 .app .topbar.with-nets { gap: 6px; padding: env(safe-area-inset-top) 8px 0; }
-.topbar.with-nets > .logo, .topbar.with-nets .topbar-actions, .topbar.with-nets .avatar-btn { width: 38px; margin: 0; justify-content: center; }
-.topbar.with-nets .logo span { display: none; }
+.topbar.with-nets .topbar-actions, .topbar.with-nets .avatar-btn { width: 38px; margin: 0; justify-content: center; }
 .home-search { margin-bottom: 14px; }
+/* Téléphone : ni logo ni flèche, la barre commence au bord partout (le geste retour et l'onglet YouTube suffisent). Grand écran : la flèche garde sa place. */
+@media (max-width: 860px) { .so-top .so-back { display: none; } }
+@media (min-width: 861px) { .app .topbar.with-nets { padding-left: 52px; } }
 .home-search .search-fake { width: 100%; }
 .so-back, .so-tune { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--text); }
 .so-hint { flex: 1; min-width: 0; font-size: .88rem; }

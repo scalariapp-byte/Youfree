@@ -260,7 +260,6 @@ export function Layout({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
-            <Logo />
             {switcher ? <NetSwitch at="youtube" onEdit={() => setPickNets(true)} /> : <>{fakeSearch}{wideSearch}</>}
             <div className="topbar-actions">
               <AccountButton />

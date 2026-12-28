@@ -163,9 +163,9 @@ export const plugin = (getWin, fail) => {
       void js(s.view.webContents, 'window.__ecrinWake&&window.__ecrinWake()')
       if (o.open || !s.loaded) load(s, o.url)
     },
-    /** Page préparée sans être montrée. Seulement pour un compte connecté. */
+    /** Page préparée sans être montrée. */
     async preload(o) {
-      if (sites.size || plain(o.net) || !known(o.net, o.url) || !(await isLogged(o.net)) || sites.size) return
+      if (sites.size || plain(o.net) || !known(o.net, o.url)) return
       frame(o.dark)
       const s = make(o.net, o.conf, fail)
       place(o)

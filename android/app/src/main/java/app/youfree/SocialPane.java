@@ -186,9 +186,9 @@ final class SocialPane {
         }
     }
 
-    /** Page préparée sans être montrée : au toucher, elle est déjà là. Seulement pour un compte connecté. */
+    /** Page préparée sans être montrée : au toucher, elle est déjà là. */
     static void preload(Activity a, WebView page, String net, String url, boolean night, String js, String conf, float x, float y, float w, float h, float vw, Host host) {
-        if (box != null || !logged(net)) return;
+        if (box != null) return;
         frame(a, page, night);
         box.setVisibility(View.INVISIBLE);
         Site s = site(a, net, js, host);

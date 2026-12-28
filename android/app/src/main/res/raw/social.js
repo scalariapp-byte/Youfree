@@ -600,6 +600,8 @@
   }
 
   var slept = null
+  // Page préparée à l'avance, jamais montrée : aucune vidéo ne démarre dans le dos de l'utilisateur.
+  window.addEventListener('play', function (e) { if (document.hidden && !window.__ecrinSeen && e.target.pause) e.target.pause() }, true)
   window.__ecrinQuiet = function () {
     document.querySelectorAll('video,audio').forEach(function (m) {
       if (!m.paused) slept = m
