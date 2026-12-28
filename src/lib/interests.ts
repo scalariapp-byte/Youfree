@@ -53,10 +53,6 @@ Cinéma & séries|movies|Films & séries|film bande annonce|movie trailer
 Cinéma & séries|cine_review|Critiques ciné|critique film|movie review
 Cinéma & séries|cine_series|Séries|série analyse|tv series breakdown
 Cinéma & séries|anime|Animés|animé japonais|anime
-Cinéma & séries|anime_yt|Animés entiers sur YouTube|animés entiers sur youtube|full anime on youtube
-Cinéma & séries|film_yt|Films entiers sur YouTube|films entiers sur youtube|full movies on youtube
-Cinéma & séries|serie_yt|Séries entières sur YouTube|séries entières sur youtube|full tv shows on youtube
-Cinéma & séries|cartoon_yt|Dessins animés entiers sur YouTube|dessins animés entiers sur youtube|full cartoons on youtube
 Cinéma & séries|cine_manga|Mangas|manga|manga
 Cinéma & séries|cine_cartoon|Animation|film d'animation|animation
 Cinéma & séries|cine_short|Courts-métrages|court métrage|short film

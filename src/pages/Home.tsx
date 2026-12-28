@@ -15,7 +15,6 @@ import { useHistory, useSettings, useBlocked } from '../lib/storage'
 import { applyFilters, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts, tasteOnly, wantedInterests } from '../lib/youtube'
 import type { Video } from '../lib/youtube'
 import { INTERESTS } from '../lib/interests'
-import { airedKinds, isAiredKey } from '../lib/aired'
 import { Icon } from '../components/Icon'
 import { Onboarding } from './Onboarding'
 import { onlyLang } from '../lib/i18n'
@@ -156,9 +155,7 @@ export function Home() {
     }
   }, [fresh])
   // Suite de l'accueil : les autres goûts, ou la page suivante du thème ouvert.
-  // Films, séries, dessins animés et animés entiers : toujours proposés, juste après « Tout ».
-  const tastes = (settings.animeOnly ? ['anime', 'cine_manga'] : settings.interests).filter((k) => !isAiredKey(k))
-  const chips = [...airedKinds(settings.lang), ...tastes.map((k) => [k, INTERESTS.find((x) => x.key === k)?.label ?? ''])]
+  const chips = (settings.animeOnly ? ['anime', 'cine_manga'] : settings.interests).map((k) => [k, INTERESTS.find((x) => x.key === k)?.label ?? ''])
   const wantedAll = wantedInterests(settings.interests)
   const [tail, setTail] = useState<{ key: string; more: Video[]; used: string[]; next?: string; end?: boolean }>(() => (back && shownHome ? shownHome : { key: '', more: [], used: [] }))
   const mineTail = tail.key === homeKey ? tail : { key: homeKey, more: [], used: usedThemes, next: popular.data?.next, end: false }

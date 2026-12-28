@@ -1,12 +1,12 @@
 // Point d'entrée des données : tout passe par le téléphone (InnerTube via youtubei.js),
 // sans clé ni quota. Le module lourd est chargé une seule fois, dès le démarrage.
 import { ANIME_THEMES, isAnime } from './anime'
-import { airedShorts, isAiredKey, isWhole } from './aired'
+import { isWhole } from './aired'
 import { isAI, isClickbait, isHateful, isKids, isPolitical } from './quality'
 import { getBlocked, getSettings, type LocalChannel } from './storage'
 import { channelOfTopic, isTopic, norm, noteHit, topicRegex, namesArtist } from './topics'
 import { canUseLocal } from './nativeFetch'
-import { langScore, prioritize, themeQuery } from './i18n'
+import { langScore, onlyLang, prioritize, themeQuery } from './i18n'
 
 export interface Video {
   id: string
@@ -156,9 +156,9 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
     const { airedNames, airedSearch } = await import('./aired')
     const names = airedNames(q).map(parseQuery)
     const about = (v: Video) => names.some((w) => isExact(w, relevance(w, v)))
-    const r = await l.aired(o.aired, cursor?.token, airedSearch(o.aired, q, getSettings().lang), about, ytFilters(o, 0))
+    const r = await l.aired(o.aired, cursor?.token, q ? airedSearch(o.aired, q, getSettings().lang) : undefined, about, ytFilters(o, 0))
     const mine = (v: Video) => langScore(`${v.title} ${v.channelTitle}`, getSettings().lang) > 0
-    const videos = localFilter(applyFilters(r.videos), o, { seen: new Set([...getHistoryIds(), ...seenShortIds()]), mine })
+    const videos = localFilter(onlyLang(applyFilters(r.videos), getSettings().lang), o, { seen: new Set([...getHistoryIds(), ...seenShortIds()]), mine })
     return { videos, cursor: r.next ? { token: r.next, variant: 0, queries: [q], qi: 0, seen: [] } : undefined }
   }
   // Recherche « #mot » : d'abord la vraie page du hashtag, puis la recherche classique.
@@ -242,11 +242,7 @@ export const getPlaylistFull = async (id: string) => (await local()).playlistFul
 export const getCommentPage = async (id: string, sort?: 'TOP_COMMENTS' | 'NEWEST_FIRST', token?: string) => (await local()).commentPage(id, sort, token)
 export const getReplies = async (cid: string) => (await local()).commentReplies(cid)
 export const getComments = async (id: string) => (await local()).comments(id)
-export const getShorts = async (theme?: string, token?: string) => {
-  // Une œuvre entière n'a pas de Shorts : ceux du thème voisin.
-  const cat = isAiredKey(theme) ? airedShorts[theme] : theme
-  return strict(cat, filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token)))
-}
+export const getShorts = async (cat?: string, token?: string) => strict(cat, filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token)))
 export const getOtherChannels = async (id: string) => (await local()).otherChannels(id)
 export const findChannels = async (q: string) => (await local()).searchChannels(q)
 /** Contenu du compte YouTube connecté, filtré comme le reste. */

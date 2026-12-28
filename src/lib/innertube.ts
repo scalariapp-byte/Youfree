@@ -4,7 +4,7 @@
 // affichés tels quels), sinon en anglais ; dates et compteurs sont lus dans les deux langues.
 import { INTERESTS } from './interests'
 import { animeQueries, isAnime } from './anime'
-import { airedQueries, isAired, isAiredKey, type Aired } from './aired'
+import { airedQueries, isAired, type Aired } from './aired'
 import { norm, termsOf } from './topics'
 import { Innertube } from 'youtubei.js/web'
 import { localFetch } from './nativeFetch'
@@ -254,7 +254,6 @@ export async function aired(kind: Aired, pageToken?: string, queries?: string[],
 }
 
 export async function trending(categoryId?: string, pageToken?: string) {
-  if (isAiredKey(categoryId)) return aired(categoryId, pageToken)
   if (pageToken && continuations.has(pageToken)) {
     const r = await resume(pageToken)
     return { videos: toVideos(r.videos), next: remember(r) }

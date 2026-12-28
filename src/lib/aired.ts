@@ -115,7 +115,7 @@ export const isAired = (v: V, kind: Aired) => {
 /** Œuvre entière d'une chaîne retenue : son titre en majuscules n'est pas un putaclic. */
 export const isWhole = (v: V) => (Object.keys(KINDS) as Aired[]).some((k) => isAired(v, k))
 
-/** Boutons de l'accueil et du filtre de recherche. */
+/** Boutons de la recherche. */
 export const AIRED: [Aired, string][] = [
   ['film_yt', 'Films entiers'],
   ['serie_yt', 'Séries entières'],
@@ -124,8 +124,6 @@ export const AIRED: [Aired, string][] = [
 ]
 /** Les chaînes de films, séries et dessins animés retenues sont en français. */
 export const airedKinds = (lang: string) => (lang === 'fr' ? AIRED : AIRED.filter(([k]) => k === 'anime_yt'))
-/** Shorts montrés avec chaque catégorie. */
-export const airedShorts: Record<Aired, string> = { anime_yt: 'anime', film_yt: 'movies', serie_yt: 'movies', cartoon_yt: 'cine_cartoon' }
 
 const EN = ['Crunchyroll full episode 1', "It's Anime REMOW full episodes multi-sub", 'Anime on TMS full episode english dub', 'Anime Manga Official Full Anime english dub', 'HIDIVE full episode 1']
 /** Recherches qui font remonter ces chaînes : les premières toujours, et quelques-unes tirées au hasard. */

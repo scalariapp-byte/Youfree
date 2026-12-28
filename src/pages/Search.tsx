@@ -12,14 +12,10 @@ import { cachedSearch, shortsOf } from '../lib/searchCache'
 import { parseQuery } from '../lib/relevance'
 import { Icon } from '../components/Icon'
 import { DEFAULT_OPTS, type SearchOpts } from '../lib/searchPlus'
-import { AIRED, isAiredKey } from '../lib/aired'
+import { AIRED, airedKinds, isAiredKey } from '../lib/aired'
+import { getSettings } from '../lib/storage'
 
 const KEY = 'youfree:searchOpts'
-const AIRED_KEY = 'youfree:searchAired'
-const airedFor = (q: string): SearchOpts['aired'] => {
-  const [kind, ...rest] = (sessionStorage.getItem(AIRED_KEY) ?? '').split(':')
-  return q && rest.join(':') === q && isAiredKey(kind) ? kind : ''
-}
 const saved = (): SearchOpts => {
   try {
     return { ...DEFAULT_OPTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
@@ -72,7 +68,7 @@ function useStream(q: string, opts: SearchOpts | null) {
     setError(null)
     ahead.current = null
     cur.current = undefined
-    if (!q || !opts) return setDone(true)
+    if (!opts || (!q && !opts.aired)) return setDone(true)
     cachedSearch(q, opts).then(
       (r) => {
         if (g !== gen.current) return
@@ -156,10 +152,14 @@ const Near = ({ q }: { q: string }) => (
 )
 
 export function Search() {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
-  // « Films entiers », « Séries entières »… ne valent que pour cette recherche (et son retour) : sinon une recette ne donnerait plus rien.
-  const [opts, setOpts] = useState<SearchOpts>(() => ({ ...saved(), aired: airedFor(q) }))
+  // La catégorie est dans l'adresse : elle revient avec « retour », et ne reste pas pour la recherche suivante.
+  const cat = params.get('cat')
+  const aired = isAiredKey(cat ?? undefined) ? (cat as SearchOpts['aired']) : ''
+  const [base, setBase] = useState<SearchOpts>(saved)
+  const opts: SearchOpts = aired ? { ...base, aired, kind: 'videos', duration: 'all' } : { ...base, aired: '' }
+  const setCat = (k: SearchOpts['aired']) => setParams({ ...(q && { q }), ...(k && { cat: k }) }, { replace: true })
   const [sheet, setSheet] = useState(false)
   const main = useStream(q, opts)
   // « Tout » : recherche de Shorts en parallèle. « Vidéos » : aucun Short.
@@ -167,20 +167,16 @@ export function Search() {
   const shorts = useStream(q, shortsOpts)
   const { items, done, error, more } = main
   const apply = (o: SearchOpts) => {
-    setOpts(o)
+    // Dans une catégorie, « Vidéos » et la durée sont imposés : le choix habituel est gardé.
+    const next: SearchOpts = { ...o, aired: '', ...(aired && o.kind === 'videos' && { kind: base.kind }), ...(aired && o.duration === 'all' && { duration: base.duration }) }
+    setBase(next)
+    if (o.aired !== aired || (aired && o.kind !== 'videos')) setCat(o.kind === 'videos' ? o.aired : '')
     try {
-      localStorage.setItem(KEY, JSON.stringify({ ...o, aired: '' }))
+      localStorage.setItem(KEY, JSON.stringify(next))
     } catch {
       /* stockage plein */
     }
   }
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(AIRED_KEY, opts.aired ? `${opts.aired}:${q}` : '')
-    } catch {
-      /* stockage plein */
-    }
-  }, [q, opts.aired])
   const split = splitShorts(items)
   const strict = parseQuery(q).strict && !opts.exact
   const shelf = (() => {
@@ -195,7 +191,14 @@ export function Search() {
 
   return (
     <div className="page results">
-      <h1 className="page-title">{q ? <>Résultats pour <em>« {q} »</em></> : 'Recherche'}</h1>
+      <h1 className="page-title">{q ? <>Résultats pour <em>« {q} »</em></> : (AIRED.find(([k]) => k === aired)?.[1] ?? 'Recherche')}</h1>
+      <div className="chips" aria-label="Catégorie">
+        {airedKinds(getSettings().lang).map(([k, l]) => (
+          <button key={k} aria-pressed={aired === k} className={`chip ${aired === k ? 'on' : ''}`} onClick={() => setCat(aired === k ? '' : k)}>
+            {l}
+          </button>
+        ))}
+      </div>
       <div className="chips">
         {sz.keys.map((k) => (
           <Fragment key={k}>
@@ -273,7 +276,7 @@ export function Search() {
           )}
           {done && items.length === 0 && shelf.length === 0 && (
             <p className="muted">
-              {opts.aired ? `« ${AIRED.find(([k]) => k === opts.aired)?.[1]} » : rien trouvé pour « ${q} » sur les chaînes retenues.` : 'Aucun résultat avec ces filtres.'}{' '}
+              {!q && !aired ? 'Choisis une catégorie, ou tape une recherche.' : !q ? 'Rien à montrer pour le moment avec ces filtres.' : aired ? `« ${AIRED.find(([k]) => k === aired)?.[1]} » : rien trouvé pour « ${q} » sur les chaînes retenues.` : 'Aucun résultat avec ces filtres.'}{' '}
               {opts.exact && (
                 <button className="link" onClick={() => apply({ ...opts, exact: false })}>
                   Voir aussi les vidéos proches
