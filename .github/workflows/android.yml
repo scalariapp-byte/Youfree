@@ -61,9 +61,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: youfree-apk
+      - name: Signer avec la clé privée
+        env:
+          SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
+          SIGN_PASSWORD: ${{ secrets.SIGN_PASSWORD }}
+        run: bash outils/signer-apk.sh youfree.apk android/app/youfree-test.keystore youfree youfree-test
       - name: Publier dans la release « android-latest »
         env:
           GH_TOKEN: ${{ github.token }}
