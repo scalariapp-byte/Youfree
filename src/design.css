@@ -178,7 +178,7 @@ body { font-family: 'Inter Variable', system-ui, sans-serif; letter-spacing: -.0
   .grid { gap: 28px; }
   .shorts-row { grid-auto-columns: 148px; gap: 10px; }
   /* Barre du bas : posée, pleine largeur ; elle ne flotte plus sur les titres. */
-  .app:not(.immersive) .tabbar.dock {
+  .tabbar.dock {
     left: 0; right: 0; bottom: 0; transform: none; width: 100%; max-width: none; justify-content: space-around; gap: 0;
     height: calc(var(--tab) + env(safe-area-inset-bottom)); padding: 0 4px env(safe-area-inset-bottom);
     border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: var(--bg); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
@@ -190,7 +190,12 @@ body { font-family: 'Inter Variable', system-ui, sans-serif; letter-spacing: -.0
   .dock a.active::before { display: none; }
   .tabbar.dock a span { font-size: .68rem; font-weight: 550; }
   .tabbar.dock a.active span { font-weight: 650; }
-  .immersive .tabbar.dock { background: rgb(17 17 19 / .92); border: 0; }
+  /* Shorts : même barre, posée sur la vidéo sans fond ; une ombre légère garde les onglets lisibles sur une image claire. */
+  .app.immersive .tabbar.dock { background: linear-gradient(transparent, rgb(0 0 0 / .35)); border: 0; }
+  .immersive .dock a { filter: drop-shadow(0 1px 2px rgb(0 0 0 / .75)); }
+  .immersive .short-overlay { padding-bottom: calc(var(--tab) + 14px + env(safe-area-inset-bottom)); }
+  .immersive .shorts-page .short-seek { bottom: calc(var(--tab) + env(safe-area-inset-bottom)); }
+  html.shorts-fs .shorts-page .short-seek { bottom: 0; }
   .immersive .dock a, .immersive .dock a.active { color: #fff; }
   .immersive .tabbar.dock a.active svg { background: rgb(255 255 255 / .2); color: #fff; }
   .music-bar, .mini-video { left: 8px; right: 8px; bottom: calc(var(--tab) + 8px + env(safe-area-inset-bottom)); }
@@ -208,10 +213,11 @@ body { font-family: 'Inter Variable', system-ui, sans-serif; letter-spacing: -.0
 .ms-side .ms-search { margin-bottom: 14px; }
 .ms-account { padding: 14px 16px; margin-bottom: 12px; }
 .shorts-search, .filter-btn.dark { height: 44px; border: 0; border-radius: 999px; background: rgb(20 20 22 / .6); padding-inline: 16px; }
-.shorts-top .icon-btn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(20 20 22 / .6); }
+/* Le champ rétrécit : sans cela il poussait le bouton plein écran hors de l'écran. */
+.shorts-top .shorts-search { min-width: 0; }
+.shorts-top .icon-btn { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(20 20 22 / .6); }
 .short-actions { border: 0; background: rgb(20 20 22 / .45); }
-html[data-videos] .app .tabbar.dock:not(.dock-hidden) { background: var(--bg) !important; }
-html[data-videos] .immersive .tabbar.dock:not(.dock-hidden) { background: rgb(17 17 19 / .94) !important; }
+html[data-videos] .app:not(.immersive) .tabbar.dock { background: var(--bg) !important; }
 @media (max-width: 860px) {
   .watch-actions { width: calc(100% + var(--gap)) !important; max-width: none; margin-right: calc(var(--gap) * -1) !important; padding-right: var(--gap); }
 }

@@ -198,15 +198,6 @@ export function Layout({ children }: { children: ReactNode }) {
   const nav = [NAV[0], ...tabs.map((t) => NAV.find((n) => n.to === t)).filter((n): n is (typeof NAV)[number] => !!n && n.to !== '/')].filter((n) => showShorts || n.to !== '/shorts')
 
   useEffect(() => setSearching(false), [pathname])
-  // Shorts : Dock caché ; un glissement vers le haut depuis le bas de l'écran l'affiche quelques secondes.
-  const [dock, setDock] = useState(false)
-  const dockTimer = useRef<number | undefined>(undefined)
-  const showDock = () => {
-    setDock(true)
-    clearTimeout(dockTimer.current)
-    dockTimer.current = window.setTimeout(() => setDock(false), 4000)
-  }
-  useEffect(() => setDock(false), [pathname])
   // Onglet choisi au démarrage.
   const navigate = useNavigate()
   const { startTab } = useSettings()
@@ -280,13 +271,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {canTele && <TeleSheet />}
       <ShareSheet />
       <Toast />
-      {immersive && (
-        // Onglet sur le côté (pas de glissement depuis le bas : réservé aux gestes du téléphone, ex. POCO).
-        <button className={`dock-tab ${dock ? 'open' : ''}`} onClick={() => (dock ? setDock(false) : showDock())} aria-label="Afficher les onglets">
-          <Icon name={dock ? 'close' : 'menu'} size={18} />
-        </button>
-      )}
-      <nav className={`tabbar dock ${immersive && !dock ? 'dock-hidden' : ''}`} onPointerDown={() => immersive && showDock()}>
+      <nav className="tabbar dock">
         {nav.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} viewTransition>
             <Icon name={n.icon} size={24} />
