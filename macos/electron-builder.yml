@@ -36,7 +36,7 @@ mac:
     # macOS n'affiche le nom traduit que si celui-ci est le nom du fichier.
     CFBundleDisplayName: Ecrin
     LSHasLocalizedDisplayName: true
-    NSLocalNetworkUsageDescription: Youfree cherche ta télé sur ton Wi-Fi pour y envoyer le son.
+    NSLocalNetworkUsageDescription: Youfree cherche ta télé sur ton Wi-Fi pour y envoyer tes vidéos.
     NSBonjourServices: [_googlecast._tcp]
     NSDownloadsFolderUsageDescription: Youfree enregistre ici tes vidéos et tes sauvegardes.
 dmg:
