@@ -1695,4 +1695,3 @@ button.c-likes.on { color: var(--accent); opacity: 1; }
 .tele-vol { display: flex; align-items: center; gap: 12px; }
 .tele-vol input { flex: 1; accent-color: var(--accent); }
 .tele-on { color: var(--accent); }
-.net-switch .net-edit { flex: none; width: 40px; padding: 0; justify-content: center; }

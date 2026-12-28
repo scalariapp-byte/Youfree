@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     p.evaluate("localStorage.setItem('youfree:settings',JSON.stringify({onboarded:true}))")
     p.reload()
     p.wait_for_timeout(800)
-    p.locator('.search-fake').click()
+    p.locator('.net-find, .search-fake').first.click()
     p.locator('.search input:visible').fill('te')
     p.wait_for_timeout(200)
     check('historique de recherche partiellement illisible', p.locator('.page.home').count() == 1)

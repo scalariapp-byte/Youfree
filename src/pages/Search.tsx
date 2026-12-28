@@ -1,6 +1,8 @@
 import { useZone } from '../lib/layout'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { isNative } from '../lib/nativeFetch'
+import { isNet, NETS } from '../lib/social'
 import { VideoCard, VideoGrid, Skeletons, ShortCard } from '../components/VideoCard'
 import { ErrorBox } from '../components/ErrorBox'
 import { Infinite } from '../components/Infinite'
@@ -173,6 +175,8 @@ export function Search() {
     return [...split.shorts, ...shorts.items].filter((v) => !ids.has(v.id) && (ids.add(v.id), true))
   })()
   const sz = useZone('search')
+  const nets = useZone('nets').keys.filter(isNet)
+  const nav = useNavigate()
   const loading = !error && !done && items.length === 0 && shelf.length === 0
 
   return (
@@ -213,6 +217,15 @@ export function Search() {
           </Fragment>
         ))}
       </div>
+      {q && isNative() && nets.length > 0 && (
+        <div className="chips" aria-label="Chercher ailleurs">
+          {nets.map((n) => (
+            <button key={n} className="chip" onClick={() => nav(`/social/${n}?q=${encodeURIComponent(q)}`)}>
+              Sur {NETS[n].name}
+            </button>
+          ))}
+        </div>
+      )}
       <FiltersSheet open={sheet} onClose={() => setSheet(false)} value={opts} onChange={apply} base={DEFAULT_OPTS} />
       {error ? (
         <ErrorBox error={error} />

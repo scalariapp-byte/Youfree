@@ -8,6 +8,8 @@
   if (!net) return
   var conf = window.__ecrinConf || {}
   var off = {}, picks = []
+  // Sans compte : ce qui ne sert qu'avec un compte est retiré, et le cœur range la publication dans l'appli.
+  var visitor = false, kept = {}, sent = []
   var studio = function () { return net === 'tiktok' && /^\/tiktokstudio/.test(location.pathname) }
 
   // Ce que chaque interrupteur masque.
@@ -20,6 +22,7 @@
       share: '[data-e2e="share-icon"],button:has([data-e2e="share-icon"]),button:has([data-e2e="browse-share-icon"]),[data-e2e="share-btn"]',
       follow: '[data-e2e="cinema-video-info-follow"],[data-e2e="feed-follow"],[data-e2e="browse-follow"]',
       desc: '[data-e2e="anchoring-description-layer"]',
+      likes: '[data-e2e="like-count"],[data-e2e="browse-like-count"]',
       counts: '[data-e2e="like-count"],[data-e2e="comment-count"],[data-e2e="favorite-count"],[data-e2e="share-count"]',
       live: 'a[href*="/live"],[data-e2e="live-event"]',
       shop: 'a[href*="shop.tiktok.com"],[data-e2e="nav-shop"],[data-e2e*="shop"],[data-e2e*="product"]',
@@ -48,6 +51,14 @@
   // L'icône est dans un bouton : c'est lui qui part, pas seulement le dessin.
   var BUTTON = { instagram: { like: 1, comment: 1, share: 1, favorite: 1 } }
 
+  // Sans compte.
+  var VISITOR = {
+    tiktok: '[data-e2e="top-login-button"],[data-e2e="message-button"],[data-e2e="more-menu-icon"],button:has([data-e2e="more-menu-icon"]),[data-e2e="user-more"],[data-e2e="nav-messages"],[data-e2e="comment-count"],' + RULES.tiktok.comment,
+    instagram: 'html:not([data-ecrin-in]) a[href*="/accounts/login"],html:not([data-ecrin-in]) a[href*="/accounts/signup"],html:not([data-ecrin-in]) a[href*="/accounts/emailsignup"],a[href^="/direct/"],a[href="/u/direct/"],html:not([data-ecrin-in]) header:has(a[href*="/accounts/"])',
+    facebook: '',
+  }
+  var MORE = 'svg[aria-label="Plus"],svg[aria-label="Plus d’options"],svg[aria-label="Autres options"],svg[aria-label="More"],svg[aria-label="More options"]'
+
   // TikTok a deux présentations du fil. Celle-ci pose les boutons à côté de la vidéo, avec une largeur minimale
   // qui déborde d'un téléphone : la vidéo prend tout l'écran, les boutons passent dessus.
   var CARD = 'html:not([data-ecrin-studio]) article[data-e2e="recommend-list-item-container"]:not(:has([data-e2e="anchoring-ambient"]))'
@@ -72,6 +83,7 @@
     tiktok:
       '[data-ecrin="rail"]{display:none!important}' +
       '[data-ecrin="railbox"]{width:0!important;min-width:0!important;flex:0 0 0!important}' +
+      'html:not([data-ecrin-studio]),html:not([data-ecrin-studio]) body{overflow-x:clip!important}' +
       'html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}' +
       'html:not([data-ecrin-studio]) main[id^="main-content"]{min-width:0!important;width:100vw!important;max-width:100vw!important;padding-inline:0!important;margin:0!important}' +
       'html:not([data-ecrin-studio]) main[id^="main-content"]>div{max-width:100vw!important}' +
@@ -97,7 +109,8 @@
       '.user-profile-header *{max-width:100%;box-sizing:border-box}' +
       '.user-profile-header div{flex-wrap:wrap;justify-content:center;min-width:0}',
     // Une rangée d'Instagram est plus large que l'écran : la page glissait sur le côté.
-    instagram: 'html{overflow-x:hidden!important}', facebook: '',
+    // Sa barre du bas est remplacée par celle de l'appli ; la place qu'elle prenait est rendue à la page.
+    instagram: 'html{overflow-x:hidden!important}[data-ecrin="nav"]{display:none!important}html[data-ecrin-nav] *{--mobile-nav-height:0px!important}', facebook: '',
   }
 
   var sheet = document.createElement('style')
@@ -108,9 +121,11 @@
       if (!off[k] || (BUTTON[net] || {})[k]) return
       out += '\n' + r[k] + '{display:none!important}'
     })
+    if (visitor && VISITOR[net]) out += '\n' + VISITOR[net] + '{display:none!important}'
+    document.documentElement && document.documentElement.toggleAttribute('data-ecrin-in', /^\/(accounts|challenge|auth_platform)\//.test(location.pathname))
     // Une règle par choix : une adresse devenue fausse n'annule pas les autres.
     picks.forEach(function (p) { out += '\n' + p + '{display:none!important}' })
-    out += '\n[data-ecrin="gone"]{display:none!important}[data-ecrin="blank"]{visibility:hidden!important}[data-ecrin="blank"] *{visibility:hidden!important}'
+    out += '\n[data-ecrin="gone"],[data-ecrin-no]{display:none!important}[data-ecrin-kept] svg,[data-ecrin-kept] svg *{color:#fe2c55!important;fill:#fe2c55!important}[data-ecrin="blank"]{visibility:hidden!important}[data-ecrin="blank"] *{visibility:hidden!important}'
     if (sheet.textContent !== out) sheet.textContent = out
     if (!sheet.isConnected && document.documentElement) (document.head || document.documentElement).appendChild(sheet)
   }
@@ -264,7 +279,107 @@
       }
     }
     if (net === 'tiktok') { rail(); fit(); guest() }
+    if (net === 'instagram') insta()
+    paint()
   }
+  var NUM = /^[\d\s.,\u202f\u00a0]+(k|m|md|mille)?$/i
+  var one = function (s) { return [].map.call(document.querySelectorAll(s), function (v) { return v.closest('[role="button"],button,a') }).filter(Boolean) }
+  function insta() {
+    // Barre du bas du site : le bloc étroit, collé en bas, qui porte ses liens.
+    var n = document.querySelector('a[href="/reels/"]'), bar = null
+    for (var e = n; e && e !== document.body; e = e.parentElement) {
+      var r = e.getBoundingClientRect()
+      if (r.height > 80) break
+      if (r.width >= innerWidth * 0.9 && r.height > 20 && r.bottom >= innerHeight - 4 && e.querySelector('a[href^="/explore"]')) bar = e
+    }
+    if (bar) { bar.setAttribute('data-ecrin', 'nav'); document.documentElement.setAttribute('data-ecrin-nav', '') }
+    // Le cœur sans son nombre.
+    if (off.likes) one(RULES.instagram.like + ',svg[aria-label="Je n’aime plus"],svg[aria-label="Unlike"]').forEach(function (b) {
+      var l = [].slice.call(b.querySelectorAll('span,div')).concat(b.nextElementSibling || [], (b.parentElement && b.parentElement.nextElementSibling) || [])
+      l.forEach(function (x) { if (!x.querySelector('svg') && NUM.test((x.textContent || '').trim())) x.setAttribute('data-ecrin-no', '') })
+    })
+    if (!visitor) return
+    one(RULES.instagram.comment + ',' + MORE).forEach(function (b) {
+      if (b.getBoundingClientRect().width < 120) b.setAttribute('data-ecrin-no', '')
+    })
+    // « Inscrivez-vous pour continuer », ouvert tout seul : fermé par sa croix.
+    document.querySelectorAll('[role="dialog"]').forEach(function (d) {
+      if (d.__ecrinShut || Date.now() - asked < 2500 || d.querySelector('input,textarea') || !d.querySelector('a[href*="/accounts/"]')) return
+      var x = d.querySelector('[aria-label="Fermer"],[aria-label="Close"]')
+      if (!x) return
+      d.__ecrinShut = true
+      ;(x.closest('button,[role="button"]') || x).click()
+    })
+  }
+
+  // ---------- Garder une publication sans compte : elle est rangée dans l'appli, rien n'est envoyé au site.
+  var HEART = { tiktok: RULES.tiktok.like + ',' + RULES.tiktok.favorite, instagram: RULES.instagram.like + ',' + RULES.instagram.favorite }
+  function heart(t) {
+    if (!t || !t.closest || !HEART[net]) return null
+    if (net === 'tiktok') return t.closest(HEART.tiktok)
+    var b = t.closest('[role="button"],button')
+    return b && b.getBoundingClientRect().width < 120 && b.querySelector(HEART.instagram) ? b : null
+  }
+  /** La publication qui porte ce bouton. */
+  function post(b) {
+    var box, m, id
+    if (net === 'tiktok') {
+      box = b.closest('[data-e2e="recommend-list-item-container"]') || document
+      m = location.pathname.match(/^\/@[\w.]+\/(video|photo)\/(\d+)/)
+      var p = box.querySelector('[data-player-item-id]'), w = box.querySelector('[id^="xgwrapper-"]')
+      id = m ? m[2] : (p && p.getAttribute('data-player-item-id')) || (w && (w.id.match(/(\d{15,})$/) || [])[1])
+      return id ? { id: id, box: box, kind: (m ? m[1] === 'photo' : box.querySelector('[data-swiper-slide-index]')) ? 'photo' : 'video' } : null
+    }
+    box = b.closest('article')
+    if (!box) for (box = b; box.parentElement && box.parentElement !== document.body && (box.clientHeight < innerHeight * 0.6 || !box.querySelector('video,img')); ) box = box.parentElement
+    var a = box.querySelector('a[href*="/p/"],a[href*="/reel/"]')
+    m = location.pathname.match(/^\/(?:reels?|p)\/([\w-]{5,})/) || (a && a.getAttribute('href').match(/\/(?:reel|p)\/([\w-]{5,})/))
+    return m ? { id: m[1], box: box, kind: 'reel' } : null
+  }
+  /** Petite image : celle de la vidéo à l'écran, sinon son aperçu. */
+  function picture(box) {
+    var v = box.querySelector('video'), i = 0, best = null
+    if (v && v.videoWidth) try {
+      var c = document.createElement('canvas')
+      c.width = 150
+      c.height = Math.min(266, Math.round(150 * v.videoHeight / v.videoWidth))
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height)
+      return c.toDataURL('image/jpeg', 0.55)
+    } catch (e) { /* image protégée par le site */ }
+    if (v && /^https:/.test(v.poster)) return v.poster
+    var l = box.querySelectorAll('img')
+    for (; i < l.length; i++) if (l[i].clientWidth > 100 && (!best || l[i].clientWidth > best.clientWidth)) best = l[i]
+    return best && /^https:/.test(best.currentSrc || best.src) ? best.currentSrc || best.src : ''
+  }
+  window.addEventListener('click', function (e) {
+    if (!visitor || picking) return
+    var b = heart(e.target)
+    if (!b) return
+    // Sans compte, le site n'ouvrirait qu'une demande de connexion.
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    var p = post(b)
+    if (!p) return
+    var on = !kept[p.id], a = null, l = p.box.querySelectorAll('a[href^="/"]'), re = net === 'tiktok' ? /^\/@([\w.]+)/ : /^\/([\w.]+)\/(reels\/)?(\?|$)/
+    for (var i = 0; !a && i < l.length; i++) { a = l[i].getAttribute('href').match(re); if (a && /^(reels?|explore|direct|accounts|p|u|popular)$/.test(a[1])) a = null }
+    var d = net === 'tiktok' && p.box.querySelector('[data-e2e="video-desc"]')
+    if (on) kept[p.id] = 1
+    else delete kept[p.id]
+    sent.push({ id: p.id, on: on, kind: p.kind, user: a ? a[1] : '', title: on ? (d ? d.textContent : textOf(p.box)).trim().slice(0, 160) : '', img: on ? picture(p.box) : '' })
+    paint()
+  }, true)
+  /** Cœur plein sur ce qui est déjà gardé. */
+  function paint() {
+    if (!visitor || !HEART[net]) return
+    var l = net === 'tiktok' ? document.querySelectorAll(HEART.tiktok) : one(HEART.instagram)
+    for (var i = 0; i < l.length; i++) {
+      var r = l[i].getBoundingClientRect()
+      if (!r.width || r.bottom < 0 || r.top > innerHeight) { l[i].removeAttribute('data-ecrin-kept'); continue }
+      var p = post(l[i])
+      l[i].toggleAttribute('data-ecrin-kept', !!(p && kept[p.id]))
+    }
+  }
+
   // Sans compte, TikTok ouvre sa fenêtre de connexion par-dessus le fil : son propre bouton « Ignorer » est touché.
   // Elle reste quand on vient de toucher un bouton (J'aime, Suivre…) : c'est alors une vraie demande de connexion.
   var SKIP = /^(ignorer|passer|plus tard|pas maintenant|skip|not now|continu(er|e) (en tant qu.invit[ée]|as guest))$/i
@@ -310,19 +425,24 @@
       var m = document.querySelector('meta[name=viewport]')
       if (m && m.content !== 'width=600') m.content = 'width=600'
     }
-    if (document.querySelector('[data-ecrin="rail"]')) return
-    var e = document.querySelector('[data-e2e="nav-foryou"]')
-    // Pas encore affichée (cases grises) : c'est ce qui occupe le bord gauche.
-    if (!e) e = document.elementFromPoint(8, innerHeight / 2)
-    var best = null
-    for (; e && e !== document.body; e = e.parentElement) {
-      var r = e.getBoundingClientRect()
-      if (r.width > 0 && r.width <= 260 && r.left < 20 && r.height >= innerHeight * 0.8) {
-        if (best) { best.setAttribute('data-ecrin', 'rail'); e.setAttribute('data-ecrin', 'railbox'); return }
-        best = e
+    // TikTok la recrée en changeant de page, parfois en cases grises, parfois sous une fenêtre : on regarde à chaque fois
+    // tout ce qui occupe le bord gauche, même recouvert.
+    var from = [].slice.call(document.elementsFromPoint(8, innerHeight / 2)).concat([].slice.call(document.elementsFromPoint(8, 40)))
+    var nav = document.querySelector('[data-e2e="nav-foryou"]')
+    if (nav) from.push(nav)
+    from.forEach(function (e) {
+      var best = null
+      for (; e && e !== document.body; e = e.parentElement) {
+        if (e.hasAttribute('data-ecrin') || e.querySelector('video,main,input[type="password"]')) return
+        var r = e.getBoundingClientRect()
+        if (r.width > 20 && r.width <= 260 && r.left < 20 && r.left > -200 && r.height >= innerHeight * 0.8) {
+          if (best) { best.setAttribute('data-ecrin', 'rail'); e.setAttribute('data-ecrin', 'railbox'); return }
+          best = e
+        } else if (best) break
       }
-    }
-    if (best) best.setAttribute('data-ecrin', 'rail')
+      if (best) best.setAttribute('data-ecrin', 'rail')
+    })
+    if (scrollX && !studio()) scrollTo(0, scrollY)
   }
 
   // TikTok signale lui-même ses pubs dans la liste des vidéos : elles sont retirées avant l'affichage.
@@ -441,7 +561,9 @@
   }
   /** Bouton de la barre de l'appli : navigue sans recharger la page quand le site le permet. */
   window.__ecrinGo = function (what) {
-    var e = document.querySelector('[data-e2e="nav-' + what + '"]')
+    var e = net === 'instagram'
+      ? what === 'profile' ? [].slice.call(document.querySelectorAll('[data-ecrin="nav"] a')).pop() : document.querySelector({ home: 'a[href="/"],a[href^="/?"]', reels: 'a[href="/reels/"]', search: 'a[href="/explore/"]', messages: 'a[href^="/direct/"],a[href="/u/direct/"]' }[what] || 'x-rien')
+      : document.querySelector('[data-e2e="nav-' + what + '"]') || (what === 'messages' ? document.querySelector('a[href^="/messages"]') : null)
     e = e && (e.closest('a') || e.querySelector('a') || e)
     if (!e || studio()) return false
     asked = Date.now()
@@ -458,7 +580,30 @@
     v.style.scale = on ? k.toFixed(4) : ''
   }
   ;['loadedmetadata', 'playing'].forEach(function (k) { window.addEventListener(k, function (e) { fill(e.target) }, true) })
-  window.addEventListener('resize', function () { document.querySelectorAll('[data-e2e="feed-video"] video').forEach(fill) })
+  /** La hauteur a changé (retour dans l'appli, barre du téléphone) : la vidéo regardée revient pile à sa place. */
+  var last = null, still = 0
+  function align() {
+    var l = net === 'tiktok' && !studio() && roll()
+    if (!l || !last || !last.isConnected) return
+    var by = last.getBoundingClientRect().top - l.getBoundingClientRect().top
+    if (Math.abs(by) > 2) l.scrollTo({ top: l.scrollTop + by, behavior: 'instant' })
+  }
+  window.addEventListener('scroll', function () {
+    if (net !== 'tiktok') return
+    clearTimeout(still)
+    still = setTimeout(function () {
+      var e = document.elementFromPoint(innerWidth / 2, innerHeight / 2)
+      e = e && e.closest('[data-e2e="recommend-list-item-container"]')
+      if (e) last = e
+    }, 200)
+  }, true)
+  window.addEventListener('resize', function () {
+    document.querySelectorAll('[data-e2e="feed-video"] video').forEach(fill)
+    clearTimeout(still)
+    setTimeout(align, 60)
+    setTimeout(align, 400)
+    soon()
+  })
 
   // Glisser depuis le texte ou les boutons, posés par-dessus la liste, ne la fait pas défiler : on passe alors à la vidéo voulue.
   var finger = null
@@ -586,6 +731,8 @@
     return out
   }
   window.__ecrinScan = function (what) {
+    if (what === 'at') return location.pathname
+    if (what === 'kept') return JSON.stringify(sent.splice(0))
     if (what === 'comment') {
       var l = document.querySelectorAll(RULES[net].comment || 'x-rien')
       for (var i = 0; i < l.length; i++) {
@@ -600,9 +747,17 @@
   }
 
   var slept = null
-  // Page préparée à l'avance, jamais montrée : aucune vidéo ne démarre dans le dos de l'utilisateur.
-  window.addEventListener('play', function (e) { if (document.hidden && !window.__ecrinSeen && e.target.pause) e.target.pause() }, true)
+  // Page cachée (préparée à l'avance, autre réseau, autre appli) : aucune vidéo ne démarre dans le dos de l'utilisateur.
+  var asleep = false
+  var hush = function (e) {
+    if (!(asleep || document.hidden) || !e.target.pause) return
+    if (window.__ecrinSeen && e.type === 'play') slept = e.target
+    e.target.pause()
+  }
+  window.addEventListener('play', hush, true)
+  window.addEventListener('playing', hush, true)
   window.__ecrinQuiet = function () {
+    asleep = true
     document.querySelectorAll('video,audio').forEach(function (m) {
       if (!m.paused) slept = m
       m.pause()
@@ -610,6 +765,10 @@
   }
   /** Site remontré : la vidéo en cours repart ; page préparée à l'avance : la première démarre. */
   window.__ecrinWake = function () {
+    asleep = false
+    soon()
+    setTimeout(align, 80)
+    setTimeout(align, 600)
     var first = slept === null && net === 'tiktok' && !window.__ecrinSeen
     window.__ecrinSeen = 1
     var m = slept && slept.isConnected ? slept : first ? document.querySelector('[data-e2e="feed-video"] video') : null
@@ -622,6 +781,12 @@
     ;(conf.off || []).forEach(function (k) { off[k] = 1 })
     picks = (conf.picks || []).filter(safe)
     compile(conf.filters)
+    visitor = !!conf.guest
+    kept = {}
+    ;(conf.kept || []).forEach(function (k) { kept[k] = 1 })
+    // Pas encore lus par l'appli.
+    sent.forEach(function (o) { if (o.on) kept[o.id] = 1; else delete kept[o.id] })
+    document.querySelectorAll('[data-ecrin-no]').forEach(function (e) { e.removeAttribute('data-ecrin-no') })
     css()
     if (document.body) sweep()
   }

@@ -187,13 +187,13 @@ export default async function ({ js, check, wait, tv }) {
   // Choix des réseaux.
   const nets = () => js('return [...document.querySelectorAll(".net-switch [role=tab]")].map(b=>b.getAttribute("aria-label")).join(", ")')
   check('trois réseaux au départ', (await nets()) === 'YouTube, TikTok, Instagram, Facebook', await nets())
-  await js('document.querySelector(".net-edit").click()')
-  await wait(400)
-  const chip = (t) => js(`const b=[...document.querySelectorAll(".sheet .zone-chip")].find(x=>x.textContent.includes(${JSON.stringify(t)}));for(const e of ["pointerdown","pointerup"]){const v=new PointerEvent(e,{bubbles:true,pointerId:1});b.setPointerCapture=()=>{};b.dispatchEvent(v)}`)
+  await js('location.hash="#/settings?pane=google"')
+  await wait(900)
+  const chip = (t) => js(`const b=[...document.querySelectorAll(".conns .zone-chip")].find(x=>x.textContent.includes(${JSON.stringify(t)}));for(const e of ["pointerdown","pointerup"]){const v=new PointerEvent(e,{bubbles:true,pointerId:1});b.setPointerCapture=()=>{};b.dispatchEvent(v)}`)
   await chip('Reddit')
   await wait(200)
   await chip('Facebook')
-  await wait(300)
+  await js('location.hash="#/"')
+  await wait(900)
   check('Reddit ajouté, Facebook retiré', (await nets()) === 'YouTube, TikTok, Instagram, Reddit', await nets())
-  await js('document.querySelector(".sheet-back").click()')
 }

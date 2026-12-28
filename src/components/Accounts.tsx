@@ -9,13 +9,14 @@ import { GooglePane } from './GoogleAccount'
 import { Icon } from './Icon'
 import { ImportSheet } from './ImportSheet'
 import { Avatar } from './Layout'
+import { ZoneEditor } from './ZoneEditor'
 
-/** Réglages › Comptes et connexions : tout se connecte et se déconnecte ici. */
+/** Réglages › Comptes et réseaux : tout se connecte et se déconnecte ici. */
 export function AccountsPane() {
   const nav = useNavigate()
   const acc = useAccount()
   const { order, keys } = useZone('nets')
-  const nets = order.filter((k): k is Net => isNet(k) && (isAdapted(k) || keys.includes(k)))
+  const nets = order.filter((k): k is Net => isNet(k) && keys.includes(k))
   const [imp, setImp] = useState(false)
   const [busy, setBusy] = useState(false)
   // `pushed` : « retour » ramène ici.
@@ -45,14 +46,13 @@ export function AccountsPane() {
           </div>
         )}
       </section>
-      {nets.length > 0 && (
-        <section>
-          <h3>Réseaux sociaux</h3>
-          {nets.map((n) => (
-            <NetRow key={n} net={n} open={open} />
-          ))}
-        </section>
-      )}
+      <section>
+        <h3>Réseaux sociaux</h3>
+        <ZoneEditor zone="nets" />
+        {nets.map((n) => (
+          <NetRow key={n} net={n} open={open} />
+        ))}
+      </section>
       <section>
         <h3>Spotify</h3>
         <div className="conn">

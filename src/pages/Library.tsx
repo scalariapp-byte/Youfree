@@ -6,6 +6,8 @@ import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
 import type { Video } from '../lib/youtube'
 import { ago } from '../lib/format'
 import { MyChannelPane } from '../components/MyChannel'
+import { KeptGrid } from '../components/Kept'
+import { useKept } from '../lib/kept'
 import { MyTikTok } from '../components/MyTikTok'
 import { useTikTok } from '../lib/tiktok'
 import { useMyChannel } from '../lib/myChannel'
@@ -20,7 +22,7 @@ import { getPlaylistFull } from '../lib/youtube'
 import { useAccount, ytPlaylists, type YtPlaylist } from '../lib/google'
 import { importPlaylist, usePlaylists, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater, type HistoryEntry } from '../lib/storage'
 
-type Tab = 'mine' | 'tk' | 'yt' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked'
+type Tab = 'mine' | 'tk' | 'yt' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked' | 'saved'
 
 const DAY = 86400000
 /** Historique rangé par période : Aujourd'hui, Hier, Cette semaine, Ce mois-ci, Plus ancien. */
@@ -51,6 +53,7 @@ export function Library() {
   const [q, setQ] = useState('')
   const [ask, setAsk] = useState<'' | 'history' | 'shorts'>('')
   const lz = useZone('library')
+  const saved = useKept()
   const acc = useAccount()
   const web = acc?.mode === 'web'
   const tk = useTikTok()
@@ -68,12 +71,13 @@ export function Library() {
     playlists: { icon: 'menu', color: '#bf5af2', label: 'Playlists', count: `${playlists.length} playlist${playlists.length > 1 ? 's' : ''}` },
     yt: { icon: 'play', color: '#ff3b30', label: 'Mon YouTube', count: web ? acc?.name || 'Connecté' : '', face: web ? acc?.avatar : '' },
     tk: { icon: 'music', color: '#25f4ee', label: 'Mon TikTok', count: tk?.name ?? '', face: tk?.avatar },
+    saved: { icon: 'heart', color: '#fe2c55', label: 'Enregistrés', count: `${saved.length} publication${saved.length > 1 ? 's' : ''}` },
     mine: { icon: 'user', color: '#64d2ff', label: 'Ma chaîne', count: myChannel ? myChannel.title : 'Ajouter', face: myChannel?.thumbnail },
   }
   const asked = params.get('tab') ?? ''
   // Compte connecté : sa chaîne et son YouTube sont au même endroit.
   const open = web && asked === 'mine' ? 'yt' : asked in tiles ? (asked as Tab) : null
-  const order = lz.keys.filter((k): k is Tab => k in tiles && !(web && k === 'mine'))
+  const order = lz.keys.filter((k): k is Tab => k in tiles && !(web && k === 'mine') && !(k === 'saved' && !saved.length))
   const nq = norm(q.trim())
   const match = (v: { title: string; channelTitle?: string }) => !nq || norm(`${v.title} ${v.channelTitle ?? ''}`).includes(nq)
 
@@ -109,6 +113,7 @@ export function Library() {
             )}
           </label>
         )}
+        {open === 'saved' && (saved.length ? <KeptGrid list={saved} /> : <p className="muted">Rien pour l’instant. Sans compte, le cœur d’une publication la range ici.</p>)}
         {open === 'tk' && <MyTikTok />}
         {open === 'mine' && <MyChannelPane />}
         {open === 'playlists' && <Playlists open={params.get('p')} onOpen={(id) => (id ? setParams({ tab: 'playlists', p: id }, { state: { pushed: true } }) : pushed ? nav(-1) : setParams({ tab: 'playlists' }, { replace: true }))} />}

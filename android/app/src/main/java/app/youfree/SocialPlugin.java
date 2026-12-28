@@ -174,7 +174,8 @@ public class SocialPlugin extends Plugin implements SocialPane.Host {
     /** Diagnostic : forme de la page affichée (jamais son contenu) et part de points clairs à l'écran. */
     @PluginMethod
     public void scan(PluginCall call) {
-        String what = "comment".equals(call.getString("what", "")) ? "'comment'" : "";
+        String ask = call.getString("what", "");
+        String what = "comment".equals(ask) || "kept".equals(ask) || "at".equals(ask) ? "'" + ask + "'" : "";
         getActivity().runOnUiThread(() -> {
             WebView w = SocialPane.web(call.getString("net", ""));
             if (w == null) {

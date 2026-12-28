@@ -222,7 +222,7 @@ const KEYWORDS: Record<string, string> = {
   look: 'theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
   play: 'plein ecran rotation paysage portrait tourner bouton orientation video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia sponsorblock sponsor sauter intro gestes sous-titres',
   music: 'musique audio qualite robot verification jeton telechargement bloque',
-  google: 'comptes connexions connecter deconnecter google gmail youtube tiktok instagram facebook spotify reseaux sociaux j aime commentaires',
+  google: 'comptes connexions connecter deconnecter google gmail youtube tiktok instagram facebook spotify reseaux sociaux ajouter retirer j aime commentaires',
   data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
   quick: 'essentiel raccourcis rapide interrupteurs mode sombre',
   reset: 'reinitialiser remettre a zero effacer tout premiere ouverture recommencer',
@@ -302,7 +302,7 @@ export function Settings() {
     ],
     [
       'Compte',
-      [['google', 'user', 'Comptes et connexions', linked]],
+      [['google', 'user', 'Comptes et réseaux', linked]],
     ],
     [
       'Sauvegarde',
@@ -369,7 +369,7 @@ export function Settings() {
           <button className="ms-account" onClick={() => setPane('google')}>
             {acc?.avatar ? <img src={acc.avatar} alt="" /> : <span className="ms-avatar"><Icon name="user" size={26} /></span>}
             <span className="sm-text">
-              <strong>Comptes et connexions</strong>
+              <strong>Comptes et réseaux</strong>
               <small>{linked}</small>
             </span>
             <Icon name="fwd" size={16} />

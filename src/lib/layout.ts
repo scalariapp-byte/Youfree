@@ -18,7 +18,7 @@ export const ZONES = {
     fixed: true,
   },
   channelTabs: { label: 'Onglets d’une chaîne', items: [['videos', 'Vidéos'], ['shorts', 'Shorts'], ['channels', 'Chaînes']] },
-  library: { label: 'Onglets de la Bibliothèque', items: [['mine', 'Ma chaîne'], ['history', 'Historique'], ['playlists', 'Playlists'], ['shorts', 'Shorts vus'], ['later', 'Plus tard'], ['liked', 'J’aime']] },
+  library: { label: 'Onglets de la Bibliothèque', items: [['mine', 'Ma chaîne'], ['history', 'Historique'], ['playlists', 'Playlists'], ['shorts', 'Shorts vus'], ['later', 'Plus tard'], ['liked', 'J’aime'], ['saved', 'Enregistrés (réseaux)']] },
   music: { label: 'Page Musique', items: [['playlists', 'Mes playlists'], ['offline', 'Hors ligne'], ['discover', 'Découvertes']] },
   quick: {
     label: 'Réglages › L’essentiel',
@@ -27,14 +27,15 @@ export const ZONES = {
   search: { label: 'Raccourcis de la recherche', items: [['filters', 'Filtres'], ['kind', 'Vidéos / Shorts / Tout'], ['exact', 'Mots exacts'], ['popular', 'Populaires'], ['recent', 'Récentes']] },
   nets: { label: 'Réseaux (en haut de l’accueil)', items: [['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ...(isMac ? MORE_NETS : [])] },
   tiktokBar: { label: 'TikTok : barre du bas', items: [['foryou', 'Pour toi'], ['explore', 'Explorer'], ['following', 'Suivis'], ['upload', 'Publier'], ['messages', 'Messages'], ['profile', 'Profil']] },
+  instagramBar: { label: 'Instagram : barre du bas', items: [['home', 'Accueil'], ['messages', 'Messages'], ['reels', 'Reels'], ['search', 'Recherche'], ['profile', 'Profil']] },
   tiktok: {
     label: 'TikTok : boutons et contenus',
-    items: [['like', 'J’aime'], ['comment', 'Commentaires'], ['favorite', 'Favoris'], ['share', 'Partager'], ['follow', 'Suivre'], ['desc', 'Description'], ['counts', 'Nombres'], ['suggest', 'Comptes suggérés'], ['ads', 'Publicités'], ['shop', 'TikTok Shop'], ['live', 'LIVE'], ['drama', 'Mini-séries'], ['app', '« Ouvrir l’application »']],
+    items: [['like', 'J’aime'], ['comment', 'Commentaires'], ['favorite', 'Favoris'], ['share', 'Partager'], ['follow', 'Suivre'], ['desc', 'Description'], ['likes', 'Nombre de J’aime'], ['counts', 'Tous les nombres'], ['suggest', 'Comptes suggérés'], ['ads', 'Publicités'], ['shop', 'TikTok Shop'], ['live', 'LIVE'], ['drama', 'Mini-séries'], ['app', '« Ouvrir l’application »']],
     fixed: true,
   },
   instagram: {
     label: 'Instagram : boutons et contenus',
-    items: [['like', 'J’aime'], ['comment', 'Commentaires'], ['share', 'Partager'], ['favorite', 'Enregistrer'], ['stories', 'Stories'], ['reels', 'Reels'], ['search', 'Recherche'], ['messages', 'Messages'], ['ads', 'Publicités'], ['shop', 'Boutique'], ['live', 'Directs'], ['app', '« Ouvrir l’application »']],
+    items: [['like', 'J’aime'], ['likes', 'Nombre de J’aime'], ['comment', 'Commentaires'], ['share', 'Partager'], ['favorite', 'Enregistrer'], ['stories', 'Stories'], ['reels', 'Reels'], ['search', 'Recherche'], ['messages', 'Messages'], ['ads', 'Publicités'], ['shop', 'Boutique'], ['live', 'Directs'], ['app', '« Ouvrir l’application »']],
     fixed: true,
   },
   facebook: {
@@ -67,6 +68,8 @@ export function arrange(zone: Zone, st: ZoneState | undefined) {
   let hidden = st?.hidden ?? legacyHidden(zone)
   // Jamais proposé jusqu'ici : il n'apparaît pas tout seul.
   if (zone === 'nets') hidden = [...new Set([...hidden, ...MORE_NETS.map((n) => n[0] as string).filter((k) => all.includes(k) && !st?.order?.includes(k))])]
+  // Le cœur seul, sans son nombre, tant qu'on n'a pas choisi autre chose.
+  if ((zone === 'tiktok' || zone === 'instagram') && !st?.order?.includes('likes')) hidden = [...hidden, 'likes']
   return { order, hidden, keys: order.filter((k) => !hidden.includes(k)) }
 }
 

@@ -1,6 +1,7 @@
 // TikTok, Instagram et Facebook dans l'appli : le vrai site, avec le compte de l'utilisateur, affiché sous la barre de Youfree.
 // J'aime, abonnements, commentaires… se font sur le site lui-même : l'appli ne lit ni mot de passe, ni message.
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { keptIds } from './kept'
 import { arrange, MORE_NETS } from './layout'
 import { getSettings, picksOf, saveSettings, type SocialPick } from './storage'
 import { isMac, isNative } from './nativeFetch'
@@ -48,7 +49,7 @@ interface SocialPlugin {
   go(o: { net: Net; what: string; url: string }): Promise<void>
   back(o: { net: Net }): Promise<{ done: boolean }>
   pick(o: { net: Net; on: boolean }): Promise<{ json: string }>
-  scan(o: { net: Net; what?: 'comment' }): Promise<{ json: string; light: number }>
+  scan(o: { net: Net; what?: 'comment' | 'kept' | 'at' }): Promise<{ json: string; light: number }>
   state(o: { net: Net }): Promise<{ logged: boolean }>
   logout(o: { net: Net }): Promise<void>
   addListener(e: 'fail', f: (o: { net: Net }) => void): Promise<PluginListenerHandle>
@@ -82,14 +83,28 @@ export async function preloadNet() {
   if (Date.now() - (last.at ?? 0) > (free ? 7 : 3) * 86400_000) return
   if (location.hash.startsWith('#/social')) return
   const { logged } = await Social.state({ net: last.net })
+  noteGuest(last.net, !logged)
   // Sans compte, seuls TikTok et les Reels ont quelque chose à montrer.
   if (!logged && last.net !== 'tiktok' && last.net !== 'instagram') return
   await Social.preload({ net: last.net, url: logged ? NETS[last.net].home : guestPage(last.net), dark: darkNow(getSettings().theme), conf: confOf(last.net), x: 0, y: 48, w: innerWidth, h: innerHeight - 110, vw: innerWidth })
 }
+/** Réseaux ouverts sans compte : la page retire ce qui n'y sert à rien. */
+const guests = new Set<Net>()
+export const noteGuest = (net: Net, on: boolean) => void (on ? guests.add(net) : guests.delete(net))
+const slug = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+/** Page publique d'Instagram sur un sujet. */
+export const topicPath = (t: string) => `popular/${encodeURIComponent(slug(t))}/`
+/** Page de recherche du site. Sans compte, Instagram n'ouvre que ses pages de sujets. */
+export function searchPath(net: Net, q: string, logged: boolean) {
+  const e = encodeURIComponent(q)
+  if (net === 'instagram') return logged ? `explore/search/keyword/?q=${e}` : topicPath(q)
+  const at: Partial<Record<Net, string>> = { tiktok: 'search?q=', facebook: 'search/top/?q=', x: 'search?q=', threads: 'search?q=', reddit: 'search/?q=', pinterest: 'search/pins/?q=', linkedin: 'search/results/all/?keywords=', twitch: 'search?term=' }
+  return at[net] ? at[net] + e : ''
+}
 export const confOf = (net: Net): Conf => {
   if (!isAdapted(net)) return { off: [], picks: [] }
   const s = getSettings()
-  return { off: arrange(net, s.layout?.[net]).hidden, picks: picksOf(s.socialPicks?.[net]).map((p) => p.sel), filters: { ...filterSources(s), ...excludedSources(), lang: s.strictLang ? s.lang : '' } }
+  return { guest: guests.has(net), kept: guests.has(net) ? keptIds(net) : [], off: arrange(net, s.layout?.[net]).hidden, picks: picksOf(s.socialPicks?.[net]).map((p) => p.sel), filters: { ...filterSources(s), ...excludedSources(), lang: s.strictLang ? s.lang : '' } }
 }
 export function savePicks(net: Adapted, picks: SocialPick[]) {
   const seen = new Set<string>()

@@ -15,7 +15,7 @@ import { canTele } from '../lib/tele'
 import { ShareSheet } from './ShareSheet'
 import { isAvailable, suggest } from '../lib/youtube'
 import { useZone } from '../lib/layout'
-import { NetPicker, NetSwitch } from './NetSwitch'
+import { NetSwitch } from './NetSwitch'
 import { useDiscreet } from './Discreet'
 import { useScrollMemory } from '../lib/scrollMemory'
 
@@ -229,9 +229,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const { tabs } = useSettings()
   const nav = [NAV[0], ...[...new Set(tabs)].map((t) => NAV.find((n) => n.to === t)).filter((n): n is (typeof NAV)[number] => !!n && n.to !== '/')].filter((n) => showShorts || n.to !== '/shorts')
 
-  // Accueil : le choix du réseau prend la place exacte qu'il a dans TikTok et les autres ; la recherche passe dessous.
+  // Accueil : le choix du réseau prend la place exacte qu'il a dans TikTok et les autres ; la recherche est en haut à gauche, au même endroit partout.
   const { keys: nets } = useZone('nets')
-  const [pickNets, setPickNets] = useState(false)
   const switcher = pathname === '/' && isAvailable() && nets.length > 0
   const fakeSearch = (
     <button className="search-fake mobile-only" onClick={() => setSearching(true)} aria-label="Rechercher">
@@ -264,7 +263,14 @@ export function Layout({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
-            {switcher ? <NetSwitch at="youtube" onEdit={() => setPickNets(true)} /> : (
+            {switcher ? (
+              <>
+                <button className="net-find mobile-only" onClick={() => setSearching(true)} aria-label="Rechercher">
+                  <Icon name="search" size={21} />
+                </button>
+                <NetSwitch at="youtube" />
+              </>
+            ) : (
               <>
                 {/^\/(watch|channel|artist)\//.test(pathname) && (
                   <button className="icon-btn page-back" onClick={() => ((history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/'))} aria-label="Retour" title="Retour">
@@ -307,14 +313,13 @@ export function Layout({ children }: { children: ReactNode }) {
       </nav>
 
       <main className="content">
-        {switcher && <div className="home-search">{fakeSearch}{wideSearch}</div>}
+        {switcher && <div className="home-search">{wideSearch}</div>}
         {children}
       </main>
 
       <div className="update-float">
         <UpdateBanner />
       </div>
-      <NetPicker open={pickNets} onClose={() => setPickNets(false)} />
       <MiniVideo />
       <RotateHelper />
       <MusicBar />

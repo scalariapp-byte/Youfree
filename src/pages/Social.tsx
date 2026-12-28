@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from '../components/Icon'
-import { NetPicker, NetSwitch } from '../components/NetSwitch'
+import { InstaHome } from '../components/InstaHome'
+import { NetSearch } from '../components/NetSearch'
+import { NetSwitch } from '../components/NetSwitch'
 import { Sheet } from '../components/Sheet'
 import { ZoneEditor } from '../components/ZoneEditor'
 import { useZone } from '../lib/layout'
 import { isNative } from '../lib/nativeFetch'
-import { confOf, darkNow, guestPage, isAdapted, isNet, NETS, noteNet, pageOf, savePicks, Social as Pane, type Net } from '../lib/social'
+import { confOf, darkNow, guestPage, isAdapted, isNet, NETS, noteGuest, noteNet, pageOf, savePicks, searchPath, Social as Pane, type Net } from '../lib/social'
 import { diagnose, reportText, type Look } from '../lib/netscan'
-import { useSettings, type SocialPick } from '../lib/storage'
-import { connectTikTok, disconnectTikTok, useTikTok } from '../lib/tiktok'
+import { getSettings, useSettings, type SocialPick } from '../lib/storage'
+import { takeKept } from '../lib/kept'
+import { useTikTok } from '../lib/tiktok'
 import { copyText, toast } from '../lib/toast'
 
-const BAR: Record<string, [icon: string, label: string]> = { foryou: ['home', 'Pour toi'], explore: ['search', 'Explorer'], following: ['subs', 'Suivis'], upload: ['plus', 'Publier'], messages: ['comment', 'Messages'], profile: ['user', 'Profil'] }
+type Item = [icon: string, label: string]
+const BAR: Record<string, Record<string, Item>> = {
+  tiktok: { foryou: ['home', 'Pour toi'], explore: ['search', 'Explorer'], following: ['subs', 'Suivis'], upload: ['plus', 'Publier'], messages: ['comment', 'Messages'], profile: ['user', 'Profil'], saved: ['heart', 'Enregistrés'] },
+  instagram: { home: ['home', 'Accueil'], messages: ['comment', 'Messages'], reels: ['shorts', 'Reels'], search: ['search', 'Recherche'], profile: ['user', 'Profil'], saved: ['heart', 'Enregistrés'] },
+}
+/** Ce qui marche sans compte. */
+const OPEN = ['foryou', 'explore', 'home', 'reels', 'search']
 
 /** TikTok, Instagram ou Facebook, dans l'écran de l'appli. */
 export function Social() {
@@ -22,20 +31,25 @@ export function Social() {
 
 function Site({ net }: { net: Net }) {
   const nav = useNavigate()
+  const native = isNative()
   const [params] = useSearchParams()
   const where = useLocation().key
-  const asked = pageOf(net, params.get('p'))
+  const find = params.get('q')
+  // Sans compte sur Instagram : l'accueil est celui de l'appli ; `dest` est la page ouverte depuis lui.
+  const [dest, setDest] = useState({ path: '', n: 0 })
   const s = useSettings()
   const me = useTikTok()
-  const { keys } = useZone('tiktokBar')
+  const tb = useZone('tiktokBar').keys
+  const ib = useZone('instagramBar').keys
+  const { has } = useZone('instagram')
   const [tune, setTune] = useState(false)
   const [picking, setPicking] = useState(false)
-  const [choose, setChoose] = useState(false)
+  const [seek, setSeek] = useState(false)
+  const [cur, setCur] = useState(params.get('p') || find ? '' : net === 'tiktok' ? 'foryou' : 'home')
   const [failed, setFailed] = useState(false)
   const [logged, setLogged] = useState(true)
-  const [busy, setBusy] = useState(false)
-  const [guest, setGuest] = useState(() => localStorage.getItem('youfree:guest') ?? '')
-  const [sure, setSure] = useState(false)
+  const asked = pageOf(net, dest.path || params.get('p') || (find ? searchPath(net, find, logged) : ''))
+  const home = native && net === 'instagram' && !logged && !asked
   const [diag, setDiag] = useState('')
   const [found, setFound] = useState<Look[] | null>(null)
   const halt = useRef(false)
@@ -44,7 +58,6 @@ function Site({ net }: { net: Net }) {
   const adapted = isAdapted(net)
   const picks = (adapted && s.socialPicks?.[net]) || []
   const dark = darkNow(s.theme)
-  const native = isNative()
 
   const rect = () => {
     const r = box.current!.getBoundingClientRect()
@@ -52,18 +65,29 @@ function Site({ net }: { net: Net }) {
   }
   const show = useCallback(async () => {
     const { logged: yes } = await Pane.state({ net })
-    setLogged(yes)
+    noteGuest(net, !yes)
+    // La page à ouvrir dépend du compte : on repart avec la bonne réponse.
+    if (yes !== logged) return setLogged(yes)
     if (!box.current) return
+    if (net === 'instagram' && !yes && !asked) {
+      await Pane.hide()
+      // Les Reels se préparent, sans bruit, pendant qu'on est sur l'accueil.
+      if (!getSettings().dataSaver) void Pane.preload({ ...rect(), net, url: guestPage(net), dark, conf: confOf(net) }).catch(() => {})
+      return
+    }
     // Une page précise n'est ouverte qu'une fois : ensuite on retrouve le site là où on l'a laissé.
-    const open = !!asked && opened.current !== where
-    opened.current = where
+    const now = `${where} ${dest.n}`
+    let open = !!asked && opened.current !== now
+    opened.current = now
+    // Déjà préparés pendant l'accueil : rien à recharger.
+    if (open && !yes && dest.path === 'reels/') open = !(await Pane.scan({ net, what: 'at' }).catch(() => ({ json: '' }))).json.startsWith('/reels/')
     await Pane.show({ ...rect(), net, url: asked || (yes ? NETS[net].home : guestPage(net)), open, dark, conf: confOf(net) })
     // Quitté pendant l'ouverture.
     if (!box.current) await Pane.hide()
-  }, [net, asked, where, dark])
+  }, [net, asked, where, dest.n, dest.path, logged, dark])
 
   // La page du site est posée par-dessus l'appli : elle s'efface dès qu'une feuille s'ouvre.
-  const covered = tune || choose || failed || busy || !!found
+  const covered = tune || seek || failed || !!found
   useEffect(() => {
     if (!native) return
     if (covered) return void Pane.hide()
@@ -78,10 +102,37 @@ function Site({ net }: { net: Net }) {
     const ro = new ResizeObserver(() => box.current && void Pane.bounds(rect()).catch(() => {}))
     ro.observe(box.current!)
     ro.observe(document.documentElement)
-    // Connexion faite dans la page : l'appli le remarque.
-    const t = setInterval(() => void Pane.state({ net }).then((r) => setLogged(r.logged)), 4000)
+    // Connexion faite dans la page, publication gardée sans compte : l'appli le remarque.
+    let was: boolean | null = null
+    let at = ''
+    const place = () => box.current && void Pane.bounds(rect()).catch(() => {})
+    const look = async () => {
+      if (document.hidden) return
+      const { logged: yes } = await Pane.state({ net })
+      if (was !== yes) {
+        noteGuest(net, !yes)
+        if (was !== null) void Pane.config({ net, conf: confOf(net) }).catch(() => {})
+        was = yes
+        setLogged(yes)
+      }
+      if (box.current && at !== (at = JSON.stringify(rect()))) place()
+      if (!yes) await drain()
+    }
+    const drain = async () => {
+      if (net !== 'tiktok' && net !== 'instagram') return
+      const { json } = await Pane.scan({ net, what: 'kept' })
+      if (takeKept(net, json)) void Pane.config({ net, conf: confOf(net) }).catch(() => {})
+    }
+    const t = setInterval(() => void look().catch(() => {}), 1500)
+    // Retour dans l'appli : les barres du téléphone se remettent en place après coup, la page suit.
+    const back = () => !document.hidden && [0, 250, 800, 1600].forEach((ms) => setTimeout(place, ms))
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('resize', back)
     return () => {
       clearInterval(t)
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('resize', back)
+      void drain().catch(() => {})
       ro.disconnect()
       void fail.then((h) => h.remove())
       void Pane.hide()
@@ -128,32 +179,29 @@ function Site({ net }: { net: Net }) {
   const back = async () => {
     if (diag) return void (halt.current = true)
     if (picking) return endPick(false)
-    if (native && !failed && (await Pane.back({ net }).catch(() => ({ done: false }))).done) return
+    if (native && !failed && !home) {
+      // Instagram sans compte : de la page ouverte depuis l'accueil, on revient à l'accueil.
+      const start = net === 'instagram' && !logged && dest.path
+      const at = start ? (await Pane.scan({ net, what: 'at' }).catch(() => ({ json: '' }))).json : ''
+      if (start && at.startsWith('/' + (start === 'reels/' ? start : start.split('?')[0]))) return (setCur('home'), setDest({ path: '', n: dest.n }))
+      if ((await Pane.back({ net }).catch(() => ({ done: false }))).done) return
+    }
     if (history.state?.idx > 0) nav(-1)
     else nav('/', { replace: true })
   }
-  const login = async () => {
-    if (net !== 'tiktok') return void Pane.go({ net, what: '', url: NETS[net].login }).catch((e: Error) => toast(e.message))
-    setBusy(true)
-    await connectTikTok().catch((e: Error) => toast(e.message))
-    await Pane.go({ net, what: '', url: NETS.tiktok.home }).catch(() => {})
-    setBusy(false)
-  }
-  const logout = async () => {
-    if (!sure) return setSure(true)
-    setSure(false)
-    try {
-      await (net === 'tiktok' ? disconnectTikTok() : Pane.logout({ net }))
-      toast(`${NETS[net].name} : déconnecté`)
-      setTune(false)
-    } catch (e) {
-      toast((e as Error).message)
-    }
-  }
+  /** Une page du site, ouverte dans l'appli. */
+  const visit = (path: string) => path && setDest((d) => ({ path, n: d.n + 1 }))
   const go = (k: string) => {
-    const url = k === 'upload' ? 'tiktokstudio/upload' : k === 'profile' ? (me?.id ? `@${me.id}` : 'profile') : k
-    void Pane.go({ net, what: k === 'foryou' || k === 'explore' || k === 'following' || (k === 'profile' && !me?.id) ? k : '', url: pageOf(net, url) }).catch((e: Error) => toast(e.message))
+    if (k === 'saved') return nav('/library?tab=saved', { state: { pushed: true } })
+    if (net === 'instagram' && !logged && k === 'search') return setSeek(true)
+    setCur(k)
+    if (net === 'instagram' && !logged) return k === 'home' ? (params.get('p') || find ? nav('/social/instagram', { replace: true }) : undefined, setDest((d) => ({ path: '', n: d.n }))) : visit('reels/')
+    const url = net === 'instagram' ? { home: '', reels: 'reels/', search: 'explore/', messages: 'direct/inbox/', profile: 'u/profile/' }[k]! : k === 'upload' ? 'tiktokstudio/upload' : k === 'profile' ? (me?.id ? `@${me.id}` : 'profile') : k
+    // Le lien de la page d'abord : elle change sans se recharger. Sinon l'adresse.
+    void Pane.go({ net, what: k === 'upload' ? '' : k, url: url ? pageOf(net, url) : NETS[net].home }).catch((e: Error) => toast(e.message))
   }
+  const bar = net === 'tiktok' ? tb : net === 'instagram' ? ib.filter((k) => !['reels', 'search', 'messages'].includes(k) || has(k)) : []
+  const shown = logged ? bar : bar.length ? [...bar.filter((k) => OPEN.includes(k)), 'saved'] : []
 
   return (
     <div className="so-page">
@@ -180,23 +228,16 @@ function Site({ net }: { net: Net }) {
           </>
         ) : (
           <>
-            <NetSwitch at={net} onEdit={() => setChoose(true)} />
+            <button className="net-find" onClick={() => setSeek(true)} aria-label="Rechercher">
+              <Icon name="search" size={21} />
+            </button>
+            <NetSwitch at={net} />
             <button className="so-tune" onClick={() => setTune(true)} aria-label={`Boutons de ${NETS[net].name}`}>
               <Icon name="settings" size={20} />
             </button>
           </>
         )}
       </div>
-      {native && (net === 'tiktok' || net === 'instagram') && !logged && !guest.includes(net) && !picking && !diag && (
-        <div className="so-guest">
-          <button className="so-login" onClick={() => void login()}>
-            Se connecter à {NETS[net].name} pour aimer, suivre et commenter
-          </button>
-          <button className="so-login" onClick={() => (localStorage.setItem('youfree:guest', `${guest} ${net}`), setGuest(`${guest} ${net}`))}>
-            Sans compte
-          </button>
-        </div>
-      )}
       <div className="so-box" ref={box}>
         {!native ? (
           <p className="muted">{NETS[net].name} s’ouvre seulement dans l’appli Android.</p>
@@ -207,19 +248,21 @@ function Site({ net }: { net: Net }) {
               Réessayer
             </button>
           </div>
+        ) : home ? (
+          <InstaHome onOpen={(p) => (setCur(p === 'reels/' ? 'reels' : ''), visit(p))} onSearch={() => setSeek(true)} />
         ) : null}
       </div>
-      {net === 'tiktok' && keys.length > 0 && !picking && !diag && (
+      {shown.length > 0 && !picking && !diag && (
         <nav className="so-bar">
-          {keys.map((k) => (
-            <button key={k} onClick={() => go(k)}>
-              <Icon name={BAR[k][0]} size={22} />
-              <span>{BAR[k][1]}</span>
+          {shown.map((k) => (
+            <button key={k} className={cur === k ? 'on' : ''} aria-current={cur === k ? 'page' : undefined} onClick={() => go(k)}>
+              <Icon name={BAR[net][k][0]} size={24} />
+              <span>{BAR[net][k][1]}</span>
             </button>
           ))}
         </nav>
       )}
-      <Sheet open={tune} onClose={() => (setTune(false), setSure(false))} title={NETS[net].name}>
+      <Sheet open={tune} onClose={() => setTune(false)} title={NETS[net].name}>
         {adapted && <button
           className="btn big"
           onClick={() => {
@@ -256,19 +299,12 @@ function Site({ net }: { net: Net }) {
         )}
         {adapted && <ZoneEditor zone={net} />}
         {net === 'tiktok' && <ZoneEditor zone="tiktokBar" />}
-        <ZoneEditor zone="nets" />
-        {native && (net === 'tiktok' || net === 'instagram') && !logged && (
-          <button className="btn big ghost" onClick={() => (setTune(false), void login())}>
-            Se connecter à {NETS[net].name}
-          </button>
-        )}
-        {logged && (
-          <button className="link danger" onClick={() => void logout()}>
-            {sure ? 'Confirmer la déconnexion' : `Déconnecter ${NETS[net].name}`}
-          </button>
-        )}
+        {net === 'instagram' && <ZoneEditor zone="instagramBar" />}
+        <button className="btn big ghost" onClick={() => nav('/settings?pane=google', { state: { pushed: true } })}>
+          Comptes et réseaux (Réglages)
+        </button>
       </Sheet>
-      <NetPicker open={choose} onClose={() => setChoose(false)} />
+      <NetSearch key={seek ? 'o' : 'f'} open={seek} at={net} logged={logged} onClose={() => setSeek(false)} onPick={(p) => (setCur(''), visit(p))} />
       <Sheet open={!!found} onClose={() => setFound(null)} title={`Diagnostic ${NETS[net].name}`}>
         {found && (
           <div className="so-diag">

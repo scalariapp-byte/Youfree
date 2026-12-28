@@ -281,7 +281,6 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .home-search { margin-bottom: 14px; }
 /* Téléphone : ni logo ni flèche, la barre commence au bord partout (le geste retour et l'onglet YouTube suffisent). Grand écran : la flèche garde sa place. */
 @media (max-width: 860px) { .so-top .so-back { display: none; } }
-.home-search .search-fake { width: 100%; }
 .so-back, .so-tune { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border: 0; border-radius: 50%; background: none; color: var(--text); }
 .so-hint { flex: 1; min-width: 0; font-size: .88rem; }
 .so-login { margin: 0 10px 6px; padding: 9px 12px; border: 0; border-radius: 12px; background: #fe2c55; color: #fff; font-weight: 600; font-size: .86rem; }
@@ -614,3 +613,34 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .conn .sm-text { flex: 1 1 60px; min-width: 0; }
 .conn-ico { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; }
 .conn-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* Réseaux : recherche en haut à gauche, au même endroit sur YouTube et partout. */
+.net-find { display: grid; place-items: center; width: 38px; height: 38px; flex: none; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text); }
+.ns { display: grid; gap: 14px; }
+@media (min-width: 861px) { .net-find.mobile-only { display: none; } .so-top .net-find { order: 1; margin-left: auto; } .so-top .so-tune { order: 2; margin-left: 0; } }
+@media (max-width: 860px) { .home-search { display: none; } }
+/* Barre du bas des réseaux : mêmes mesures que celle de YouTube. */
+.so-bar { height: var(--tab); flex: none; box-sizing: border-box; justify-content: space-around; padding: 0 4px; border: 0; border-top: 1px solid var(--hair); background: var(--bg); }
+.so-bar button { justify-content: center; gap: 3px; padding: 6px 0; color: var(--muted); font-size: .68rem; font-weight: 550; }
+.so-bar button svg { width: 58px; height: 32px; padding: 4px 0; border-radius: 999px; transition: background .2s; }
+.so-bar button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-bar button.on { color: var(--text); font-weight: 650; }
+.so-bar button.on svg { width: 48px; border-radius: 13px; background: var(--accent); color: var(--accent-text); }
+/* Instagram sans compte */
+.so-box:has(> .ih) { display: block; overflow-y: auto; text-align: left; border: 0; background: var(--bg); }
+.ih { max-width: 720px; margin: 0 auto; padding: 14px 16px 28px; }
+.ih h2 { margin: 24px 0 12px; font: 680 1.15rem var(--display); }
+.ih-hero { display: flex; align-items: center; gap: 14px; width: 100%; padding: 22px 20px; border: 0; border-radius: 22px; background: linear-gradient(115deg, #7a2ff0, #d62976 55%, #f77737); color: #fff; text-align: left; }
+.ih-hero > span { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.ih-hero strong { font: 700 1.2rem var(--display); }
+.ih-hero small { font-size: .85rem; }
+.ih .ih-search { display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; margin-top: 12px; padding: 0 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--surface); color: var(--muted); font-size: .95rem; }
+.ns input:focus-visible { outline: none; }
+.ih-topics { display: flex; flex-wrap: wrap; gap: 8px; }
+.ih-topics button { min-height: 42px; padding: 0 16px; border: 1px solid var(--hair); border-radius: 14px; background: var(--surface); color: var(--text); font-weight: 550; }
+.kept-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.kept { position: relative; }
+.kept-open { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 9 / 14; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--c) 28%, var(--surface-2)); color: var(--text); }
+.kept-open img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kept-open span { position: absolute; inset: auto 0 0; padding: 18px 8px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: linear-gradient(transparent, rgb(0 0 0 / .75)); color: #fff; font-size: .76rem; text-align: left; }
+.kept-off { position: absolute; top: 5px; right: 5px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; }

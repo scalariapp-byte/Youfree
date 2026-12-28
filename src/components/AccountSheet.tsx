@@ -135,7 +135,7 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
           </button>
         )}
         <button onClick={() => go('/settings?pane=google')}>
-          <Icon name="user" size={20} /> Comptes et connexions
+          <Icon name="user" size={20} /> Comptes et réseaux
           <small>YouTube, réseaux, Spotify</small>
         </button>
         <button onClick={() => go('/settings?pane=interests')}>

@@ -174,6 +174,7 @@ final class SocialPane {
             v.setVisibility(on ? View.VISIBLE : View.GONE);
             if (on) {
                 v.onResume();
+                mute(v, false);
                 v.evaluateJavascript("window.__ecrinWake&&window.__ecrinWake()", null);
             } else quiet(v);
         }
@@ -195,6 +196,7 @@ final class SocialPane {
         config(net, js, conf);
         bounds(page, x, y, w, h, vw);
         s.loaded = true;
+        mute(s.web, true);
         s.web.loadUrl(url);
         // Chargée : elle ne travaille plus tant qu'on ne l'ouvre pas.
         s.web.postDelayed(() -> {
@@ -294,7 +296,13 @@ final class SocialPane {
         box.setY(page.getY() + y * k);
     }
 
+    /** Coupé par le navigateur lui-même : une page cachée ne fait aucun son, quoi que fasse le site. */
+    private static void mute(WebView w, boolean on) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.MUTE_AUDIO)) WebViewCompat.setAudioMuted(w, on);
+    }
+
     private static void quiet(WebView w) {
+        mute(w, true);
         // Connexion et vérifications déjà faites : enregistrées, pour ne pas être redemandées si l'appli est fermée.
         CookieManager cm = WebProfiles.cookies();
         if (cm != null) cm.flush();
@@ -320,6 +328,7 @@ final class SocialPane {
         Site s = sites.get(current);
         if (!showing() || s == null) return;
         s.web.onResume();
+        mute(s.web, false);
         s.web.evaluateJavascript("window.__ecrinWake&&window.__ecrinWake()", null);
     }
 

@@ -197,9 +197,9 @@ export const plugin = (getWin, fail) => {
     },
     async scan({ net: n, what }) {
       const wc = pageOf(n)
-      const c = what === 'comment'
+      const c = what === 'comment' || what === 'kept' || what === 'at'
       const l = c ? -1 : await light(wc)
-      const r = await js(wc, `window.__ecrinScan?window.__ecrinScan(${c ? "'comment'" : ''}):''`)
+      const r = await js(wc, `window.__ecrinScan?window.__ecrinScan(${c ? `'${what}'` : ''}):''`)
       return { json: typeof r === 'string' ? r : '', light: l }
     },
     state: async ({ net: n }) => ({ logged: isNet(n) && (plain(n) || (await isLogged(n))) }),
