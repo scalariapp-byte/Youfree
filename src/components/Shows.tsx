@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { Aired } from '../lib/aired'
-import { learn, loadShow, seriesOf, showId, toWatch, track, useShow } from '../lib/episodes'
+import { countShow, inRange, learn, loadShow, seriesOf, showId, toWatch, track, useCounts, useShow } from '../lib/episodes'
 import { ago, compact } from '../lib/format'
 import { genreText } from '../lib/genres'
 import { useZone } from '../lib/layout'
@@ -41,24 +41,50 @@ export function ShowCard({ item, badge, meta, genres, open }: { item: ListItem; 
 }
 
 /** Une carte par série. */
-export function ShowGrid({ videos, kind, order, open }: { videos: Video[]; kind: Aired; order: Order; open: (name: string) => void }) {
+export function ShowGrid({ videos, kind, order, episodes, onCounting, open }: { videos: Video[]; kind: Aired; order: Order; episodes: string; onCounting: (b: boolean) => void; open: (name: string) => void }) {
   const { has } = useZone('card')
-  const shows = sortShows(groupShows(videos), order)
+  const all = sortShows(groupShows(videos), order)
+  const counts = useCounts()
+  const count = (name: string) => counts[showId(kind, name)]
+  // Filtre par nombre d'épisodes : chaque série est comptée, trois à la fois, et s'affiche dès que c'est fait.
+  const todo = episodes ? all.filter((s) => !count(s.name)).map((s) => s.name) : []
+  const shows = episodes ? all.filter((s) => count(s.name) && inRange(count(s.name).n, episodes)) : all
+  const left = useRef(todo)
+  left.current = todo
+  const counting = todo.length > 0
+  useEffect(() => {
+    onCounting(counting)
+    if (!counting) return
+    let alive = true
+    const taken = new Set<string>()
+    const work = async () => {
+      for (let n; alive && (n = left.current.find((x) => !taken.has(x))); ) (taken.add(n), await countShow(kind, n))
+    }
+    for (let i = 0; i < 3; i++) void work()
+    return () => {
+      alive = false
+    }
+  }, [counting, kind])
+  useEffect(() => () => onCounting(false), [])
   const why = (l: Video[]) => (order === 'popularity' && has('views') && topViews(l) ? `${compact(topViews(l))} vues` : order === 'recent' && has('date') && newest(l) ? ago(newest(l)) : 'Voir les épisodes')
-  useEffect(() => shows.forEach((s) => learn(showId(kind, s.name), s.videos)))
+  useEffect(() => all.forEach((s) => learn(showId(kind, s.name), s.videos)))
   return (
+    <>
+    {counting && <p className="muted" role="status">Je compte les épisodes : {all.length - todo.length} série{all.length - todo.length > 1 ? 's' : ''} sur {all.length}…</p>}
+    {!!episodes && !counting && !shows.length && <p className="muted">Aucune série avec ce nombre d’épisodes dans la liste pour le moment.</p>}
     <div className="grid">
       {shows.map((s) => (
         <ShowCard
           key={s.key}
           item={itemOf(kind, s.name, s.videos)}
-          badge={s.videos.length > 1 ? `${s.videos.length} vidéos` : ''}
+          badge={count(s.name)?.n ? `${count(s.name).n}${count(s.name).more ? '+' : ''} épisode${count(s.name).n > 1 ? 's' : ''}` : ''}
           meta={`${has('channel') ? `${s.videos[0].channelTitle} · ` : ''}${why(s.videos)}`}
           genres={has('themes') ? genreText(kind, s.videos) : ''}
           open={() => open(s.name)}
         />
       ))}
     </div>
+    </>
   )
 }
 
