@@ -133,8 +133,8 @@ export function Search() {
   const [opts, setOpts] = useState<SearchOpts>(saved)
   const [sheet, setSheet] = useState(false)
   const main = useStream(q, opts)
-  // Recherche de Shorts en parallèle (mode Vidéos ou Tout) : beaucoup plus de Shorts.
-  const shortsOpts = opts.kind === 'shorts' ? null : shortsOf(opts)
+  // « Tout » : recherche de Shorts en parallèle. « Vidéos » : aucun Short.
+  const shortsOpts = opts.kind !== 'all' ? null : shortsOf(opts)
   const shorts = useStream(q, shortsOpts)
   const { items, done, error, more } = main
   const apply = (o: SearchOpts) => {
@@ -148,6 +148,7 @@ export function Search() {
   const split = splitShorts(items)
   const strict = parseQuery(q).strict && !opts.exact
   const shelf = (() => {
+    if (opts.kind === 'videos') return []
     const ids = new Set<string>()
     return [...split.shorts, ...shorts.items].filter((v) => !ids.has(v.id) && (ids.add(v.id), true))
   })()

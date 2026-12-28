@@ -35,5 +35,5 @@ export function prefetchSearch(q: string) {
   if (q.trim().length < 3 || /^https?:|youtu/.test(q)) return
   const o = savedSearchOpts()
   cachedSearch(q, o).catch(() => {})
-  if (o.kind !== 'shorts') cachedSearch(q, shortsOf(o)).catch(() => {})
+  if (o.kind === 'all') cachedSearch(q, shortsOf(o)).catch(() => {})
 }
