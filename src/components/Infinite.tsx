@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 export function Infinite({ hasMore, onMore }: { hasMore: boolean; onMore: () => Promise<unknown> }) {
   const ref = useRef<HTMLDivElement>(null)
   const [error, setError] = useState(false)
+  // Coupure passagère : deux nouveaux essais tout seuls avant de demander.
+  const tries = useRef(0)
   const more = useRef(onMore)
   more.current = onMore
   useEffect(() => {
@@ -20,6 +22,7 @@ export function Infinite({ hasMore, onMore }: { hasMore: boolean; onMore: () => 
           .then(
             () => {
               if (!active) return
+              tries.current = 0
               // Toujours visible après le chargement (peu de résultats) : on relance l'observation.
               requestAnimationFrame(() => {
                 if (!active || !el.isConnected) return
@@ -28,7 +31,16 @@ export function Infinite({ hasMore, onMore }: { hasMore: boolean; onMore: () => 
                 io.observe(el)
               })
             },
-            () => { if (active) setError(true) },
+            () => {
+              if (!active) return
+              if (++tries.current > 2) return setError(true)
+              setTimeout(() => {
+                if (!active) return
+                busy = false
+                io.unobserve(el)
+                io.observe(el)
+              }, 1500 * tries.current)
+            },
           )
       },
       { rootMargin: '1200px 0px' },
@@ -43,7 +55,7 @@ export function Infinite({ hasMore, onMore }: { hasMore: boolean; onMore: () => 
   return (
     <div ref={ref} className="infinite">
       {error ? (
-        <button className="btn ghost" onClick={() => setError(false)}>
+        <button className="btn ghost" onClick={() => ((tries.current = 0), setError(false))}>
           Réessayer
         </button>
       ) : (

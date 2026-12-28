@@ -12,10 +12,14 @@ const ANIME = [
   'UCwEC7GXV2G0S7KYXSK1WjXw', // La chaîne officielle Pokémon en français
   'UC8wrbl5viYtQmRUgdFdf4ew', // Pokémon TV
   'UCP-PhaZQo-LRd2IPYscwHfw', // BEYBLADE Français - Chaîne Officielle
+  'UCx8koII7naIllU9uJ8mh_4w', // BAKUGAN Français - Chaîne Officielle
+  'UCZuVXrpKTUn_KEzRQgFgMWg', // Official Yu-Gi-Oh!
   'UCsj_CYajUSQ2ca8bYCMan9g', // It's Anime powered by REMOW
   'UCzGf0DdUJVrsbcWL3e_tK1Q', // Anime! on TMS Official Channel
   'UCeFzTMpr7ik6oU5MT_YAYzg', // HIDIVE
 ]
+/** Beaucoup d'extraits et de classements : le titre doit annoncer un épisode. */
+const ANIME_MIXED = new Set(['UCZuVXrpKTUn_KEzRQgFgMWg'])
 // Films : distributeurs français et chaînes de télévision.
 const FILM = [
   'UCKqmnQFF2PgokPDdX-L2fwQ', // Stream TV
@@ -88,6 +92,7 @@ const CARTOON = [
   'UCtd8rTI1AuH_WnWovQhXB7A', // Lascars
   'UC0Wy5l5KuDCd7j4s27POrKw', // Les mystérieuses cités d'or - Officielle
   'UCi1tP-Yo8zQhS9Jm-eWU2Sw', // Titeuf Saison 4 [Officiel]
+  'UCBHzdt-7DdLgyyQbyJigWsw', // Ankama Animations (Wakfu)
   'UCrCqUUNGJ_Wo0FBbho70SMg', // TITEUF SAISON 1 OFFICIEL
 ]
 /** Vidéo publiée par deux chaînes ensemble : YouTube ne donne alors que les noms. */
@@ -102,10 +107,10 @@ type V = Pick<Video, 'title' | 'channelId' | 'channelTitle' | 'durationSec'>
 const only = new Set(SERIE_ONLY)
 /** Pour chaque catégorie : chaînes, durée minimum d'une œuvre entière (secondes), et ce que le titre doit dire. */
 const KINDS: Record<Aired, { ids: Set<string>; min: number; ok: (v: V) => boolean }> = {
-  anime_yt: { ids: new Set(ANIME), min: 900, ok: (v) => !/compilation/i.test(v.title) },
+  anime_yt: { ids: new Set(ANIME), min: 900, ok: (v) => !/compilation/i.test(v.title) && (!ANIME_MIXED.has(v.channelId) || EPISODE.test(v.title)) },
   film_yt: { ids: new Set(FILM), min: 3600, ok: (v) => !EPISODE.test(v.title) && !/compilation|documentaire|concert|spectacle/i.test(v.title) },
   serie_yt: { ids: new Set([...SERIE_ONLY, ...SERIE_MIXED]), min: 900, ok: (v) => only.has(v.channelId) || EPISODE.test(v.title) },
-  cartoon_yt: { ids: new Set(CARTOON), min: 600, ok: () => true },
+  cartoon_yt: { ids: new Set(CARTOON), min: 600, ok: (v) => v.channelId !== 'UCBHzdt-7DdLgyyQbyJigWsw' || /wakfu.*(s\d+ ?e\d+|[ée]pisode|oav)/i.test(v.title) },
 }
 export const isAiredKey = (k?: string): k is Aired => !!k && k in KINDS
 export const isAired = (v: V, kind: Aired) => {
@@ -129,8 +134,9 @@ const EN = ['Crunchyroll full episode 1', "It's Anime REMOW full episodes multi-
 /** Recherches qui font remonter ces chaînes : les premières toujours, et quelques-unes tirées au hasard. */
 const ASK: Record<Aired, [string[], string[]]> = {
   anime_yt: [
-    ['Crunchyroll FR épisode 1 VF', 'ADN Animation Digital Network épisode VF', 'Anime Manga Official Full Anime French Dub', 'Crunchyroll épisode 1 VOSTFR'],
-    ['Olive et Tom officiel épisode', 'Pokémon épisode complet chaîne officielle français', 'Beyblade Burst épisode chaîne officielle français', 'Crunchyroll Extras FR épisode 1 vostfr', 'Crunchyroll FR film complet VF', 'Olive et Tom officiel film complet'],
+    // Une recherche par chaîne : Crunchyroll, qui a de loin le plus de titres, ne prend pas toute la place.
+    ['Anime Manga Official Full Anime French Dub', 'Rémi sans famille Nobody’s Boy Remi TMS', 'BAKUGAN Français chaîne officielle épisode', 'Crunchyroll FR épisode 1 VF', 'Yu-Gi-Oh! SEVENS saison 1 épisode complet', 'Olive et Tom officiel épisode', 'ADN Animation Digital Network épisode VF', 'BEYBLADE Français chaîne officielle Ép'],
+    ['Pokémon épisode complet saison POKÉMON TV français', 'It’s Anime REMOW marathon épisodes complets', 'Anime on TMS Official Channel épisode 1 français', 'Yu-Gi-Oh! Duel Monsters épisode VF ADN', 'Full Anime Fairy Tail Attack on Titan French Dub', 'Crunchyroll Extras FR épisode 1 vostfr', 'Crunchyroll épisode 1 VOSTFR', 'Crunchyroll FR film complet VF'],
   ],
   film_yt: [
     ['Stream TV téléfilm français complet comédie', 'Boxoffice film complet en français action', 'CINE PRIME film complet en français', '100% CINEMA film complet en français HD'],
@@ -142,14 +148,14 @@ const ASK: Record<Aired, [string[], string[]]> = {
   ],
   cartoon_yt: [
     ['Tom et Jerry en Français WB Kids classiques', 'Oggy et les cafards épisode complet HD', 'Les Zinzins de l’espace épisode', 'Nickelodeon France Bob l’éponge épisode complet'],
-    ['Lucky Luke officiel épisode complet', 'Code Lyoko officiel saison 1', 'Totally Spies français épisode complet', 'Garfield et cie officiel épisode complet', 'Il était une fois la Vie Hello Maestro', 'Inspecteur Gadget WildBrain épisode complet français', 'Titeuf officiel épisodes complets', 'Les mystérieuses cités d’or officielle épisode', 'Miraculous épisode entier', 'Cartoon Network France épisode complet Gumball', 'Blake et Mortimer officiel intégrale', 'Les Dalton épisodes entiers', 'Marsupilami épisode complet', 'Marvel FR épisode complet'],
+    ['Lucky Luke officiel épisode complet', 'Code Lyoko officiel saison 1', 'Totally Spies français épisode complet', 'Garfield et cie officiel épisode complet', 'Il était une fois la Vie Hello Maestro', 'Inspecteur Gadget WildBrain épisode complet français', 'Titeuf officiel épisodes complets', 'Les mystérieuses cités d’or officielle épisode', 'Miraculous épisode entier', 'WAKFU S01E01 Ankama Animations', 'Cartoon Network France épisode complet Gumball', 'Blake et Mortimer officiel intégrale', 'Les Dalton épisodes entiers', 'Marsupilami épisode complet', 'Marvel FR épisode complet'],
   ],
 }
 const some = (l: string[], n: number) => [...l].sort(() => Math.random() - 0.5).slice(0, n)
 export const airedQueries = (kind: Aired, lang: string) => {
   if (lang !== 'fr' && kind === 'anime_yt') return [...EN, ...some(SERIES, 2).map((s) => `${s} full episode Crunchyroll`)]
   const [always, more] = ASK[kind]
-  return kind === 'anime_yt' ? [...always, ...some(more, 2), ...some(SERIES, 2).map((s) => `${s} épisode Crunchyroll FR`)] : [...always, ...some(more, 4)]
+  return kind === 'anime_yt' ? [...always, ...some(more, 6), ...some(SERIES, 2).map((s) => `${s} épisode Crunchyroll FR`)] : [...always, ...some(more, 4)]
 }
 /** Une série connue sous plusieurs noms : les chaînes officielles n'utilisent pas toujours le nom français. */
 export const SAME = [

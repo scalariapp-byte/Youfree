@@ -27,6 +27,9 @@ const START: [RegExp, string][] = [
   [/^obatanga/, 'Ôbatanga'],
   [/^(full movie |film complet )?fairy tail/, 'Fairy Tail'],
   [/^tougen anki/, 'Tougen Anki'],
+  [/^bakugan battle planete?/, 'Bakugan Battle Planet'],
+  [/^bakugan (la deferlante|mechtanium)/, 'Bakugan : La Déferlante de Mechtanium'],
+  [/^(remi sans famille|nobody s boy remi)/, 'Rémi sans famille'],
   [/^terra ?formars(?! revenge)/, 'Terraformars'],
   [/^re zero/, 'Re:Zero'],
   [/^(fena )?pirate princess/, 'Fena: Pirate Princess'],
@@ -77,7 +80,7 @@ export function showOf(v: V): string {
 }
 const nice = (s: string) => s.replace(/(^|\s)(\p{L})/gu, (m, a, c, i) => (i === 0 || !/^(de|des|du|et|la|le|les|en|à|un|une)(?!\p{L})/u.test(s.slice(i + a.length)) ? a + c.toUpperCase() : m))
 /** Chaînes qui publient aussi en version originale, ou sans le dire : le titre seul fait foi. */
-const UNSURE = /crunchyroll|animation digital|anime manga official|it's anime|tms|hidive|marodi/i
+const UNSURE = /crunchyroll|animation digital|anime manga official|it's anime|tms|hidive|marodi|yu-gi-oh/i
 export type Voice = 'vf' | 'vost'
 /** Versions annoncées par le titre (les deux si on peut choisir). Sans indice, une chaîne française diffuse en français. */
 export function voices(v: V): Voice[] {

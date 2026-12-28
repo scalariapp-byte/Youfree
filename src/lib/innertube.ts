@@ -205,7 +205,7 @@ function remember(feed: any): string | undefined {
   if (!feed?.has_continuation) return undefined
   const token = `c${++tokenSeq}`
   continuations.set(token, feed)
-  while (continuations.size > 200) continuations.delete(continuations.keys().next().value!)
+  while (continuations.size > 600) continuations.delete(continuations.keys().next().value!)
   return token
 }
 async function resume(token: string) {
@@ -230,7 +230,8 @@ export const getClient = () => yt()
 const airedNext = new Map<string, { tokens: string[]; todo: { q: string; f: any }[]; seen: string[] }>()
 export async function aired(kind: Aired, pageToken?: string, queries?: string[], keep: (v: Video) => boolean = () => true, rounds: any[] = [{ type: 'video' }]) {
   const state = pageToken ? airedNext.get(pageToken) : undefined
-  if (pageToken && !state) throw new Error('Page suivante expirée')
+  // Suite oubliée (beaucoup d'autres listes ouvertes depuis) : la liste s'arrête là, sans erreur à répétition.
+  if (pageToken && !state) return { videos: [], next: undefined }
   const seen = new Set(state?.seen)
   const out: Video[] = []
   let failure: unknown
@@ -244,7 +245,7 @@ export async function aired(kind: Aired, pageToken?: string, queries?: string[],
   for (let n = 0; n < 4 && out.length < 12 && (todo.length || tokens.length); n++) {
     const asks = todo.slice(0, 8)
     const c = asks.length ? await yt() : undefined
-    const pages: any[] = await Promise.all((asks.length ? asks.map(({ q, f }) => c!.search(q, f)) : tokens.map(resume)).map((p: Promise<any>) => p.catch((e: Error) => ((failure = e), null))))
+    const pages: any[] = await Promise.all((asks.length ? asks.map(({ q, f }) => c!.search(q, f)) : tokens.map(resume)).map((p: Promise<any>) => p.catch((e: Error) => (/expirée/.test(e.message) || (failure = e), null))))
     const lists = pages.map((r) => (r ? toVideos(r.videos).filter((v) => isAired(v, kind) && keep(v)) : []))
     for (let i = 0; i < 40; i++) for (const l of lists) if (l[i] && !seen.has(l[i].id)) (seen.add(l[i].id), out.push(l[i]))
     // Une recherche qui ne ramène plus d'épisode officiel n'est pas poursuivie.
@@ -257,7 +258,7 @@ export async function aired(kind: Aired, pageToken?: string, queries?: string[],
   if (tokens.length || todo.length) {
     next = `d${++tokenSeq}`
     airedNext.set(next, { tokens, todo, seen: [...seen] })
-    while (airedNext.size > 20) airedNext.delete(airedNext.keys().next().value!)
+    while (airedNext.size > 200) airedNext.delete(airedNext.keys().next().value!)
   }
   return { videos: out, next }
 }
