@@ -14,6 +14,7 @@ import { Icon } from '../components/Icon'
 import { DEFAULT_OPTS, type SearchOpts } from '../lib/searchPlus'
 
 const KEY = 'youfree:searchOpts'
+const AIRED = 'youfree:searchAired'
 const saved = (): SearchOpts => {
   try {
     return { ...DEFAULT_OPTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
@@ -152,7 +153,8 @@ const Near = ({ q }: { q: string }) => (
 export function Search() {
   const [params] = useSearchParams()
   const q = params.get('q') ?? ''
-  const [opts, setOpts] = useState<SearchOpts>(saved)
+  // « Animés diffusés sur YouTube » ne vaut que pour cette recherche (et son retour) : sinon une recette ne donnerait plus rien.
+  const [opts, setOpts] = useState<SearchOpts>(() => ({ ...saved(), aired: !!q && sessionStorage.getItem(AIRED) === q }))
   const [sheet, setSheet] = useState(false)
   const main = useStream(q, opts)
   // « Tout » : recherche de Shorts en parallèle. « Vidéos » : aucun Short.
@@ -162,11 +164,18 @@ export function Search() {
   const apply = (o: SearchOpts) => {
     setOpts(o)
     try {
-      localStorage.setItem(KEY, JSON.stringify(o))
+      localStorage.setItem(KEY, JSON.stringify({ ...o, aired: false }))
     } catch {
       /* stockage plein */
     }
   }
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(AIRED, opts.aired ? q : '')
+    } catch {
+      /* stockage plein */
+    }
+  }, [q, opts.aired])
   const split = splitShorts(items)
   const strict = parseQuery(q).strict && !opts.exact
   const shelf = (() => {
@@ -259,7 +268,7 @@ export function Search() {
           )}
           {done && items.length === 0 && shelf.length === 0 && (
             <p className="muted">
-              Aucun résultat avec ces filtres.{' '}
+              {opts.aired ? `Aucun épisode officiel trouvé sur YouTube pour « ${q} ».` : 'Aucun résultat avec ces filtres.'}{' '}
               {opts.exact && (
                 <button className="link" onClick={() => apply({ ...opts, exact: false })}>
                   Voir aussi les vidéos proches

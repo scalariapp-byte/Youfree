@@ -3,7 +3,8 @@
 // Les réponses sont demandées en français si c'est la langue choisie (titres traduits par les créateurs
 // affichés tels quels), sinon en anglais ; dates et compteurs sont lus dans les deux langues.
 import { INTERESTS } from './interests'
-import { ANIME_THEMES, animeQueries, isAnime } from './anime'
+import { animeQueries, isAnime } from './anime'
+import { airedQueries, isAired } from './aired'
 import { norm, termsOf } from './topics'
 import { Innertube } from 'youtubei.js/web'
 import { localFetch } from './nativeFetch'
@@ -222,7 +223,38 @@ import { themeQuery } from './i18n'
 export const warm = () => yt()
 export const getClient = () => yt()
 
+/** Épisodes entiers des chaînes officielles : plusieurs recherches suivies ensemble, page après page. */
+const airedNext = new Map<string, { tokens: string[]; seen: string[] }>()
+export async function aired(pageToken?: string, queries?: string[], keep: (v: Video) => boolean = () => true, filters: any = { type: 'video' }) {
+  const state = pageToken ? airedNext.get(pageToken) : undefined
+  if (pageToken && !state) throw new Error('Page suivante expirée')
+  const seen = new Set(state?.seen)
+  const out: Video[] = []
+  let failure: unknown
+  let tokens = state?.tokens ?? []
+  // Beaucoup de copies sont retirées : on lit jusqu'à 3 pages pour en montrer assez.
+  for (let n = 0; n < 3 && out.length < 12; n++) {
+    const first = !state && n === 0
+    if (!first && !tokens.length) break
+    const c = first ? await yt() : undefined
+    const pages: any[] = await Promise.all((first ? (queries ?? airedQueries(getSettings().lang)).map((q) => c!.search(q, filters)) : tokens.map(resume)).map((p: Promise<any>) => p.catch((e: Error) => ((failure = e), null))))
+    const lists = pages.map((r) => (r ? toVideos(r.videos).filter((v) => isAired(v) && keep(v)) : []))
+    for (let i = 0; i < 40; i++) for (const l of lists) if (l[i] && !seen.has(l[i].id)) (seen.add(l[i].id), out.push(l[i]))
+    // Une recherche qui ne ramène plus d'épisode officiel n'est pas poursuivie.
+    tokens = pages.flatMap((r, i) => (r && lists[i].length ? (remember(r) ?? []) : []))
+  }
+  if (failure && !out.length) throw failure
+  let next: string | undefined
+  if (tokens.length) {
+    next = `d${++tokenSeq}`
+    airedNext.set(next, { tokens, seen: [...seen] })
+    while (airedNext.size > 20) airedNext.delete(airedNext.keys().next().value!)
+  }
+  return { videos: out, next }
+}
+
 export async function trending(categoryId?: string, pageToken?: string) {
+  if (categoryId === 'anime_yt') return aired(pageToken)
   if (pageToken && continuations.has(pageToken)) {
     const r = await resume(pageToken)
     return { videos: toVideos(r.videos), next: remember(r) }
@@ -238,7 +270,7 @@ export async function trending(categoryId?: string, pageToken?: string) {
   const near = (o: any) => c.search(q, { type: 'video', ...o }).catch((e: Error) => e) as Promise<any>
   const [hot, month] = await Promise.all([near({ upload_date: 'week', prioritize: 'popularity' }), near({ upload_date: 'month' })])
   if (hot instanceof Error && month instanceof Error) throw hot
-  const anime = ANIME_THEMES.includes(categoryId)
+  const anime = categoryId === 'anime'
   const about = anime ? isAnime : aboutTheme(categoryId, q)
   const lists: Video[][] = [toVideos(hot.videos).filter(about), toVideos(month.videos)]
   // Animés : « animé japonais » ramène surtout des vidéos sur le Japon ; de vraies séries complètent la liste.

@@ -155,6 +155,8 @@ export function Home() {
     }
   }, [fresh])
   // Suite de l'accueil : les autres goûts, ou la page suivante du thème ouvert.
+  // « Animés diffusés sur YouTube » accompagne toujours le goût Animés.
+  const chips = settings.animeOnly ? ['anime', 'anime_yt', 'cine_manga'] : settings.interests.flatMap((k) => (k === 'anime' && !settings.interests.includes('anime_yt') ? [k, 'anime_yt'] : [k]))
   const wantedAll = wantedInterests(settings.interests)
   const [tail, setTail] = useState<{ key: string; more: Video[]; used: string[]; next?: string; end?: boolean }>(() => (back && shownHome ? shownHome : { key: '', more: [], used: [] }))
   const mineTail = tail.key === homeKey ? tail : { key: homeKey, more: [], used: usedThemes, next: popular.data?.next, end: false }
@@ -165,7 +167,8 @@ export function Home() {
   const loadMore = async () => {
     if (cat) {
       const r = await getTrending(cat, mineTail.next)
-      return setTail({ ...mineTail, more: [...mineTail.more, ...r.videos], next: r.next, end: !r.next })
+      const had = new Set(mineTail.more.map((v) => v.id))
+      return setTail({ ...mineTail, more: [...mineTail.more, ...r.videos.filter((v) => !had.has(v.id))], next: r.next, end: !r.next })
     }
     const ks = again ? wantedAll : nextThemes(rest, 4)
     const l = await Promise.all(ks.map((k) => getTrending(k).then((r) => r.videos.slice(0, again ? 40 : 12), () => [] as Video[])))
@@ -229,12 +232,12 @@ export function Home() {
   const shown = order.map((k) => blocks[k]).filter(Boolean)
   return (
     <div className="page home">
-      {settings.interests.length > 0 && !settings.animeOnly && (
+      {chips.length > 0 && (
         <div className="chips home-chips">
           <button data-spot="all" aria-pressed={!cat} className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>
             Tout
           </button>
-          {settings.interests.map((k) => {
+          {chips.map((k) => {
             const i = INTERESTS.find((x) => x.key === k)
             return i ? (
               <button key={k} aria-pressed={cat === k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => setCat(cat === k ? undefined : k)}>

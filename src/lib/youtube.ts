@@ -118,10 +118,10 @@ export const getVideos = async (ids: string[]) => {
   const l = await local()
   return Promise.all(ids.map((id) => l.video(id)))
 }
-/** Thème Animés ou Mangas : rien d'autre, y compris dans la suite de la liste. */
+/** Thème Animés : rien d'autre, y compris dans la suite de la liste. */
 const strict = async (cat: string | undefined, p: Promise<{ videos: Video[]; next?: string }>) => {
   const r = await p
-  return cat && ANIME_THEMES.includes(cat) ? { ...r, videos: r.videos.filter(isAnime) } : r
+  return cat === 'anime' || (cat && getSettings().animeOnly && ANIME_THEMES.includes(cat)) ? { ...r, videos: r.videos.filter(isAnime) } : r
 }
 /** Réglage « Seulement des animés » : s'applique à ce que l'appli propose, jamais aux recherches ni aux abonnements. */
 export const tasteOnly = (l: Video[]) => (getSettings().animeOnly ? l.filter(isAnime) : l)
@@ -149,6 +149,16 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
   const want = parseQuery(q)
   const exact = (v: Video) => isExact(want, relevance(want, v))
   const l = await local()
+  if (o.aired) {
+    // Épisodes officiels : seulement ceux de la série demandée (sous tous ses noms), sinon rien.
+    const { airedNames, airedSearch } = await import('./aired')
+    const names = airedNames(q).map(parseQuery)
+    const about = (v: Video) => names.some((w) => isExact(w, relevance(w, v)))
+    const r = await l.aired(cursor?.token, airedSearch(q, getSettings().lang), about, ytFilters(o, 0))
+    const mine = (v: Video) => langScore(`${v.title} ${v.channelTitle}`, getSettings().lang) > 0
+    const videos = localFilter(applyFilters(r.videos), o, { seen: new Set([...getHistoryIds(), ...seenShortIds()]), mine })
+    return { videos, cursor: r.next ? { token: r.next, variant: 0, queries: [q], qi: 0, seen: [] } : undefined }
+  }
   // Recherche « #mot » : d'abord la vraie page du hashtag, puis la recherche classique.
   const tags = q.match(/#[\p{L}\p{N}_]+/gu) ?? []
   const c: SearchCursor = cursor ? { ...cursor } : { tag: tags.length > 0, variant: 0, queries: [q], qi: 0, seen: [] }
@@ -230,7 +240,11 @@ export const getPlaylistFull = async (id: string) => (await local()).playlistFul
 export const getCommentPage = async (id: string, sort?: 'TOP_COMMENTS' | 'NEWEST_FIRST', token?: string) => (await local()).commentPage(id, sort, token)
 export const getReplies = async (cid: string) => (await local()).commentReplies(cid)
 export const getComments = async (id: string) => (await local()).comments(id)
-export const getShorts = async (cat?: string, token?: string) => strict(cat, filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token)))
+export const getShorts = async (theme?: string, token?: string) => {
+  // Des épisodes entiers n'ont pas de Shorts : ceux des animés.
+  const cat = theme === 'anime_yt' ? 'anime' : theme
+  return strict(cat, filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token)))
+}
 export const getOtherChannels = async (id: string) => (await local()).otherChannels(id)
 export const findChannels = async (q: string) => (await local()).searchChannels(q)
 /** Contenu du compte YouTube connecté, filtré comme le reste. */

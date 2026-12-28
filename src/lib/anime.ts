@@ -36,7 +36,7 @@ export const isAnime = (v: Pick<Video, 'title' | 'channelTitle'>) => {
   return !NO.test(t) && YES.test(t.replace(VERB, ' '))
 }
 
-/** Thèmes à garder stricts : tout ce qui n'est pas un animé ou un manga est retiré. */
+/** Thèmes de « Seulement des animés ». */
 export const ANIME_THEMES = ['anime', 'cine_manga']
 /** Recherches du jour : le thème, et deux séries tirées au hasard. */
 export const animeQueries = (vf: boolean) => [...SERIES].sort(() => Math.random() - 0.5).slice(0, 2).map((s) => `${s} ${vf ? 'animé vf' : 'anime'}`)
