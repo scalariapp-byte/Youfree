@@ -156,4 +156,4 @@ export async function diagnose(net: Adapted, o: { here?: boolean; dark: boolean;
 }
 
 export const reportText = (net: Net, l: Look[], logged: boolean) =>
-  [`Diagnostic ${NETS[net].name} · Écrin ${logged ? '· connecté' : '· non connecté'}`, navigator.userAgent.match(/Android [\d.]+|Chrome\/\d+/g)?.join(' ') ?? '', ...l.map((x) => `\n${x.name}\n${x.bad.length ? x.bad.map((b) => `- ${b}`).join('\n') : '- rien trouvé'}${x.info ? `\n  (${x.info})` : ''}`)].join('\n')
+  [`Diagnostic ${NETS[net].name} · Youfree ${logged ? '· connecté' : '· non connecté'}`, navigator.userAgent.match(/Android [\d.]+|Chrome\/\d+/g)?.join(' ') ?? '', ...l.map((x) => `\n${x.name}\n${x.bad.length ? x.bad.map((b) => `- ${b}`).join('\n') : '- rien trouvé'}${x.info ? `\n  (${x.info})` : ''}`)].join('\n')

@@ -45,8 +45,8 @@ export default async function ({ js, cdp, check, wait, port }) {
       check('bouton Télécharger', await click('button', /T.l.charger/))
       const q = await click('.sheet-list button', /(144|240|360)p/)
       check('qualités proposées', q, q)
-      const r = await until('(()=>{const t=document.body.innerText.match(/[^\\n]*(T.l.chargements\\/Ecrin|impossible)[^\\n]*/);return t&&t[0]})()', 45)
-      check('fichier enregistré', /Ecrin/.test(r ?? ''), r)
+      const r = await until('(()=>{const t=document.body.innerText.match(/[^\\n]*(T.l.chargements\\/Youfree|impossible)[^\\n]*/);return t&&t[0]})()', 45)
+      check('fichier enregistré', /Youfree/.test(r ?? ''), r)
       await shot('telecharger')
     },
     async integre() {
@@ -84,7 +84,7 @@ export default async function ({ js, cdp, check, wait, port }) {
     /** ECRIN_SON : un fichier son (m4a ou webm). */
     async musique() {
       const b = fs.readFileSync(process.env.ECRIN_SON)
-      const r = await js(`const F=Capacitor.Plugins.YoutmusicDownloader,b=${JSON.stringify(b.toString('base64'))},n=Math.floor(b.length/8)*4;await F.saveAudio({job:'e',data:b.slice(0,n),first:true,last:false});const {uri}=await F.saveAudio({job:'e',data:b.slice(n),first:false,last:true,mime:'audio/mp4',title:'Essai / été',artist:'Écrin essai.'});const a=await F.missingAudio({uris:[uri,'/etc/hosts']});await F.deleteAudio({uri});const z=await F.missingAudio({uris:[uri]});return JSON.stringify({uri,a:a.missing.length,z:z.missing.length})`)
+      const r = await js(`const F=Capacitor.Plugins.YoutmusicDownloader,b=${JSON.stringify(b.toString('base64'))},n=Math.floor(b.length/8)*4;await F.saveAudio({job:'e',data:b.slice(0,n),first:true,last:false});const {uri}=await F.saveAudio({job:'e',data:b.slice(n),first:false,last:true,mime:'audio/mp4',title:'Essai / été',artist:'Youfree essai.'});const a=await F.missingAudio({uris:[uri,'/etc/hosts']});await F.deleteAudio({uri});const z=await F.missingAudio({uris:[uri]});return JSON.stringify({uri,a:a.missing.length,z:z.missing.length})`)
       check('musique copiée, retrouvée, supprimée', /"a":1,"z":1/.test(r) && /\.(m4a|ogg)"/.test(r), r)
     },
   }

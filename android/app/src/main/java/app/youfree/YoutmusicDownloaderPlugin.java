@@ -45,10 +45,19 @@ public class YoutmusicDownloaderPlugin extends Plugin {
                 v = File.createTempFile("dl_v", null, getContext().getCacheDir());
                 a = File.createTempFile("dl_a", null, getContext().getCacheDir());
                 out = File.createTempFile("dl_out", "." + ext, getContext().getCacheDir());
-                fetch(job, video, v, 0, 80);
-                fetch(job, audio, a, 80, 95);
+                java.util.List<String> vp = parts(call, "videoParts"), ap = parts(call, "audioParts");
+                if (vp.isEmpty()) fetch(job, video, v, 0, 80);
+                else fetchParts(job, vp, v, 0, 80);
+                boolean apart = !ap.isEmpty() || (audio != null && !audio.isEmpty());
+                if (!ap.isEmpty()) fetchParts(job, ap, a, 80, 95);
+                else if (apart) fetch(job, audio, a, 80, 95);
                 progress(job, 96, "Assemblage");
-                mux(v, a, out, ext.equals("webm") ? MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM : MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                // Fichier déjà complet (image et son ensemble) : copié tel quel.
+                if (!apart && vp.isEmpty()) {
+                    File swap = out;
+                    out = v;
+                    v = swap;
+                } else mux(v, apart ? a : v, out, ext.equals("webm") ? MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM : MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
                 String path = save(out, title + "." + ext, ext.equals("webm") ? "video/webm" : "video/mp4", call.getString("folder"));
                 progress(job, 100, "Terminé");
                 JSObject r = new JSObject();
@@ -62,7 +71,60 @@ public class YoutmusicDownloaderPlugin extends Plugin {
         }).start();
     }
 
-    /** Enregistre un texte (export des données) dans Téléchargements/Ecrin. */
+    private static java.util.List<String> parts(PluginCall call, String key) throws Exception {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        com.getcapacitor.JSArray a = call.getArray(key);
+        for (int i = 0; a != null && i < a.length(); i++) l.add(a.getString(i));
+        return l;
+    }
+
+    /** Morceaux d'une liste HLS, reçus à plusieurs et écrits dans l'ordre. */
+    private void fetchParts(String job, java.util.List<String> urls, File dest, int from, int to) throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        java.util.ArrayDeque<java.util.concurrent.Future<byte[]>> wait = new java.util.ArrayDeque<>();
+        int next = 0;
+        try (OutputStream os = new FileOutputStream(dest)) {
+            for (int done = 0; done < urls.size(); done++) {
+                // Quelques morceaux d'avance seulement : la mémoire du téléphone est limitée.
+                while (next < urls.size() && wait.size() < 6) {
+                    String u = urls.get(next++);
+                    wait.add(pool.submit(() -> part(u)));
+                }
+                os.write(wait.remove().get());
+                progress(job, from + (to - from) * (done + 1) / urls.size(), "Téléchargement");
+            }
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw e.getCause() instanceof Exception ? (Exception) e.getCause() : e;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private static byte[] part(String url) throws Exception {
+        Exception last = null;
+        for (int i = 0; i < 3; i++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            try {
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                int code = c.getResponseCode();
+                if (code >= 400) throw new Exception("HTTP " + code);
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                try (InputStream is = c.getInputStream()) {
+                    pour(is, b);
+                }
+                return b.toByteArray();
+            } catch (Exception e) {
+                last = e;
+                Thread.sleep(500L * (i + 1));
+            } finally {
+                c.disconnect();
+            }
+        }
+        throw last;
+    }
+
+    /** Enregistre un texte (export des données) dans Téléchargements/Youfree. */
     @PluginMethod
     public void saveText(PluginCall call) {
         try {
@@ -70,7 +132,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
             try (OutputStream os = new FileOutputStream(tmp)) {
                 os.write(call.getString("text", "").getBytes("UTF-8"));
             }
-            String path = save(tmp, call.getString("name", "ecrin.json"), "application/json", call.getString("folder"));
+            String path = save(tmp, call.getString("name", "youfree.json"), "application/json", call.getString("folder"));
             tmp.delete();
             JSObject r = new JSObject();
             r.put("path", path);
@@ -80,11 +142,13 @@ public class YoutmusicDownloaderPlugin extends Plugin {
         }
     }
 
-    // ---------- Musiques visibles dans les fichiers : Musique/Ecrin/Artiste/Titre
-    private static final String MUSIC = Environment.DIRECTORY_MUSIC + "/Ecrin/";
+    // ---------- Musiques visibles dans les fichiers : Musique/Youfree/Artiste/Titre
+    private static final String MUSIC = Environment.DIRECTORY_MUSIC + "/Youfree/";
+    /** Dossier des versions qui s'appelaient Écrin : ses fichiers restent valables. */
+    private static final String MUSIC_BEFORE = Environment.DIRECTORY_MUSIC + "/Ecrin/";
     private final java.util.concurrent.ExecutorService copies = java.util.concurrent.Executors.newSingleThreadExecutor();
 
-    /** Reçoit une musique par morceaux (base64) ; au dernier, la range dans Musique/Ecrin. */
+    /** Reçoit une musique par morceaux (base64) ; au dernier, la range dans Musique/Youfree. */
     @PluginMethod
     public void saveAudio(PluginCall call) {
         copies.execute(() -> {
@@ -157,7 +221,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
         if (dir.isEmpty()) dir = "Artiste inconnu";
         String name = title.replaceAll("^[. ]+", "") + "." + ext;
         if (Build.VERSION.SDK_INT < 29) {
-            File folder = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MUSIC), "Ecrin/" + dir);
+            File folder = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MUSIC), "Youfree/" + dir);
             folder.mkdirs();
             File dest = new File(folder, name);
             try (InputStream is = new FileInputStream(src); OutputStream os = new FileOutputStream(dest)) {
@@ -193,12 +257,12 @@ public class YoutmusicDownloaderPlugin extends Plugin {
         while ((n = is.read(b)) > 0) os.write(b, 0, n);
     }
 
-    /** Le fichier est-il toujours là, et bien dans Musique/Ecrin ? */
+    /** Le fichier est-il toujours là, et bien dans Musique/Youfree ? */
     private boolean musicThere(Uri u) {
         if ("file".equals(u.getScheme())) return new File(String.valueOf(u.getPath())).exists();
         if (Build.VERSION.SDK_INT < 29) return false;
         try (android.database.Cursor c = getContext().getContentResolver().query(u, new String[] { MediaStore.MediaColumns.RELATIVE_PATH }, null, null, null)) {
-            return c != null && c.moveToFirst() && String.valueOf(c.getString(0)).startsWith(MUSIC);
+            return c != null && c.moveToFirst() && (String.valueOf(c.getString(0)).startsWith(MUSIC) || String.valueOf(c.getString(0)).startsWith(MUSIC_BEFORE));
         } catch (Exception e) {
             return false;
         }
@@ -293,13 +357,16 @@ public class YoutmusicDownloaderPlugin extends Plugin {
             muxer = new MediaMuxer(out.getAbsolutePath(), format);
             ev.setDataSource(v.getAbsolutePath());
             ea.setDataSource(a.getAbsolutePath());
-            ev.selectTrack(0);
-            ea.selectTrack(0);
-            MediaFormat fv = ev.getTrackFormat(0), fa = ea.getTrackFormat(0);
+            int iv = track(ev, "video/"), ia = track(ea, "audio/");
+            ev.selectTrack(iv);
+            ea.selectTrack(ia);
+            MediaFormat fv = ev.getTrackFormat(iv), fa = ea.getTrackFormat(ia);
             int tv = muxer.addTrack(fv), ta = muxer.addTrack(fa);
             muxer.start();
-            copy(ev, muxer, tv, fv);
-            copy(ea, muxer, ta, fa);
+            // Les morceaux HLS ne commencent pas à zéro : même décalage retiré à l'image et au son.
+            long zero = Math.max(0, Math.min(ev.getSampleTime(), ea.getSampleTime()));
+            copy(ev, muxer, tv, fv, zero);
+            copy(ea, muxer, ta, fa, zero);
             muxer.stop();
         } finally {
             // Libérés même en cas d'échec : sinon les téléchargements suivants échouent aussi.
@@ -309,7 +376,16 @@ public class YoutmusicDownloaderPlugin extends Plugin {
         }
     }
 
+    private static int track(MediaExtractor ex, String kind) throws Exception {
+        for (int i = 0; i < ex.getTrackCount(); i++) if (String.valueOf(ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME)).startsWith(kind)) return i;
+        throw new Exception(kind.startsWith("video") ? "aucune image dans le fichier reçu" : "aucun son dans le fichier reçu");
+    }
+
     private void copy(MediaExtractor ex, MediaMuxer m, int track, MediaFormat f) {
+        copy(ex, m, track, f, 0);
+    }
+
+    private void copy(MediaExtractor ex, MediaMuxer m, int track, MediaFormat f, long zero) {
         // Images 4K : une image peut dépasser 4 Mo.
         int max = f.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE) ? f.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) : 0;
         ByteBuffer buf = ByteBuffer.allocate(Math.max(4 << 20, max));
@@ -317,7 +393,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
         while (true) {
             int size = ex.readSampleData(buf, 0);
             if (size < 0) break;
-            info.set(0, size, ex.getSampleTime(), (ex.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
+            info.set(0, size, Math.max(0, ex.getSampleTime() - zero), (ex.getSampleFlags() & MediaExtractor.SAMPLE_FLAG_SYNC) != 0 ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
             m.writeSampleData(track, buf, info);
             ex.advance();
         }
@@ -351,7 +427,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
     @PluginMethod
     public void saveTextAs(PluginCall call) {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json");
-        i.putExtra(Intent.EXTRA_TITLE, call.getString("name", "ecrin.json"));
+        i.putExtra(Intent.EXTRA_TITLE, call.getString("name", "youfree.json"));
         startActivityForResult(call, i, "onCreateDoc");
     }
 
@@ -393,7 +469,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
             ContentValues cv = new ContentValues();
             cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
             cv.put(MediaStore.Downloads.MIME_TYPE, mime);
-            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Ecrin");
+            cv.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Youfree");
             Uri uri = getContext().getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
             if (uri == null) throw new Exception("dossier Téléchargements inaccessible");
             try (OutputStream os = getContext().getContentResolver().openOutputStream(uri); InputStream is = new FileInputStream(src)) {
@@ -406,9 +482,9 @@ public class YoutmusicDownloaderPlugin extends Plugin {
                 throw e;
             }
             DevicePlugin.track(getContext(), uri);
-            return "Téléchargements/Ecrin/" + name;
+            return "Téléchargements/Youfree/" + name;
         }
-        File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Ecrin");
+        File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Youfree");
         dir.mkdirs();
         File dest = new File(dir, name);
         try (InputStream is = new FileInputStream(src); OutputStream os = new FileOutputStream(dest)) {

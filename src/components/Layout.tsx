@@ -17,12 +17,13 @@ import { isAvailable, suggest } from '../lib/youtube'
 import { useZone } from '../lib/layout'
 import { NetPicker, NetSwitch } from './NetSwitch'
 import { useDiscreet } from './Discreet'
+import { useScrollMemory } from '../lib/scrollMemory'
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
-    <Link to="/" className="logo" aria-label="Accueil Écrin">
+    <Link to="/" className="logo" aria-label="Accueil Youfree">
       <img className="logo-icon" src={`${import.meta.env.BASE_URL}favicon.svg`} width="32" height="32" alt="" />
-      {!compact && <span>Écrin</span>}
+      {!compact && <span>Youfree</span>}
     </Link>
   )
 }
@@ -220,6 +221,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const { showShorts } = useSettings()
   const [searching, setSearching] = useState(false)
   useDiscreet()
+  useScrollMemory()
   const { pathname, search } = useLocation()
   // La recherche affichée reste écrite dans la barre : on la relit et on la corrige d'un toucher.
   const asked = pathname === '/search' ? (new URLSearchParams(search).get('q') ?? '') : ''
@@ -262,7 +264,16 @@ export function Layout({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
-            {switcher ? <NetSwitch at="youtube" onEdit={() => setPickNets(true)} /> : <>{fakeSearch}{wideSearch}</>}
+            {switcher ? <NetSwitch at="youtube" onEdit={() => setPickNets(true)} /> : (
+              <>
+                {/^\/(watch|channel|artist)\//.test(pathname) && (
+                  <button className="icon-btn page-back" onClick={() => ((history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/'))} aria-label="Retour" title="Retour">
+                    <Icon name="back" size={22} />
+                  </button>
+                )}
+                {fakeSearch}{wideSearch}
+              </>
+            )}
             <div className="topbar-actions">
               <AccountButton />
             </div>

@@ -1,4 +1,4 @@
-// TikTok, Instagram et Facebook dans l'appli : le vrai site, avec le compte de l'utilisateur, affiché sous la barre d'Écrin.
+// TikTok, Instagram et Facebook dans l'appli : le vrai site, avec le compte de l'utilisateur, affiché sous la barre de Youfree.
 // J'aime, abonnements, commentaires… se font sur le site lui-même : l'appli ne lit ni mot de passe, ni message.
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { arrange, MORE_NETS } from './layout'

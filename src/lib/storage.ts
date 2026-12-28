@@ -68,7 +68,7 @@ export interface Settings {
   notifyChannels: string[]
   captions: boolean
   dataSaver: boolean
-  /** Musiques hors ligne copiées aussi dans Musique/Ecrin. */
+  /** Musiques hors ligne copiées aussi dans Musique/Youfree. */
   musicFiles: boolean
   folderUri: string
   folderLabel: string

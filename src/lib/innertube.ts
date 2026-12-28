@@ -2,6 +2,8 @@
 // via youtubei.js). Aucune clé, aucun quota, aucun serveur intermédiaire.
 // Les réponses sont demandées en français si c'est la langue choisie (titres traduits par les créateurs
 // affichés tels quels), sinon en anglais ; dates et compteurs sont lus dans les deux langues.
+import { INTERESTS } from './interests'
+import { norm, termsOf } from './topics'
 import { Innertube } from 'youtubei.js/web'
 import { localFetch } from './nativeFetch'
 import { getSettings, type LocalChannel } from './storage'
@@ -226,17 +228,39 @@ export async function trending(categoryId?: string, pageToken?: string) {
   }
   const q = themeQuery(getSettings().lang, categoryId)
   const c = await yt()
-  // Thème précis : peu de vidéos de la semaine. On élargit au mois, puis à toutes les dates.
-  let r: any = await c.search(q, { upload_date: 'week', type: 'video', prioritize: 'popularity' })
-  if (toVideos(r.videos).length < 8) {
-    const m: any = await c.search(q, { upload_date: 'month', type: 'video', prioritize: 'popularity' }).catch(() => null)
-    if (m && toVideos(m.videos).length > toVideos(r.videos).length) r = m
+  if (!categoryId || categoryId === 'all') {
+    const r: any = await c.search(q, { upload_date: 'week', type: 'video', prioritize: 'popularity' })
+    return { videos: toVideos(r.videos), next: remember(r) }
   }
-  if (toVideos(r.videos).length < 8) {
-    const any: any = await c.search(q, { type: 'video' }).catch(() => null)
-    if (any && toVideos(any.videos).length > toVideos(r.videos).length) r = any
+  // Thème choisi : les plus vues de la semaine sont souvent hors sujet (YouTube les associe de loin).
+  // On les mêle aux résultats les plus proches du thème, et ce qui en parle vraiment passe devant.
+  const near = (o: any) => c.search(q, { type: 'video', ...o }).catch((e: Error) => e) as Promise<any>
+  const [hot, month] = await Promise.all([near({ upload_date: 'week', prioritize: 'popularity' }), near({ upload_date: 'month' })])
+  if (hot instanceof Error && month instanceof Error) throw hot
+  const about = aboutTheme(categoryId, q)
+  const lists: Video[][] = [toVideos(hot.videos).filter(about), toVideos(month.videos)]
+  let base = month
+  if (new Set(lists.flat().filter(about).map((v) => v.id)).size < 12) {
+    const all = await near({})
+    lists.push(toVideos(all.videos))
+    if (!(all instanceof Error)) base = all
   }
-  return { videos: toVideos(r.videos), next: remember(r) }
+  const seen = new Set<string>()
+  const out: Video[] = []
+  for (let n = 0; n < 40; n++) for (const l of lists) if (l[n] && !seen.has(l[n].id)) (seen.add(l[n].id), out.push(l[n]))
+  if (out.length < 8) out.push(...toVideos(hot.videos).filter((v) => !seen.has(v.id)))
+  const yes = out.filter(about)
+  return { videos: [...yes, ...out.filter((v) => !yes.includes(v))], next: base instanceof Error ? undefined : remember(base) }
+}
+
+/** Le titre ou la chaîne parle-t-il du thème ? */
+function aboutTheme(key: string, q: string) {
+  const it = INTERESTS.find((i) => i.key === key)
+  const terms = [...(it ? termsOf(it) : []), norm(q)].filter(Boolean)
+  return (v: Video) => {
+    const t = ` ${norm(`${v.title} ${v.channelTitle}`)} `
+    return terms.some((w) => t.includes(` ${w} `) || t.includes(` ${w}s `) || t.includes(` #${w.replace(/ /g, '')} `))
+  }
 }
 
 export async function suggest(q: string) {

@@ -1,4 +1,4 @@
-// TikTok, Instagram et Facebook dans la fenêtre d'Écrin, sous sa barre. Chaque site garde sa page quand on passe à un autre.
+// TikTok, Instagram et Facebook dans la fenêtre de Youfree, sous sa barre. Chaque site garde sa page quand on passe à un autre.
 import { ipcMain, WebContentsView } from 'electron'
 import path from 'node:path'
 import { HERE, raw } from './commun.mjs'

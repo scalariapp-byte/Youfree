@@ -1,4 +1,5 @@
 appId: app.youfree.mac
+# Nom technique (dossier des réglages, mise à jour des versions déjà installées) ; le nom affiché vient de langues/*.lproj.
 productName: Ecrin
 artifactName: Ecrin-mac.${ext}
 directories:
@@ -15,7 +16,7 @@ files:
     to: raw
 electronLanguages: [fr, en]
 protocols:
-  - name: Écrin
+  - name: Youfree
     schemes: [youtmusic]
 mac:
   target:
@@ -23,15 +24,20 @@ mac:
     - target: dmg
       arch: universal
   icon: icone.png
+  extraResources:
+    - from: langues
+      to: .
   category: public.app-category.video
   # Pas de compte développeur Apple : signature locale, l'appli se lance après une autorisation (voir README).
   identity: '-'
   hardenedRuntime: false
   notarize: false
   extendInfo:
-    CFBundleDisplayName: Écrin
-    NSLocalNetworkUsageDescription: Écrin cherche ta télé sur ton Wi-Fi pour y envoyer le son.
+    # macOS n'affiche le nom traduit que si celui-ci est le nom du fichier.
+    CFBundleDisplayName: Ecrin
+    LSHasLocalizedDisplayName: true
+    NSLocalNetworkUsageDescription: Youfree cherche ta télé sur ton Wi-Fi pour y envoyer le son.
     NSBonjourServices: [_googlecast._tcp]
-    NSDownloadsFolderUsageDescription: Écrin enregistre ici tes vidéos et tes sauvegardes.
+    NSDownloadsFolderUsageDescription: Youfree enregistre ici tes vidéos et tes sauvegardes.
 dmg:
-  title: Écrin
+  title: Youfree

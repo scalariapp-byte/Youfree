@@ -40,7 +40,7 @@ Jeux|game_retro|Rétro gaming|rétro gaming|retro gaming
 Jeux|game_chess|Échecs|échecs partie|chess game
 Jeux|game_board|Jeux de société|jeux de société|board games
 Divertissement|fun|Divertissement|divertissement|entertainment
-Divertissement|humor|Humour|humour sketch|comedy sketch
+Divertissement|humor|Humour|sketch humour|comedy sketch
 Divertissement|fun_standup|Stand-up|stand up spectacle|stand up comedy
 Divertissement|fun_prank|Caméras cachées|caméra cachée|prank
 Divertissement|fun_challenge|Défis|défi challenge|challenge
@@ -52,7 +52,7 @@ Divertissement|fun_reality|Télé-réalité|télé réalité|reality tv
 Cinéma & séries|movies|Films & séries|film bande annonce|movie trailer
 Cinéma & séries|cine_review|Critiques ciné|critique film|movie review
 Cinéma & séries|cine_series|Séries|série analyse|tv series breakdown
-Cinéma & séries|anime|Animés|animé|anime
+Cinéma & séries|anime|Animés|animé japonais|anime
 Cinéma & séries|cine_manga|Mangas|manga|manga
 Cinéma & séries|cine_cartoon|Animation|film d'animation|animation
 Cinéma & séries|cine_short|Courts-métrages|court métrage|short film
@@ -132,7 +132,7 @@ Musique|m_karaoke|Karaoké|karaoké|karaoke
 Musique|m_beatmaking|Beatmaking|beatmaking|beat making
 Musique|m_dj|DJ & mix|dj mix|dj mix
 Musique|m_vocal|Chant|cours de chant|singing lessons
-Musique|m_drums|Batterie|batterie|drums
+Musique|m_drums|Batterie|batteur drum cover|drums
 Musique|m_violin|Violon|violon|violin
 Sport|s_handball|Handball|handball|handball
 Sport|s_volley|Volley|volley|volleyball
@@ -152,7 +152,7 @@ Sport|s_judo|Judo & karaté|judo karaté|judo karate
 Sport|s_wrestling|Catch|catch wwe|wwe wrestling
 Sport|s_horse|Équitation|équitation|horse riding
 Sport|s_fishing|Pêche|pêche|fishing
-Sport|s_hunting|Chasse|chasse|hunting
+Sport|s_hunting|Chasse|chasse sanglier chevreuil|hunting
 Sport|s_calisthenics|Street workout|street workout|calisthenics
 Sport|s_crossfit|CrossFit|crossfit|crossfit
 Sport|s_pilates|Pilates|pilates|pilates

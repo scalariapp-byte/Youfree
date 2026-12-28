@@ -79,8 +79,11 @@ export function ArtistSongs({ id, name }: { id: string; name: string }) {
   return (
     <>
       <div className="pl-main">
-        <button className="btn" onClick={() => (setOpen(true), void load())}>
-          <Icon name="download" size={16} /> Toutes ses musiques
+        <button className="btn" onClick={() => (setSave(false), into === NONE && setInto(NEW), setOpen(true), void load())}>
+          <Icon name="plus" size={16} /> Tout ajouter à une playlist
+        </button>
+        <button className="btn ghost" onClick={() => (setSave(true), setOpen(true), void load())}>
+          <Icon name="download" size={16} /> Tout télécharger
         </button>
         <button className="btn ghost" disabled={!!step} onClick={() => void load().then((l) => void (l.length && playTracks(l, 0)))}>
           <Icon name="play" size={16} fill /> Tout écouter

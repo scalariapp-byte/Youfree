@@ -77,8 +77,8 @@ jobs:
             echo "Nouveautés : $(jq -r .notes version.json)"
             echo "Construit depuis $GITHUB_SHA. Installation : voir « Sur Mac » dans le README."
           } > notes.md
-          gh release view macos-latest > /dev/null 2>&1 || gh release create macos-latest --prerelease --target "$GITHUB_SHA" --title "Écrin macOS (dernière version)" --notes-file notes.md
+          gh release view macos-latest > /dev/null 2>&1 || gh release create macos-latest --prerelease --target "$GITHUB_SHA" --title "Youfree macOS (dernière version)" --notes-file notes.md
           # L'appli d'abord, puis le fichier de version : personne n'est prévenu avant qu'elle soit prête.
           gh release upload macos-latest Ecrin-mac.dmg --clobber
           gh release upload macos-latest version.json --clobber
-          gh release edit macos-latest --prerelease --title "Écrin macOS (dernière version)" --notes-file notes.md
+          gh release edit macos-latest --prerelease --title "Youfree macOS (dernière version)" --notes-file notes.md

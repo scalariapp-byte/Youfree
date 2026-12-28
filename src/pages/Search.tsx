@@ -22,15 +22,28 @@ const saved = (): SearchOpts => {
 
 type Page = { videos: Video[]; cursor?: SearchCursor }
 
+/** Résultats déjà chargés : « retour » depuis une vidéo rend la même liste, aussi longue qu'avant. */
+const kept = new Map<string, { at: number; items: Video[]; done: boolean; cur?: SearchCursor }>()
+const recall = (k: string) => {
+  const h = kept.get(k)
+  return h && Date.now() - h.at < 30 * 60_000 ? h : undefined
+}
+
 /** Une liste de résultats sans fin : 1re page en cache, la page suivante est chargée d'avance. */
 function useStream(q: string, opts: SearchOpts | null) {
-  const [items, setItems] = useState<Video[]>([])
-  const [done, setDone] = useState(false)
+  const key = JSON.stringify(opts)
+  const id = `${q}|${key}`
+  const [items, setItems] = useState<Video[]>(() => recall(id)?.items ?? [])
+  const [done, setDone] = useState(() => !!recall(id)?.done)
   const [error, setError] = useState<Error | null>(null)
   const gen = useRef(0)
   const ahead = useRef<Promise<Page> | null>(null)
   const cur = useRef<SearchCursor | undefined>(undefined)
-  const key = JSON.stringify(opts)
+  const keep = (list: Video[]) => {
+    kept.delete(id)
+    kept.set(id, { at: Date.now(), items: list, done: !cur.current, cur: cur.current })
+    if (kept.size > 8) kept.delete(kept.keys().next().value!)
+  }
   const prefetch = (g: number) => {
     const c = cur.current
     ahead.current = c && opts ? searchPlus(q, opts, c) : null
@@ -38,6 +51,14 @@ function useStream(q: string, opts: SearchOpts | null) {
   }
   useEffect(() => {
     const g = ++gen.current
+    const back = recall(id)
+    if (back) {
+      setItems(back.items)
+      setDone(back.done)
+      setError(null)
+      cur.current = back.cur
+      return prefetch(g)
+    }
     setItems([])
     setDone(false)
     setError(null)
@@ -47,8 +68,10 @@ function useStream(q: string, opts: SearchOpts | null) {
     cachedSearch(q, opts).then(
       (r) => {
         if (g !== gen.current) return
-        setItems([...new Map(r.videos.map((v) => [v.id, v])).values()])
+        const list = [...new Map(r.videos.map((v) => [v.id, v])).values()]
         cur.current = r.cursor
+        setItems(list)
+        if (list.length) keep(list)
         setDone(!r.cursor)
         prefetch(g)
       },
@@ -56,6 +79,8 @@ function useStream(q: string, opts: SearchOpts | null) {
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, key])
+  const latest = useRef(items)
+  latest.current = items
   const more = async () => {
     const g = gen.current
     if (!cur.current || !opts) return
@@ -64,15 +89,10 @@ function useStream(q: string, opts: SearchOpts | null) {
     ahead.current = null
     const r = await p
     if (g !== gen.current) return
-    setItems((old) => {
-      const ids = new Set(old.map((v) => v.id))
-      return [...old, ...r.videos.filter((v) => {
-        if (ids.has(v.id)) return false
-        ids.add(v.id)
-        return true
-      })]
-    })
     cur.current = r.cursor
+    const list = [...new Map([...latest.current, ...r.videos].map((v) => [v.id, v])).values()]
+    setItems(list)
+    if (list.length) keep(list)
     setDone(!r.cursor)
     prefetch(g)
   }

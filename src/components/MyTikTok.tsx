@@ -34,7 +34,7 @@ export function MyTikTok() {
         <button className="btn big" disabled={busy} onClick={() => run(connectTikTok)}>
           {busy ? 'Connexion…' : 'Se connecter à TikTok'}
         </button>
-        <p className="muted small-hint">La connexion se fait sur le vrai site de TikTok : Écrin ne lit pas ton mot de passe. Numéro de téléphone ou e-mail conseillés.</p>
+        <p className="muted small-hint">La connexion se fait sur le vrai site de TikTok : Youfree ne lit pas ton mot de passe. Numéro de téléphone ou e-mail conseillés.</p>
       </div>
     )
   const tools: [string, string, string][] = [

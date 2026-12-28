@@ -53,7 +53,7 @@ export function TeleSheet() {
             </button>
           ))}
           <p className="muted">
-            {!tvs ? 'Recherche des télés…' : tvs.length ? 'Chromecast et Google TV du même Wi-Fi.' : 'Aucune télé trouvée pour l’instant. Allume-la et vérifie qu’elle est sur le même Wi-Fi. Si macOS l’a demandé, autorise Écrin dans Réglages Système › Confidentialité et sécurité › Réseau local.'}
+            {!tvs ? 'Recherche des télés…' : tvs.length ? 'Chromecast et Google TV du même Wi-Fi.' : 'Aucune télé trouvée pour l’instant. Allume-la et vérifie qu’elle est sur le même Wi-Fi. Si macOS l’a demandé, autorise Youfree dans Réglages Système › Confidentialité et sécurité › Réseau local.'}
           </p>
         </div>
       )}

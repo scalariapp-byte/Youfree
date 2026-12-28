@@ -98,7 +98,7 @@ const cache = new Map<string, Promise<Streams>>()
 export const clearStreamCache = () => (cache.clear(), videoCache.clear())
 export let lastStreamError = ''
 
-async function fetchStreams(id: string, skip?: string): Promise<Streams> {
+async function fetchStreams(id: string, skip?: string, only?: string): Promise<Streams> {
   const yt = await (await import('./innertube')).getClient()
   const errors: string[] = []
   const timings: string[] = []
@@ -108,6 +108,7 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
   const order: string[] = (best && best !== 'POT' ? [best, ...CLIENTS.filter((c) => c !== best)] : [...CLIENTS]).filter((c) => c !== skip)
   // Avec le jeton « je ne suis pas un robot » : flux complets (toutes qualités, pistes audio sans 403).
   if (skip !== 'POT' && !skip?.includes('jeton')) order.unshift('POT')
+  if (only) order.splice(0, order.length, only)
   for (let client of order) {
     try {
       let sd: any
@@ -125,7 +126,7 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
         lap(`réponse ${client}`)
         sd = info.streaming_data
         captions = toCaptions(info)
-        if (sd && !skip) localStorage.setItem('youfree:client', client)
+        if (sd && !skip && !only) localStorage.setItem('youfree:client', client)
         if (!sd) throw new Error(info.playability_status?.reason || info.playability_status?.status || 'pas de flux')
       }
       const formats: Fmt[] = [...(sd.formats ?? []), ...(sd.adaptive_formats ?? [])]
@@ -162,8 +163,9 @@ async function fetchStreams(id: string, skip?: string): Promise<Streams> {
         return { video: pick.url, audio: audio.url, height: pick.height, qualities, formats, client, hls, hlsRaw, captions, timings }
       }
       const prog = formats.filter((f) => f.audio && f.video).sort((a, b) => b.height - a.height)[0]
-      if (!prog && !hls) throw new Error('aucun format lisible')
-      return { video: prog?.url ?? hls!, height: prog?.height ?? 720, qualities: prog ? [{ height: prog.height, url: prog.url }] : [], formats, client, hls, hlsRaw, captions, timings }
+      // Demandé seulement pour télécharger : la liste HLS suffit, même si le lecteur ne la lit pas.
+      if (!prog && !hls && !(only && hlsRaw)) throw new Error('aucun format lisible')
+      return { video: prog?.url ?? hls ?? hlsRaw!, height: prog?.height ?? 720, qualities: prog ? [{ height: prog.height, url: prog.url }] : [], formats, client, hls, hlsRaw, captions, timings }
     } catch (e) {
       errors.push(`${client}: ${(e as Error).message}`)
       lap(`échec ${client}`)
@@ -183,6 +185,9 @@ export function getStreams(id: string): Promise<Streams> {
   }
   return cache.get(id)!
 }
+
+/** Le client IOS donne une liste HLS : ses morceaux se téléchargent sans jeton anti-robot. */
+export const getStreamsHls = (id: string) => fetchStreams(id, 'POT', 'IOS')
 
 /** Nouvelle récupération avec un autre client (pistes différentes), sans cache. */
 export const getStreamsOther = (id: string, skip: string) => fetchStreams(id, skip)

@@ -59,7 +59,7 @@ function FilesRow({ tracks, sizes }: { tracks: Track[]; sizes: Record<string, { 
       <div className="imp-status">
         <div>
           <strong>
-            Copie dans Musique/Ecrin : {f.busy.done} / {f.busy.total}
+            Copie dans Musique/Youfree : {f.busy.done} / {f.busy.total}
           </strong>
           <i>
             <b style={{ width: `${(f.busy.done / (f.busy.total || 1)) * 100}%` }} />
@@ -71,7 +71,7 @@ function FilesRow({ tracks, sizes }: { tracks: Track[]; sizes: Record<string, { 
       </div>
     )
   const todo = tracks.filter((t) => !f.files[t.id])
-  if (!todo.length) return <p className="muted">Dans tes fichiers : Musique › Ecrin</p>
+  if (!todo.length) return <p className="muted">Dans tes fichiers : Musique › Youfree</p>
   const mb = Math.max(1, Math.round(todo.reduce((a, t) => a + (sizes[t.id]?.size ?? 0), 0) / 1e6))
   return (
     <button className="btn ghost files-btn" onClick={() => void copyAll(tracks, offlineBlob)}>
@@ -94,7 +94,7 @@ function DeleteAll({ tracks, sizes }: { tracks: Track[]; sizes: Record<string, {
     setBusy(true)
     try {
       const left = await f()
-      toast(left ? `${left} fichier(s) non supprimé(s) : supprime-les dans ${isNative() && DEVICE === 'Mac' ? 'Finder' : 'Mes fichiers'} › Musique › Ecrin` : ok)
+      toast(left ? `${left} fichier(s) non supprimé(s) : supprime-les dans ${isNative() && DEVICE === 'Mac' ? 'Finder' : 'Mes fichiers'} › Musique › Youfree` : ok)
     } catch (e) {
       toast(`Suppression incomplète : ${(e as Error).message}`)
     } finally {

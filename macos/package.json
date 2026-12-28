@@ -3,7 +3,7 @@
   "productName": "Ecrin",
   "version": "1.0.0",
   "private": true,
-  "description": "Écrin pour macOS",
+  "description": "Youfree pour macOS",
   "author": "MyBlackWhite",
   "type": "module",
   "main": "main.mjs",

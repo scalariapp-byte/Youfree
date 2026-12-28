@@ -1,5 +1,5 @@
 import { BatteryRow } from '../components/BatteryRow'
-import { useState, type ChangeEvent, type ReactNode } from 'react'
+import { useState, type ChangeEvent, type ReactNode, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { askPermission } from '../lib/notify'
@@ -29,7 +29,7 @@ import { NotifPanel } from '../components/NotifPanel'
 
 const REGIONS = ['FR', 'BE', 'CH', 'CA', 'LU', 'MA', 'DZ', 'TN', 'SN', 'US', 'GB', 'DE', 'ES', 'IT', 'PT', 'BR', 'MX']
 
-/** Export : fichier JSON dans Téléchargements/Ecrin (natif), sinon téléchargement navigateur. */
+/** Export : fichier JSON dans Téléchargements/Youfree (natif), sinon téléchargement navigateur. */
 interface Files {
   saveText(o: { name: string; text: string; folder?: string }): Promise<{ path: string }>
   saveTextAs(o: { name: string; text: string }): Promise<{ path: string }>
@@ -46,12 +46,12 @@ async function chooseFolder(): Promise<string> {
 
 /** « Exporter vers… » : emplacement et nom choisis à chaque fois. */
 async function exportAs(): Promise<string> {
-  const r = await (await files()).saveTextAs({ name: `ecrin-donnees-${new Date().toISOString().slice(0, 10)}.json`, text: exportAll() })
+  const r = await (await files()).saveTextAs({ name: `youfree-donnees-${new Date().toISOString().slice(0, 10)}.json`, text: exportAll() })
   return `Données enregistrées (${r.path})`
 }
 
 async function exportData(): Promise<string> {
-  const name = `ecrin-donnees-${new Date().toISOString().slice(0, 10)}.json`
+  const name = `youfree-donnees-${new Date().toISOString().slice(0, 10)}.json`
   if (isNative()) {
     const r = await (await files()).saveText({ name, text: exportAll(), folder: getSettings().folderUri || undefined })
     return `Données enregistrées dans ${r.path}`
@@ -193,8 +193,16 @@ const TILES: [Pane, string, string, string][] = [
 
 const SECTION_LABELS: Record<string, string> = { continue: 'Reprendre', shorts: 'Shorts', subs: 'Nouveautés des abonnements', popular: 'Pour toi / Populaire' }
 
+const WIDE = matchMedia('(min-width: 900px)')
+/** Suit la taille de la fenêtre : sur Mac, elle change pendant qu'on s'en sert. */
+const useWide = () =>
+  useSyncExternalStore(
+    (f) => (WIDE.addEventListener('change', f), () => WIDE.removeEventListener('change', f)),
+    () => WIDE.matches,
+  )
+
 /** Sur téléphone, la fenêtre de réglage couvre tout l'écran (hors de la page). */
-const portal = (n: ReactNode) => (matchMedia('(max-width: 899px)').matches ? createPortal(n, document.body) : n)
+const portal = (n: ReactNode) => (!WIDE.matches ? createPortal(n, document.body) : n)
 
 const QUICK_KEYS: Record<string, string> = {
   'Mode sombre': 'dark', 'Noir pur (OLED)': 'oled', 'Afficher les Shorts': 'shorts', 'Traduire en français': 'translate',
@@ -230,13 +238,15 @@ export function Settings() {
   const [params, setParams] = useSearchParams()
   const nav = useNavigate()
   const loc = useLocation()
-  const pane = (params.get('pane') as Pane) || null
   const [q, setQ] = useState('')
+  // Grande fenêtre (Mac, tablette) : il y a toujours un réglage ouvert à droite de la liste.
+  const wide = useWide()
+  const pane = (params.get('pane') as Pane) || (wide ? 'quick' : null)
   const [discreet, setDiscreet] = useState(false)
   const hold = useHold(10_000, () => (navigator.vibrate?.(30), setDiscreet(true)))
   // Chaque fenêtre de réglage est une page : le geste/bouton « retour » d'Android y revient.
   const setPane = (k: Pane) => {
-    if (k) setParams({ pane: k }, { state: { pushed: true } })
+    if (k) setParams({ pane: k }, wide ? { replace: true, state: loc.state } : { state: { pushed: true } })
     else if ((loc.state as { pushed?: boolean } | null)?.pushed) nav(-1)
     else setParams({}, { replace: true })
   }
@@ -639,7 +649,7 @@ export function Settings() {
               <Toggle on={s.antiBot !== false} set={(v) => saveSettings({ antiBot: v })} label="Vérification automatique" hint="Refait la vérification toute seule quand YouTube la redemande" />
               <label>Qualité audio</label>
               <Choice value={s.audioQuality} set={(v) => saveSettings({ audioQuality: v })} options={[['high', 'Haute'], ['low', 'Économie de données']]} />
-              {isNative() && <Toggle on={s.musicFiles} set={(v) => saveSettings({ musicFiles: v })} label="Musiques dans mes fichiers" hint="Chaque titre téléchargé est aussi copié dans Musique/Ecrin (prend deux fois la place)" />}
+              {isNative() && <Toggle on={s.musicFiles} set={(v) => saveSettings({ musicFiles: v })} label="Musiques dans mes fichiers" hint="Chaque titre téléchargé est aussi copié dans Musique/Youfree (prend deux fois la place)" />}
             </>
           )}
 
@@ -658,7 +668,7 @@ export function Settings() {
               <label>Sauvegarde automatique</label>
               <Choice value={s.autoBackup} set={(v) => saveSettings({ autoBackup: v })} options={[['off', 'Non'], ['daily', 'Chaque jour'], ['weekly', 'Chaque semaine']]} />
               <p className="muted small-hint">
-                {isNative() ? `Fichier daté dans ${s.folderLabel || 'Téléchargements/Ecrin'}` : 'Disponible dans l’appli Android'}
+                {isNative() ? `Fichier daté dans ${s.folderLabel || 'Téléchargements/Youfree'}` : 'Disponible dans l’appli Android'}
                 {s.lastBackup ? ` · dernière : ${new Date(s.lastBackup).toLocaleString('fr-FR')}` : ''}
               </p>
               {isNative() && (
@@ -673,7 +683,7 @@ export function Settings() {
               <div className="pref grow">
                 <span>
                   <strong>Dossier de stockage</strong>
-                  <small>{s.folderLabel || 'Téléchargements/Ecrin (par défaut)'} · exports et vidéos téléchargées</small>
+                  <small>{s.folderLabel || 'Téléchargements/Youfree (par défaut)'} · exports et vidéos téléchargées</small>
                 </span>
                 <button className="btn small ghost" disabled={!isNative()} onClick={() => chooseFolder().then(setMsg, (e) => setMsg((e as Error).message))}>
                   Choisir
@@ -718,7 +728,7 @@ export function Settings() {
               <button className="btn ghost" onClick={() => saveSettings({ onboarded: false })}>
                 Revoir l’accueil
               </button>
-              <p className="muted version">Écrin · version {import.meta.env.VITE_BUILD ?? 'dev'}</p>
+              <p className="muted version">Youfree · version {import.meta.env.VITE_BUILD ?? 'dev'}</p>
             </div>
           )}
         </div>
@@ -753,15 +763,15 @@ function UninstallButton() {
   return (
     <>
       <button className="btn ghost danger-text" onClick={show}>
-        Désinstaller Écrin…
+        Désinstaller Youfree…
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Désinstaller Écrin">
+      <Sheet open={open} onClose={() => setOpen(false)} title="Désinstaller Youfree">
         <div className="uninstall">
           <p>
             {info == null
               ? 'Recherche des fichiers…'
               : info.count
-                ? `${info.count} fichier(s) téléchargé(s) (${mb(info.bytes)}) : vidéos, musiques et sauvegardes dans ${getSettings().folderLabel || 'Téléchargements/Ecrin'}.`
+                ? `${info.count} fichier(s) téléchargé(s) (${mb(info.bytes)}) : vidéos, musiques et sauvegardes dans ${getSettings().folderLabel || 'Téléchargements/Youfree'}.`
                 : `Aucun fichier téléchargé trouvé dans le ${DEVICE}.`}
           </p>
           <button className="btn danger" disabled={busy} onClick={() => go(true)}>
@@ -771,7 +781,7 @@ function UninstallButton() {
           <button className="btn" disabled={busy} onClick={() => go(false)}>
             <Icon name="download" size={18} /> Garder mes vidéos et désinstaller
           </button>
-          <small className="muted">Les fichiers restent dans le dossier Ecrin. Conseil : « Exporter mes données » avant, pour retrouver abonnements et playlists.</small>
+          <small className="muted">Les fichiers restent dans le dossier Youfree. Conseil : « Exporter mes données » avant, pour retrouver abonnements et playlists.</small>
           {note && <p className="err">{note}</p>}
         </div>
       </Sheet>
@@ -809,7 +819,7 @@ function ResetPane() {
     <>
       <p>L’appli redevient comme au premier lancement : écran de bienvenue, centres d’intérêt à choisir, réglages par défaut.</p>
       <p className="muted small-hint">Sont effacés : abonnements, historique, J’aime, Plus tard, playlists, musique hors ligne, chaînes masquées, compte Google connecté, disposition personnalisée et tous les réglages.</p>
-      {isNative() && <Toggle on={files} set={setFiles} label="Supprimer aussi les vidéos téléchargées" hint={`Fichiers du dossier Ecrin (sinon ils restent dans le ${DEVICE})`} />}
+      {isNative() && <Toggle on={files} set={setFiles} label="Supprimer aussi les vidéos téléchargées" hint={`Fichiers du dossier Youfree (sinon ils restent dans le ${DEVICE})`} />}
       <button className="btn danger" disabled={busy} onClick={reset}>
         <Icon name="refresh" size={18} /> {busy ? 'Réinitialisation…' : 'Réinitialiser l’appli'}
       </button>

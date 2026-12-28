@@ -22,7 +22,7 @@ function installed() {
   if (!app.isPackaged || process.platform !== 'darwin') throw new Error('Mise à jour possible seulement dans l’appli installée')
   const bundle = path.resolve(app.getPath('exe'), '../../..')
   // Lancée depuis le .dmg, ou déplacée par macOS dans un dossier provisoire en lecture seule.
-  if (bundle.startsWith('/Volumes/') || bundle.includes('/AppTranslocation/')) throw new Error('Glisse d’abord Ecrin dans Applications, puis relance-la')
+  if (bundle.startsWith('/Volumes/') || bundle.includes('/AppTranslocation/')) throw new Error('Glisse d’abord Youfree dans Applications, puis relance-la')
   try {
     fs.accessSync(path.dirname(bundle), fs.constants.W_OK)
     fs.accessSync(bundle, fs.constants.W_OK)
@@ -58,7 +58,7 @@ async function install(progress) {
   const bundle = installed()
   const info = JSON.parse(await (await anon().fetch(`${FILES}/version.json?t=${Date.now()}`, { credentials: 'omit' })).text())
   if (!Number.isInteger(info.build) || !Number.isInteger(info.size) || !/^[0-9a-f]{64}$/.test(info.sha256 ?? '')) throw new Error('Fichier de version illisible')
-  if (info.build <= Number(await plist(bundle, 'CFBundleVersion'))) throw new Error('Écrin est déjà à jour')
+  if (info.build <= Number(await plist(bundle, 'CFBundleVersion'))) throw new Error('Youfree est déjà à jour')
 
   const temp = fs.mkdtempSync(path.join(app.getPath('temp'), 'ecrin-maj-'))
   const volume = path.join(temp, 'volume')

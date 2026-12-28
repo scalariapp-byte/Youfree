@@ -13,7 +13,7 @@ export interface HlsAudio {
 }
 export interface HlsMaster {
   audios: HlsAudio[]
-  variants: { uri: string; bandwidth: number; height: number; audioGroup?: string }[]
+  variants: { uri: string; bandwidth: number; height: number; audioGroup?: string; codecs?: string }[]
 }
 
 const attrs = (line: string) => {
@@ -78,7 +78,7 @@ export function hlsMaster(url: string): Promise<HlsMaster> {
         } else if (l.startsWith('#EXT-X-STREAM-INF:')) {
           const a = attrs(l.slice(18))
           const uri = lines.slice(i + 1).find((x) => x && !x.startsWith('#'))
-          if (uri) variants.push({ uri: resolve(url, uri), bandwidth: Number(a.BANDWIDTH) || 0, height: Math.min(...(a.RESOLUTION ?? '0x0').split('x').map((n) => Number(n) || 0)) || 0, audioGroup: a.AUDIO })
+          if (uri) variants.push({ uri: resolve(url, uri), bandwidth: Number(a.BANDWIDTH) || 0, height: Math.min(...(a.RESOLUTION ?? '0x0').split('x').map((n) => Number(n) || 0)) || 0, audioGroup: a.AUDIO, codecs: a.CODECS })
         }
       })
       return { audios, variants }
@@ -183,6 +183,26 @@ export async function hlsAudioUri(master: string, lang: string, allowAI: boolean
   const v = [...m.variants].sort((x, y) => x.bandwidth - y.bandwidth)[0]
   if (!v) throw new Error('liste HLS vide')
   return v.uri
+}
+
+/** Adresses des morceaux d'une liste HLS (`init` : en-tête des morceaux MP4). */
+export async function hlsParts(uri: string): Promise<string[]> {
+  const lines = (await getText(uri)).split(/\r?\n/)
+  const map = lines.find((l) => l.startsWith('#EXT-X-MAP:'))
+  const segs = lines.filter((l) => l && !l.startsWith('#')).map((l) => resolve(uri, l))
+  if (!segs.length) throw new Error('aucun segment HLS')
+  return map ? [resolve(uri, attrs(map.slice(11)).URI), ...segs] : segs
+}
+
+/** Meilleure variante H.264 par hauteur : la seule qui se range telle quelle dans un MP4. */
+export function hlsHeights(m: HlsMaster) {
+  const best = new Map<number, HlsMaster['variants'][number]>()
+  for (const v of m.variants) {
+    if (!v.height || (v.codecs && !/avc1/.test(v.codecs))) continue
+    const cur = best.get(v.height)
+    if (!cur || v.bandwidth > cur.bandwidth) best.set(v.height, v)
+  }
+  return best
 }
 
 /** Télécharge une piste audio HLS entière et la rend lisible hors ligne (AAC ou MP4). */

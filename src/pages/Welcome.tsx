@@ -77,7 +77,7 @@ export function Welcome() {
               <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="68" height="68" alt="" />
             </div>
             <h1>
-              Bienvenue sur <span className="grad">Écrin</span>
+              Bienvenue sur <span className="grad">Youfree</span>
             </h1>
             <p className="lead">Choisis tes thèmes pour créer un accueil qui te ressemble.</p>
             <ul className="perks">

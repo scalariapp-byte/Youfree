@@ -100,7 +100,7 @@ async function load(src: string, master: HTMLMediaElement) {
     return local('Ce format ne passe pas sur la télé : le son reste sur le Mac.')
   }
   // Le titre d'une vidéo arrive parfois juste après son image.
-  const named = () => ![undefined, '', 'Écrin', 'Short'].includes(navigator.mediaSession?.metadata?.title)
+  const named = () => ![undefined, '', 'Youfree', 'Short'].includes(navigator.mediaSession?.metadata?.title)
   for (let i = 0; i < 5 && !named(); i++) await new Promise((r) => setTimeout(r, 200))
   if (now !== mine || !state.id) return
   current = key
@@ -108,7 +108,7 @@ async function load(src: string, master: HTMLMediaElement) {
   set({ note: '' })
   const m = navigator.mediaSession?.metadata
   try {
-    await Tele.load({ key, ...s, title: m?.title || 'Écrin', artist: m?.artist ?? '', art: m?.artwork[0]?.src ?? '', time: master.currentTime, playing: !master.paused, rate: master.playbackRate })
+    await Tele.load({ key, ...s, title: m?.title || 'Youfree', artist: m?.artist ?? '', art: m?.artwork[0]?.src ?? '', time: master.currentTime, playing: !master.paused, rate: master.playbackRate })
   } catch (e) {
     refuse((e as Error).message)
   }

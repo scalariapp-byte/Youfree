@@ -1,4 +1,4 @@
-// Copie des musiques hors ligne dans « Musique/Ecrin/Artiste/ » : visibles dans les fichiers du téléphone et les autres lecteurs.
+// Copie des musiques hors ligne dans « Musique/Youfree/Artiste/ » : visibles dans les fichiers du téléphone et les autres lecteurs.
 import { useSyncExternalStore } from 'react'
 import { registerPlugin } from '@capacitor/core'
 import { getSettings, type PlaylistTrack } from './storage'
@@ -122,10 +122,10 @@ export async function copyAll(list: PlaylistTrack[], blobOf: (id: string) => Pro
   } finally {
     set({ busy: null })
   }
-  toast(`${ok} titre${ok > 1 ? 's' : ''} copié${ok > 1 ? 's' : ''} dans Musique/Ecrin${error ? ` · ${error}` : ''}`)
+  toast(`${ok} titre${ok > 1 ? 's' : ''} copié${ok > 1 ? 's' : ''} dans Musique/Youfree${error ? ` · ${error}` : ''}`)
 }
 
-/** Supprime toutes les copies de Musique/Ecrin. Renvoie le nombre de fichiers qu'Android a refusé de supprimer. */
+/** Supprime toutes les copies de Musique/Youfree. Renvoie le nombre de fichiers qu'Android a refusé de supprimer. */
 export async function dropAllFiles() {
   era++
   stop = true

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="public/favicon.svg" width="96" alt="Logo d'Écrin">
+<img src="public/favicon.svg" width="96" alt="Logo de Youfree">
 
-# Écrin
+# Youfree
 
 **YouTube sans pub, et ta musique dans la même appli.**
 
@@ -10,7 +10,7 @@
 
 </div>
 
-> Écrin s'appelait Youfree : le dépôt et le fichier APK gardent l'ancien nom.
+> Youfree s'est aussi appelé Écrin : le fichier Mac garde ce nom technique.
 
 ## Ce que ça fait
 
@@ -31,13 +31,13 @@ L'appli marche sans compte. Le téléphone interroge YouTube lui-même : aucun s
 
 **Mac (Apple Silicon et Intel)** :
 
-1. Ouvre [Ecrin-mac.dmg](https://github.com/scalariapp-byte/Youfree/releases/download/macos-latest/Ecrin-mac.dmg) et glisse Ecrin dans Applications.
-2. Lance Ecrin. macOS le bloque, car l'appli n'est pas signée par un compte développeur Apple : ferme le message.
+1. Ouvre [Ecrin-mac.dmg](https://github.com/scalariapp-byte/Youfree/releases/download/macos-latest/Ecrin-mac.dmg) et glisse Youfree dans Applications.
+2. Lance Youfree. macOS le bloque, car l'appli n'est pas signée par un compte développeur Apple : ferme le message.
 3. Va dans **Réglages Système → Confidentialité et sécurité**, tout en bas, puis **Ouvrir quand même**.
 
 ## À savoir
 
-- Écrin utilise l'accès interne de YouTube, qui n'est pas documenté. Une modification de leur côté peut casser une fonction jusqu'à la mise à jour suivante.
+- Youfree utilise l'accès interne de YouTube, qui n'est pas documenté. Une modification de leur côté peut casser une fonction jusqu'à la mise à jour suivante.
 - Cet usage est contraire aux conditions d'utilisation de YouTube.
 - Un problème de lecture ? **Réglages → Diagnostic** montre ce qui bloque.
 

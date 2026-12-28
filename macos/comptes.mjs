@@ -161,7 +161,7 @@ export async function page({ path: p = '', data = false }) {
 const known = (u) => /^https:\/\/(studio\.youtube\.com|www\.youtube\.com|www\.tiktok\.com)\//.test(u ?? '')
 export async function site({ url, before, title, read }, parent) {
   if (!known(url)) throw new Error('Adresse refusée')
-  const w = new BrowserWindow({ parent, show: !HIDDEN, width: 1200, height: 800, title: title || 'Écrin', autoHideMenuBar: true, backgroundColor: '#111113', webPreferences: prefs() })
+  const w = new BrowserWindow({ parent, show: !HIDDEN, width: 1200, height: 800, title: title || 'Youfree', autoHideMenuBar: true, backgroundColor: '#111113', webPreferences: prefs() })
   const wc = w.webContents
   guard(wc)
   w.on('page-title-updated', (e) => e.preventDefault())

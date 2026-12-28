@@ -1,33 +1,74 @@
-// Téléchargement : le plugin natif télécharge vidéo + audio puis les assemble (MediaMuxer)
-// dans le dossier Téléchargements du téléphone.
+// Téléchargement : la partie native enregistre vidéo + audio puis les assemble, sans réencoder,
+// dans le dossier Téléchargements. YouTube coupe souvent les adresses directes : on a trois chemins,
+// essayés l'un après l'autre jusqu'à obtenir un fichier.
 import { registerPlugin } from '@capacitor/core'
-import { downloadOptions, getStreams } from './stream'
+import { downloadOptions, getStreams, getStreamsHls, type Streams } from './stream'
+import { hlsHeights, hlsMaster, hlsParts, pickHlsAudio } from './hls'
 import { getSettings } from './storage'
-import { isMac } from './nativeFetch'
+import { log } from './log'
 
 interface DownloaderPlugin {
-  download(o: { video: string; audio: string; title: string; ext: string; job: string; folder?: string }): Promise<{ path: string }>
+  download(o: { video: string; audio: string; videoParts?: string[]; audioParts?: string[]; title: string; ext: string; job: string; folder?: string }): Promise<{ path: string }>
   addListener(e: 'progress', f: (p: { job?: string; percent: number; step: string }) => void): Promise<{ remove: () => void }>
 }
 const Downloader = registerPlugin<DownloaderPlugin>('YoutmusicDownloader')
 
-export async function listQualities(id: string) {
-  const s = await getStreams(id)
-  const list = downloadOptions(s)
-  if (list.length || !isMac) return list
-  // Mac : YouTube ne donne parfois qu'un fichier tout-en-un (360p), enregistré tel quel.
-  const one = s.formats.filter((f) => f.audio && f.video && /mp4/.test(f.mime)).sort((a, b) => b.height - a.height)[0]
-  return one ? [{ height: one.height, video: one, audio: undefined, ext: 'mp4' }] : []
+type Source = { ext: string; get: () => Promise<{ video: string; audio: string; videoParts?: string[]; audioParts?: string[] }>; how: string }
+export interface Quality {
+  height: number
+  ext: string
+  sources: Source[]
 }
 
-export async function download(id: string, title: string, height: number, onProgress: (p: number, step: string) => void) {
-  const opt = (await listQualities(id)).find((o) => o.height === height)
-  if (!opt) throw new Error('Qualité indisponible')
-  const job = `${id}-${Date.now()}`
-  const sub = await Downloader.addListener('progress', (p) => p.job === job && onProgress(p.percent, p.step))
-  try {
-    return await Downloader.download({ video: opt.video.url, audio: opt.audio?.url ?? '', title: `${title} (${height}p)`, ext: opt.ext, job, folder: getSettings().folderUri || undefined })
-  } finally {
-    sub.remove()
+/** Piste sonore déjà réunie à l'image (360p en général) : enregistrée telle quelle. */
+const whole = (s: Streams) => s.formats.filter((f) => f.audio && f.video && /mp4/.test(f.mime)).sort((a, b) => b.height - a.height)[0]
+
+export async function listQualities(id: string): Promise<Quality[]> {
+  const by = new Map<number, Quality>()
+  const add = (height: number, s: Source) => {
+    const q = by.get(height)
+    if (q) q.sources.push(s)
+    else by.set(height, { height, ext: s.ext, sources: [s] })
   }
+  const errors: string[] = []
+  const fail = (e: unknown) => (errors.push((e as Error).message), null)
+  const [main, ios] = await Promise.all([getStreams(id).catch(fail), getStreamsHls(id).catch(fail)])
+  for (const o of main ? downloadOptions(main) : []) add(o.height, { ext: o.ext, how: 'direct', get: async () => ({ video: o.video.url, audio: o.audio!.url }) })
+  const lists = [...new Set([ios?.hlsRaw, main?.hlsRaw].filter((x): x is string => !!x))]
+  for (const url of lists) {
+    const m = await hlsMaster(url).catch(fail)
+    if (!m) continue
+    const { lang, autoDubAI } = getSettings()
+    const sound = pickHlsAudio(m, lang, !!autoDubAI)
+    // Sans piste sonore à part, l'image et le son sont dans les mêmes morceaux.
+    for (const [h, v] of hlsHeights(m))
+      add(h, { ext: 'mp4', how: 'morceaux', get: async () => ({ video: '', audio: '', videoParts: await hlsParts(v.uri), audioParts: sound ? await hlsParts(sound.uri) : [] }) })
+    break
+  }
+  for (const s of [main, ios]) {
+    const one = s && whole(s)
+    if (one) add(one.height, { ext: 'mp4', how: 'tout-en-un', get: async () => ({ video: one.url, audio: '' }) })
+  }
+  const list = [...by.values()].sort((a, b) => b.height - a.height)
+  if (!list.length) throw new Error(errors[0] ? `YouTube refuse de donner cette vidéo : ${errors[0]}` : 'YouTube ne donne aucun fichier à télécharger pour cette vidéo.')
+  return list
+}
+
+export async function download(id: string, title: string, q: Quality, onProgress: (p: number, step: string) => void) {
+  let last: unknown
+  for (const [n, s] of q.sources.entries()) {
+    const job = `${id}-${Date.now()}-${n}`
+    const sub = await Downloader.addListener('progress', (p) => p.job === job && onProgress(p.percent, n ? `${p.step} (autre serveur)` : p.step))
+    try {
+      return await Downloader.download({ ...(await s.get()), title: `${title} (${q.height}p)`, ext: s.ext, job, folder: getSettings().folderUri || undefined })
+    } catch (e) {
+      last = e
+      log('téléchargement', `${id} ${q.height}p ${s.how} : ${(e as Error).message}`)
+      // Plus de place ou dossier fermé : un autre serveur n'y changera rien.
+      if (/ENOSPC|No space|dossier/i.test((e as Error).message)) break
+    } finally {
+      sub.remove()
+    }
+  }
+  throw last instanceof Error ? last : new Error('Téléchargement impossible')
 }

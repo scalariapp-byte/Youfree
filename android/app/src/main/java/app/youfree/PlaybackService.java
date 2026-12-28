@@ -34,7 +34,7 @@ import java.net.URL;
 public class PlaybackService extends Service {
     static final String CHANNEL = "lecture";
     /** Ce qui est joué, donné par la page. */
-    static String title = "Écrin", text = "", art = "";
+    static String title = "Youfree", text = "", art = "";
     static boolean playing = false, queue = false;
     static long position = 0, duration = 0;
 
@@ -91,7 +91,7 @@ public class PlaybackService extends Service {
     public void onCreate() {
         super.onCreate();
         live = this;
-        session = new MediaSession(this, "Écrin");
+        session = new MediaSession(this, "Youfree");
         session.setCallback(new MediaSession.Callback() {
             @Override
             public void onPlay() {

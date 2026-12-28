@@ -1,9 +1,9 @@
-// Écrin pour macOS : l'interface est la même que sur Android (dossier dist), ce programme remplace la partie native.
+// Youfree pour macOS : l'interface est la même que sur Android (dossier dist), ce programme remplace la partie native.
 // L'interface parle à « Capacitor » comme sur le téléphone ; ici ce sont les modules ci-dessous qui répondent.
-import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerSaveBlocker, protocol, session, shell, ShareMenu, clipboard, dialog } from 'electron'
+import { app, BrowserWindow, ipcMain, Menu, net, Notification, powerSaveBlocker, protocol, screen, session, shell, ShareMenu, clipboard, dialog } from 'electron'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { HERE, HIDDEN, WEB, start as startConfig } from './commun.mjs'
+import { conf, HERE, HIDDEN, save, WEB, start as startConfig } from './commun.mjs'
 import * as http from './http.mjs'
 import * as fichiers from './fichiers.mjs'
 import * as comptes from './comptes.mjs'
@@ -17,7 +17,9 @@ let win = null
 let quitting = false
 let launchUrl = ''
 
+// Nom technique gardé : macOS chiffre les connexions (YouTube, TikTok) avec lui, le changer déconnecterait tout.
 app.setName('Écrin')
+app.setAboutPanelOptions({ applicationName: 'Youfree' })
 // Les sites refusent un navigateur inconnu : même moteur, même version, sans le mot « Electron ».
 app.userAgentFallback = comptes.UA
 // La musique s'enchaîne sans que l'on touche à la fenêtre.
@@ -67,7 +69,7 @@ const plugins = {
     async uninstall() {
       const bundle = app.isPackaged && process.platform === 'darwin' ? path.resolve(app.getPath('exe'), '../../..') : app.getAppPath()
       shell.showItemInFolder(bundle)
-      await dialog.showMessageBox(win, { type: 'info', message: 'Désinstaller Écrin', detail: 'Quitte Écrin (⌘Q), puis glisse son icône, montrée dans le Finder, vers la corbeille.', buttons: ['OK'] })
+      await dialog.showMessageBox(win, { type: 'info', message: 'Désinstaller Youfree', detail: 'Quitte Youfree (⌘Q), puis glisse son icône, montrée dans le Finder, vers la corbeille.', buttons: ['OK'] })
     },
   },
   LocalNotifications: {
@@ -135,7 +137,7 @@ ipcMain.on('ecrin-methods', (e) => {
   e.returnValue = mine(e.senderFrame?.url) ? Object.fromEntries(Object.entries(plugins).map(([k, v]) => [k, Object.keys(v)])) : {}
 })
 ipcMain.handle('ecrin-call', async (e, plugin, method, options) => {
-  // Seule l'interface d'Écrin est écoutée, jamais une page affichée à l'intérieur.
+  // Seule l'interface de Youfree est écoutée, jamais une page affichée à l'intérieur.
   if (!mine(e.senderFrame?.url)) return { error: 'Refusé' }
   const f = Object.hasOwn(plugins, plugin) && Object.hasOwn(plugins[plugin], method) ? plugins[plugin][method] : null
   if (!f) return { error: `${plugin}.${method} n’existe pas sur Mac`, code: 'UNIMPLEMENTED' }
@@ -169,14 +171,33 @@ function prepareSession(s) {
   s.setPermissionCheckHandler((wc, p) => ok.has(p))
 }
 
+/** Taille et place de la dernière fois, si elles tiennent encore sur un écran ; sinon une bonne part de l'écran. */
+function frame() {
+  const w = conf.window
+  if (w) {
+    const a = screen.getDisplayMatching(w).workArea
+    if (w.width <= a.width && w.height <= a.height && w.x >= a.x - 40 && w.y >= a.y && w.x + w.width <= a.x + a.width + 40 && w.y + w.height <= a.y + a.height + 40) return { ...w }
+  }
+  const a = screen.getPrimaryDisplay().workAreaSize
+  return { width: Math.min(1440, Math.round(a.width * 0.88)), height: Math.min(960, Math.round(a.height * 0.9)) }
+}
+let sizing
+const noteFrame = () => {
+  clearTimeout(sizing)
+  sizing = setTimeout(() => {
+    if (!win || win.isDestroyed() || win.isFullScreen() || win.isMinimized()) return
+    conf.window = win.getNormalBounds()
+    save()
+  }, 500)
+}
+
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280,
-    height: 832,
+    ...frame(),
     minWidth: 420,
     minHeight: 560,
     show: false,
-    title: 'Écrin',
+    title: 'Youfree',
     backgroundColor: '#1e1e1e',
     webPreferences: {
       partition: 'persist:ecrin',
@@ -199,6 +220,8 @@ function createWindow() {
       win.setFullScreen(false)
     } else win.hide()
   })
+  win.on('resize', noteFrame)
+  win.on('move', noteFrame)
   win.on('closed', () => (win = null))
   win.on('swipe', (e, dir) => dir === 'left' && back())
   wc.setWindowOpenHandler(({ url }) => (outside(url), { action: 'deny' }))
@@ -238,17 +261,17 @@ function menus() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {
-        label: 'Écrin',
+        label: 'Youfree',
         submenu: [
-          { role: 'about', label: 'À propos d’Écrin' },
+          { role: 'about', label: 'À propos d’Youfree' },
           { type: 'separator' },
           { label: 'Réglages…', accelerator: 'CmdOrCtrl+,', click: () => go('#/settings') },
           { type: 'separator' },
-          { role: 'hide', label: 'Masquer Écrin' },
+          { role: 'hide', label: 'Masquer Youfree' },
           { role: 'hideOthers', label: 'Masquer les autres' },
           { role: 'unhide', label: 'Tout afficher' },
           { type: 'separator' },
-          { role: 'quit', label: 'Quitter Écrin' },
+          { role: 'quit', label: 'Quitter Youfree' },
         ],
       },
       {
@@ -295,7 +318,7 @@ function menus() {
           { role: 'minimize', label: 'Placer dans le Dock' },
           { role: 'close', label: 'Fermer' },
           { type: 'separator' },
-          { label: 'Écrin', accelerator: 'CmdOrCtrl+0', click: show },
+          { label: 'Youfree', accelerator: 'CmdOrCtrl+0', click: show },
         ],
       },
     ]),

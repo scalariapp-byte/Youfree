@@ -106,14 +106,13 @@ export function Watch() {
       recordWatch(toStored(v))
       updateWidget(decode(v.title), v.channelTitle, `watch/${v.id}`)
     }
-    if (v) document.title = `${decode(v.title)} · Écrin`
+    if (v) document.title = `${decode(v.title)} · Youfree`
     return () => {
-      document.title = 'Écrin'
+      document.title = 'Youfree'
     }
   }, [v])
 
   useEffect(() => {
-    window.scrollTo(0, 0)
     setShowDesc(false)
   }, [id])
   // Mini-lecteur : si la vidéo jouait quand on quitte la page, elle continue en petit.
@@ -147,7 +146,7 @@ export function Watch() {
   return (
     <div className="watch">
       <div className="watch-main">
-        <Player key={`${id}-${tParam ?? ''}`} id={id} start={start} title={v ? decode(v.title) : ''} artist={v?.channelTitle} onEnded={() => (nextInList ? nav(`/watch/${nextInList.id}?list=${plist!.id}&i=${listPos + 1}`, { replace: true }) : autoplay && next && nav(`/watch/${next.id}`))} />
+        <Player key={`${id}-${tParam ?? ''}`} id={id} start={start} title={v ? decode(v.title) : ''} artist={v?.channelTitle} onEnded={() => (nextInList ? nav(`/watch/${nextInList.id}?list=${plist!.id}&i=${listPos + 1}`, { replace: true }) : autoplay && next && nav(`/watch/${next.id}`, { replace: true }))} />
         {v && (
           <>
             <VideoExtras id={id} description={v.description} />

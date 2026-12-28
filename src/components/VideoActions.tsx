@@ -1,12 +1,12 @@
 import { RobotCheck } from './RobotCheck'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { saveSettings, getLiked, getWatchLater, blockChannel, toggleLike, toggleWatchLater, type StoredVideo } from '../lib/storage'
-import { download, listQualities } from '../lib/download'
+import { download, listQualities, type Quality } from '../lib/download'
 import { isNative } from '../lib/nativeFetch'
 import { shareVideo } from '../lib/share'
-import { copyText } from '../lib/toast'
+import { copyText, toast } from '../lib/toast'
 import { TopicSheet } from './TopicBlock'
 import { MusicFinder } from './MusicFinder'
 import { YtPlaylistSheet } from './YtPlaylistSheet'
@@ -15,24 +15,28 @@ import { AddToPlaylist } from './AddToPlaylist'
 
 /** Choix de la qualité puis téléchargement avec progression. */
 export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; open: boolean; onClose: () => void }) {
-  const [opts, setOpts] = useState<{ height: number; ext: string }[] | null>(null)
+  const [opts, setOpts] = useState<Quality[] | null>(null)
   const [state, setState] = useState<{ p: number; step: string } | null>(null)
   const [msg, setMsg] = useState('')
   useEffect(() => {
-    if (!open) return
+    if (!open || state) return
     setMsg('')
     setOpts(null)
     listQualities(video.id).then(setOpts, (e) => setMsg((e as Error).message))
   }, [open, video.id])
-  const go = (h: number) => {
+  const shown = useRef(open)
+  shown.current = open
+  const go = (q: Quality) => {
+    // Fenêtre fermée entre-temps : le résultat s'affiche en bas de l'écran.
+    const done = (m: string) => (setState(null), setMsg(m), shown.current || toast(m))
     setState({ p: 0, step: 'Préparation' })
-    download(video.id, video.title, h, (p, step) => setState({ p, step })).then(
-      (r) => (setState(null), setMsg(`Enregistré dans ${r.path}`)),
-      (e) => (setState(null), setMsg((e as Error).message)),
+    download(video.id, video.title, q, (p, step) => setState({ p, step })).then(
+      (r) => done(`Enregistré dans ${r.path}`),
+      (e) => done((e as Error).message),
     )
   }
   return (
-    <Sheet open={open} onClose={state ? () => {} : onClose} title="Télécharger">
+    <Sheet open={open} onClose={onClose} title="Télécharger">
       {!isNative() ? (
         <p className="muted">Disponible dans l’application Android.</p>
       ) : state ? (
@@ -43,6 +47,7 @@ export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; op
           <small>
             {state.step} · {state.p} %
           </small>
+          <button className="btn ghost" onClick={onClose}>Continuer en arrière-plan</button>
         </div>
       ) : (
         <>
@@ -55,10 +60,10 @@ export function DownloadSheet({ video, open, onClose }: { video: StoredVideo; op
         <div className="sheet-list">
           {!opts && !msg && <span className="spinner" />}
           {opts?.map((o) => (
-            <button key={o.height} onClick={() => go(o.height)}>
+            <button key={o.height} onClick={() => go(o)}>
               <Icon name="download" />
               <span>
-                {o.height >= 2160 ? '4K' : o.height >= 1440 ? '2K' : 'HD'} · {o.height}p
+                {o.height >= 2160 ? '4K · ' : o.height >= 1440 ? '2K · ' : o.height >= 720 ? 'HD · ' : ''}{o.height}p
               </span>
               <small>{o.ext.toUpperCase()}</small>
             </button>

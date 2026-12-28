@@ -72,6 +72,7 @@ import('@capacitor/app').then(({ App: CapApp }) =>
   }),
 ).catch(() => {})
 
+if (isMac) document.documentElement.dataset.os = 'mac'
 if (isMac) import('./lib/clavier').then((k) => k.startKeys())
 
 // Liens du widget (youtmusic://…) et sauvegarde automatique.

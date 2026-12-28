@@ -13,11 +13,12 @@ const RAW = first(path.join(HERE, 'raw'), path.join(HERE, '..', 'android', 'app'
 export const raw = (name) => fs.readFileSync(path.join(RAW, name), 'utf8')
 
 const file = () => path.join(app.getPath('userData'), 'ecrin-mac.json')
-export const conf = { profile: '', files: [], folders: [] }
+export const conf = { profile: '', files: [], folders: [], window: null }
 export function start() {
   try {
     const c = JSON.parse(fs.readFileSync(file(), 'utf8'))
     if (typeof c.profile === 'string') conf.profile = c.profile
+    if (c.window && ['x', 'y', 'width', 'height'].every((k) => Number.isInteger(c.window[k]))) conf.window = c.window
     for (const k of ['files', 'folders']) if (Array.isArray(c[k])) conf[k] = c[k].filter((x) => typeof x === 'string')
   } catch {
     /* premier lancement */
