@@ -15,6 +15,7 @@ import { useHistory, useSettings, useBlocked } from '../lib/storage'
 import { applyFilters, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts, tasteOnly, wantedInterests } from '../lib/youtube'
 import type { Video } from '../lib/youtube'
 import { INTERESTS } from '../lib/interests'
+import { airedKinds, isAiredKey } from '../lib/aired'
 import { Icon } from '../components/Icon'
 import { Onboarding } from './Onboarding'
 import { onlyLang } from '../lib/i18n'
@@ -121,8 +122,8 @@ export function Home() {
   const mix = !cat && (settings.interests.length > 0 || !!settings.animeOnly)
   const [attempt, retry] = useState(0)
   const homeKey = JSON.stringify([cat ?? '', settings.region, settings.lang, blocked.length, !!settings.hideKids, !!settings.animeOnly, settings.interests])
-  const popular = useAsync(() => (cat ? getTrending(cat) : back && shownHome?.key === homeKey ? Promise.resolve(shownHome.data) : mix ? forYou(settings.interests) : getTrending()), [attempt, cat, settings.region, blocked.length, !!settings.hideKids, !!settings.animeOnly, settings.interests.join('.')], `pop2:${settings.lang}:${settings.region}::${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
-  const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(wantedInterests(settings.interests), 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, !!settings.hideKids, !!settings.animeOnly, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
+  const popular = useAsync(() => (cat ? getTrending(cat) : back && shownHome?.key === homeKey ? Promise.resolve(shownHome.data) : mix ? forYou(settings.interests) : getTrending()), [attempt, cat, settings.region, blocked.length, !!settings.hideKids, !!settings.animeOnly, settings.interests.join('.')], `pop2:${settings.lang}:${settings.region}::${cat ?? ''}:${settings.animeOnly ? 'anime!' : ''}${mix ? settings.interests.join('.') : ''}`)
+  const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(wantedInterests(settings.interests), 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, !!settings.hideKids, !!settings.animeOnly, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(wantedInterests(settings.interests), 1)[0] ?? ''}:${settings.showShorts}`)
 
 
   // Chaîne ou sujet masqué depuis la dernière lecture : jamais montré, même depuis la copie gardée.
@@ -155,8 +156,9 @@ export function Home() {
     }
   }, [fresh])
   // Suite de l'accueil : les autres goûts, ou la page suivante du thème ouvert.
-  // « Animés diffusés sur YouTube » accompagne toujours le goût Animés.
-  const chips = settings.animeOnly ? ['anime', 'anime_yt', 'cine_manga'] : settings.interests.flatMap((k) => (k === 'anime' && !settings.interests.includes('anime_yt') ? [k, 'anime_yt'] : [k]))
+  // Films, séries, dessins animés et animés entiers : toujours proposés, juste après « Tout ».
+  const tastes = (settings.animeOnly ? ['anime', 'cine_manga'] : settings.interests).filter((k) => !isAiredKey(k))
+  const chips = [...airedKinds(settings.lang), ...tastes.map((k) => [k, INTERESTS.find((x) => x.key === k)?.label ?? ''])]
   const wantedAll = wantedInterests(settings.interests)
   const [tail, setTail] = useState<{ key: string; more: Video[]; used: string[]; next?: string; end?: boolean }>(() => (back && shownHome ? shownHome : { key: '', more: [], used: [] }))
   const mineTail = tail.key === homeKey ? tail : { key: homeKey, more: [], used: usedThemes, next: popular.data?.next, end: false }
@@ -237,14 +239,11 @@ export function Home() {
           <button data-spot="all" aria-pressed={!cat} className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>
             Tout
           </button>
-          {chips.map((k) => {
-            const i = INTERESTS.find((x) => x.key === k)
-            return i ? (
-              <button key={k} aria-pressed={cat === k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => setCat(cat === k ? undefined : k)}>
-                {i.label}
-              </button>
-            ) : null
-          })}
+          {chips.map(([k, label]) => label && (
+            <button key={k} aria-pressed={cat === k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => setCat(cat === k ? undefined : k)}>
+              {label}
+            </button>
+          ))}
           <Link to="/settings?pane=interests" className="chip" aria-label="Modifier mes goûts">
             <Icon name="plus" size={16} />
           </Link>

@@ -3,7 +3,7 @@ import { MATURE } from './quality'
 // (vues minimum, langue, public, déjà vus), et résultats sans fin : quand YouTube n'a plus de page,
 // on enchaîne avec l'autre tri puis avec les recherches associées (suggestions).
 import type { Video } from './youtube'
-import { isAired } from './aired'
+import { isAired, type Aired } from './aired'
 
 export interface SearchOpts {
   kind: 'videos' | 'shorts' | 'all'
@@ -17,8 +17,8 @@ export interface SearchOpts {
   hideSeen: boolean
   /** Seulement les vidéos qui contiennent toute la recherche. */
   exact: boolean
-  /** Seulement les épisodes d'animés mis en ligne par leurs chaînes officielles. */
-  aired: boolean
+  /** Seulement les films, séries, dessins animés ou animés entiers (voir aired.ts). */
+  aired: '' | Aired
 }
 export const DEFAULT_OPTS: SearchOpts = {
   kind: 'videos',
@@ -31,7 +31,7 @@ export const DEFAULT_OPTS: SearchOpts = {
   myLang: false,
   hideSeen: false,
   exact: false,
-  aired: false,
+  aired: '',
 }
 export const SHORTS_OPTS: SearchOpts = { ...DEFAULT_OPTS, kind: 'shorts' }
 
@@ -48,7 +48,7 @@ export function localFilter(list: Video[], o: SearchOpts, ctx: { seen: Set<strin
     const text = `${v.title} ${v.channelTitle}`
     if (o.kind === 'shorts' && !(v.isShort || (v.durationSec > 0 && v.durationSec <= 180))) return false
     if (o.kind === 'videos' && (v.isShort || (v.durationSec > 0 && v.durationSec <= 60) || /#shorts?\b/i.test(v.title))) return false
-    if (o.aired && !isAired(v)) return false
+    if (o.aired && !isAired(v, o.aired)) return false
     if (o.minViews && v.views && v.views < o.minViews) return false
     if (o.minViews && !v.views && o.minViews >= 10000) return false
     if (o.audience === 'adult' && KIDS.test(text)) return false

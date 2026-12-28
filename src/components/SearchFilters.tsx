@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
+import { airedKinds } from '../lib/aired'
+import { getSettings } from '../lib/storage'
 import { activeCount, type SearchOpts } from '../lib/searchPlus'
 
 type Opt<T> = [T, string][]
@@ -88,7 +90,7 @@ export function FiltersSheet({ open, onClose, value: applied, onChange, base }: 
       <div className="filters">
         {base.kind !== 'shorts' && <Row label="Type" items={KIND} value={value.kind} set={(v) => set('kind', v)} />}
         {!shorts && (
-          <Row label="Catégorie" items={[['', 'Toutes les vidéos'], ['aired', 'Animés diffusés sur YouTube']]} value={value.aired ? 'aired' : ''} set={(v) => setValue({ ...value, aired: !!v, ...(v && { kind: 'videos' as const, duration: 'all' as const }) })} />
+          <Row label="Catégorie" items={[['', 'Toutes les vidéos'], ...airedKinds(getSettings().lang)]} value={value.aired} set={(v) => setValue({ ...value, aired: v, ...(v && { kind: 'videos' as const, duration: 'all' as const }) })} />
         )}
         <Row label="Trier par" items={SORT} value={value.sort} set={(v) => set('sort', v)} />
         <Row label="Date de mise en ligne" items={DATE} value={value.date} set={(v) => set('date', v)} />

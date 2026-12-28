@@ -166,7 +166,8 @@ export const isKids = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>,
   (gameRe.test(textOf(v)) && storyRe.test(fold(v.title))) ||
   // Roblox : gardé seulement s'il est dans les centres d'intérêt.
   (!roblox && ROBLOX.test(textOf(v))) ||
-  KIDS.test(fold(`${v.title} ${v.channelTitle ?? ''}`))
+  // « WB Kids », « Disney Kids » : Tom et Jerry ou Lilo et Stitch, pas des comptines.
+  KIDS.test(fold(`${v.title} ${v.channelTitle ?? ''}`).replace(/\b(wb|disney|dc) kids\b/g, ' '))
 
 /** Les mêmes filtres pour les pages de TikTok, Instagram et Facebook (voir social.js) : une seule liste de mots pour toute l'appli. */
 export function filterSources(s: { hideAI?: boolean; hideClickbait?: boolean; hideHate?: boolean; hidePolitics?: boolean; hideKids?: boolean; interests?: string[] }) {

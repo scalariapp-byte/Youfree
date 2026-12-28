@@ -4,7 +4,7 @@
 // affichés tels quels), sinon en anglais ; dates et compteurs sont lus dans les deux langues.
 import { INTERESTS } from './interests'
 import { animeQueries, isAnime } from './anime'
-import { airedQueries, isAired } from './aired'
+import { airedQueries, isAired, isAiredKey, type Aired } from './aired'
 import { norm, termsOf } from './topics'
 import { Innertube } from 'youtubei.js/web'
 import { localFetch } from './nativeFetch'
@@ -225,7 +225,7 @@ export const getClient = () => yt()
 
 /** Épisodes entiers des chaînes officielles : plusieurs recherches suivies ensemble, page après page. */
 const airedNext = new Map<string, { tokens: string[]; seen: string[] }>()
-export async function aired(pageToken?: string, queries?: string[], keep: (v: Video) => boolean = () => true, filters: any = { type: 'video' }) {
+export async function aired(kind: Aired, pageToken?: string, queries?: string[], keep: (v: Video) => boolean = () => true, filters: any = { type: 'video' }) {
   const state = pageToken ? airedNext.get(pageToken) : undefined
   if (pageToken && !state) throw new Error('Page suivante expirée')
   const seen = new Set(state?.seen)
@@ -237,8 +237,8 @@ export async function aired(pageToken?: string, queries?: string[], keep: (v: Vi
     const first = !state && n === 0
     if (!first && !tokens.length) break
     const c = first ? await yt() : undefined
-    const pages: any[] = await Promise.all((first ? (queries ?? airedQueries(getSettings().lang)).map((q) => c!.search(q, filters)) : tokens.map(resume)).map((p: Promise<any>) => p.catch((e: Error) => ((failure = e), null))))
-    const lists = pages.map((r) => (r ? toVideos(r.videos).filter((v) => isAired(v) && keep(v)) : []))
+    const pages: any[] = await Promise.all((first ? (queries ?? airedQueries(kind, getSettings().lang)).map((q) => c!.search(q, filters)) : tokens.map(resume)).map((p: Promise<any>) => p.catch((e: Error) => ((failure = e), null))))
+    const lists = pages.map((r) => (r ? toVideos(r.videos).filter((v) => isAired(v, kind) && keep(v)) : []))
     for (let i = 0; i < 40; i++) for (const l of lists) if (l[i] && !seen.has(l[i].id)) (seen.add(l[i].id), out.push(l[i]))
     // Une recherche qui ne ramène plus d'épisode officiel n'est pas poursuivie.
     tokens = pages.flatMap((r, i) => (r && lists[i].length ? (remember(r) ?? []) : []))
@@ -254,7 +254,7 @@ export async function aired(pageToken?: string, queries?: string[], keep: (v: Vi
 }
 
 export async function trending(categoryId?: string, pageToken?: string) {
-  if (categoryId === 'anime_yt') return aired(pageToken)
+  if (isAiredKey(categoryId)) return aired(categoryId, pageToken)
   if (pageToken && continuations.has(pageToken)) {
     const r = await resume(pageToken)
     return { videos: toVideos(r.videos), next: remember(r) }

@@ -1,6 +1,7 @@
 // Point d'entrée des données : tout passe par le téléphone (InnerTube via youtubei.js),
 // sans clé ni quota. Le module lourd est chargé une seule fois, dès le démarrage.
 import { ANIME_THEMES, isAnime } from './anime'
+import { airedShorts, isAiredKey, isWhole } from './aired'
 import { isAI, isClickbait, isHateful, isKids, isPolitical } from './quality'
 import { getBlocked, getSettings, type LocalChannel } from './storage'
 import { channelOfTopic, isTopic, norm, noteHit, topicRegex, namesArtist } from './topics'
@@ -68,7 +69,7 @@ export function applyFilters(videos: Video[]): Video[] {
   const { hideAI, hideClickbait, hideHate, hidePolitics, hideKids, interests } = getSettings()
   const roblox = interests.includes('g_roblox')
   if (hideAI || hideClickbait || hideHate || hidePolitics || hideKids)
-    videos = videos.filter((v) => !(hideAI && isAI(v)) && !(hideClickbait && isClickbait(v)) && !(hideHate && isHateful(v)) && !(hidePolitics && isPolitical(v)) && !(hideKids && isKids(v, roblox)))
+    videos = videos.filter((v) => !(hideAI && isAI(v)) && !(hideClickbait && isClickbait(v) && !isWhole(v)) && !(hideHate && isHateful(v)) && !(hidePolitics && isPolitical(v)) && !(hideKids && isKids(v, roblox)))
   const blocked = getBlocked()
   if (!blocked.length) return videos.filter((v) => v.id)
   const chans = blocked.filter((c) => !isTopic(c))
@@ -90,8 +91,9 @@ export function applyFilters(videos: Video[]): Video[] {
 }
 
 /** Centres d'intérêt à charger : ceux pour enfants sont laissés de côté quand ces vidéos sont masquées. */
+// Toujours une copie : mélanger la liste rendue changeait l'ordre des goûts enregistrés, et l'accueil se rechargeait.
 export const wantedInterests = (keys: string[]) =>
-  getSettings().animeOnly ? [...ANIME_THEMES] : getSettings().hideKids ? keys.filter((k) => !isKids({ title: `${themeQuery('fr', k)} ${themeQuery('en', k)}`, channelTitle: '', description: '' }, k === 'g_roblox')) : keys
+  getSettings().animeOnly ? [...ANIME_THEMES] : getSettings().hideKids ? keys.filter((k) => !isKids({ title: `${themeQuery('fr', k)} ${themeQuery('en', k)}`, channelTitle: '', description: '' }, k === 'g_roblox')) : [...keys]
 
 export const isShortVideo = (v: Video) =>
   !!v.isShort || (!v.live && v.durationSec > 0 && v.durationSec <= 60) || /#shorts?\b/i.test(v.title)
@@ -150,11 +152,11 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
   const exact = (v: Video) => isExact(want, relevance(want, v))
   const l = await local()
   if (o.aired) {
-    // Épisodes officiels : seulement ceux de la série demandée (sous tous ses noms), sinon rien.
+    // Œuvres entières : seulement celles demandées (sous tous ses noms), sinon rien.
     const { airedNames, airedSearch } = await import('./aired')
     const names = airedNames(q).map(parseQuery)
     const about = (v: Video) => names.some((w) => isExact(w, relevance(w, v)))
-    const r = await l.aired(cursor?.token, airedSearch(q, getSettings().lang), about, ytFilters(o, 0))
+    const r = await l.aired(o.aired, cursor?.token, airedSearch(o.aired, q, getSettings().lang), about, ytFilters(o, 0))
     const mine = (v: Video) => langScore(`${v.title} ${v.channelTitle}`, getSettings().lang) > 0
     const videos = localFilter(applyFilters(r.videos), o, { seen: new Set([...getHistoryIds(), ...seenShortIds()]), mine })
     return { videos, cursor: r.next ? { token: r.next, variant: 0, queries: [q], qi: 0, seen: [] } : undefined }
@@ -241,8 +243,8 @@ export const getCommentPage = async (id: string, sort?: 'TOP_COMMENTS' | 'NEWEST
 export const getReplies = async (cid: string) => (await local()).commentReplies(cid)
 export const getComments = async (id: string) => (await local()).comments(id)
 export const getShorts = async (theme?: string, token?: string) => {
-  // Des épisodes entiers n'ont pas de Shorts : ceux des animés.
-  const cat = theme === 'anime_yt' ? 'anime' : theme
+  // Une œuvre entière n'a pas de Shorts : ceux du thème voisin.
+  const cat = isAiredKey(theme) ? airedShorts[theme] : theme
   return strict(cat, filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token)))
 }
 export const getOtherChannels = async (id: string) => (await local()).otherChannels(id)
