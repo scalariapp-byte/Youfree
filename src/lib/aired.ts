@@ -14,12 +14,14 @@ const ANIME = [
   'UCP-PhaZQo-LRd2IPYscwHfw', // BEYBLADE Français - Chaîne Officielle
   'UCx8koII7naIllU9uJ8mh_4w', // BAKUGAN Français - Chaîne Officielle
   'UCZuVXrpKTUn_KEzRQgFgMWg', // Official Yu-Gi-Oh!
+  'UC0Wy5l5KuDCd7j4s27POrKw', // Les mystérieuses cités d'or - Officielle
+  'UCFMY_efikVHx385x_f0bnyQ', // ZeeKay Animals (Moomins des années 90)
   'UCsj_CYajUSQ2ca8bYCMan9g', // It's Anime powered by REMOW
   'UCzGf0DdUJVrsbcWL3e_tK1Q', // Anime! on TMS Official Channel
   'UCeFzTMpr7ik6oU5MT_YAYzg', // HIDIVE
 ]
-/** Beaucoup d'extraits et de classements : le titre doit annoncer un épisode. */
-const ANIME_MIXED = new Set(['UCZuVXrpKTUn_KEzRQgFgMWg'])
+/** Ces chaînes publient aussi autre chose : ce que le titre doit dire. */
+const ANIME_MIXED: Record<string, RegExp> = { UCZuVXrpKTUn_KEzRQgFgMWg: /[ée]pisode/i, UCFMY_efikVHx385x_f0bnyQ: /moomin|moumin/i }
 // Films : distributeurs français et chaînes de télévision.
 const FILM = [
   'UCKqmnQFF2PgokPDdX-L2fwQ', // Stream TV
@@ -107,7 +109,7 @@ type V = Pick<Video, 'title' | 'channelId' | 'channelTitle' | 'durationSec'>
 const only = new Set(SERIE_ONLY)
 /** Pour chaque catégorie : chaînes, durée minimum d'une œuvre entière (secondes), et ce que le titre doit dire. */
 const KINDS: Record<Aired, { ids: Set<string>; min: number; ok: (v: V) => boolean }> = {
-  anime_yt: { ids: new Set(ANIME), min: 900, ok: (v) => !/compilation/i.test(v.title) && (!ANIME_MIXED.has(v.channelId) || EPISODE.test(v.title)) },
+  anime_yt: { ids: new Set(ANIME), min: 900, ok: (v) => !/compilation|meilleurs moments|documentaires?/i.test(v.title) && (ANIME_MIXED[v.channelId]?.test(v.title) ?? true) },
   film_yt: { ids: new Set(FILM), min: 3600, ok: (v) => !EPISODE.test(v.title) && !/compilation|documentaire|concert|spectacle/i.test(v.title) },
   serie_yt: { ids: new Set([...SERIE_ONLY, ...SERIE_MIXED]), min: 900, ok: (v) => only.has(v.channelId) || EPISODE.test(v.title) },
   cartoon_yt: { ids: new Set(CARTOON), min: 600, ok: (v) => v.channelId !== 'UCBHzdt-7DdLgyyQbyJigWsw' || /wakfu.*(s\d+ ?e\d+|[ée]pisode|oav)/i.test(v.title) },
@@ -136,7 +138,7 @@ const ASK: Record<Aired, [string[], string[]]> = {
   anime_yt: [
     // Une recherche par chaîne : Crunchyroll, qui a de loin le plus de titres, ne prend pas toute la place.
     ['Anime Manga Official Full Anime French Dub', 'Rémi sans famille Nobody’s Boy Remi TMS', 'BAKUGAN Français chaîne officielle épisode', 'Crunchyroll FR épisode 1 VF', 'Yu-Gi-Oh! SEVENS saison 1 épisode complet', 'Olive et Tom officiel épisode', 'ADN Animation Digital Network épisode VF', 'BEYBLADE Français chaîne officielle Ép'],
-    ['Pokémon épisode complet saison POKÉMON TV français', 'It’s Anime REMOW marathon épisodes complets', 'Anime on TMS Official Channel épisode 1 français', 'Yu-Gi-Oh! Duel Monsters épisode VF ADN', 'Full Anime Fairy Tail Attack on Titan French Dub', 'Crunchyroll Extras FR épisode 1 vostfr', 'Crunchyroll épisode 1 VOSTFR', 'Crunchyroll FR film complet VF'],
+    ['Les mystérieuses cités d’or officielle épisode', 'Les Moomins années 90 épisode ZeeKay Animals', 'Pokémon épisode complet saison POKÉMON TV français', 'It’s Anime REMOW marathon épisodes complets', 'Anime on TMS Official Channel épisode 1 français', 'Yu-Gi-Oh! Duel Monsters épisode VF ADN', 'Full Anime Fairy Tail Attack on Titan French Dub', 'Crunchyroll Extras FR épisode 1 vostfr', 'Crunchyroll épisode 1 VOSTFR', 'Crunchyroll FR film complet VF'],
   ],
   film_yt: [
     ['Stream TV téléfilm français complet comédie', 'Boxoffice film complet en français action', 'CINE PRIME film complet en français', '100% CINEMA film complet en français HD'],

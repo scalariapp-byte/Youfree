@@ -16,6 +16,21 @@ const w = (s: string) => new RegExp(`(?<![\\p{L}\\d])(?:${s})(?![\\p{L}\\d])`, '
 
 /** Une œuvre par ligne, avec tous ses thèmes. Noms sans accents ni ponctuation (comme `plain`). */
 const ANIME_LIST = `
+mysterieuses cites d or: retro fantasy sf
+moomins: retro quotidien fantasy
+remi sans famille: retro quotidien
+cobra: retro
+nicky larson: retro
+city hunter: retro
+ushio tora: retro
+olive et tom: retro
+yu gi oh duel monsters: retro
+sonic x: retro
+bakugan battle brawlers: retro
+beyblade metal: retro
+cardcaptor sakura: retro
+bakugan: action sf
+beyblade: sport action
 blue lock: shonen sport
 my hero academia: shonen action sf
 jujutsu kaisen: shonen action horreur fantasy
@@ -291,6 +306,8 @@ const table = (s: string) =>
   })
 const LISTS: Partial<Record<Aired, ReturnType<typeof table>>> = { anime_yt: table(ANIME_LIST), serie_yt: table(SERIE_LIST) }
 
+/** Vieux animés publiés en entier par une chaîne officielle. */
+const RETRO = ['Les mystérieuses cités d’or officielle épisode', 'Rémi sans famille Nobody’s Boy Remi TMS', 'Olive et Tom officiel épisode', 'Les Moomins années 90 épisode ZeeKay Animals', 'Nicky Larson épisode 1 Crunchyroll Extras FR', 'Cobra épisode 1 Crunchyroll Extras FR', 'Yu-Gi-Oh! Duel Monsters épisode VF ADN', 'BEYBLADE METAL FUSION chaîne officielle', 'BAKUGAN Battle Brawlers chaîne officielle épisode', 'Sonic X TMS épisode', 'Ushio et Tora Crunchyroll épisode 1']
 const ANIME: Genre[] = (
   [
     ['shonen', 'Shonen'],
@@ -304,8 +321,9 @@ const ANIME: Genre[] = (
     ['sport', 'Sport'],
     ['sf', 'Science-fiction'],
     ['quotidien', 'Tranche de vie'],
+    ['retro', 'Classiques'],
   ] as const
-).map(([key, label]) => ({ key, label }))
+).map(([key, label]) => ({ key, label, ...(key === 'retro' && { ask: RETRO }) }))
 const FILM: Genre[] = [
   { key: 'action', label: 'Action', words: w('action|arts martiaux|mafia|combats?|seagal|van damme|vengeance|mercenaires?|commandos?|braquage|gangs?|cartel'), ask: ['action'] },
   { key: 'comedie', label: 'Comédie', words: w('com[ée]dies?|humour'), ask: ['comédie'] },
@@ -359,6 +377,7 @@ export function genreQueries(kind: Aired, key: string): string[] | undefined {
   if (kind === 'film_yt') return ask.flatMap((a) => [`film complet en français ${a}`, `film ${a} complet vf`, `téléfilm français complet ${a} Stream TV`, `Films & Séries ${a} film complet`, ...mix(CINE).slice(0, 5).map((c) => `${c} film complet ${a}`)])
   const names = mix((LISTS[kind] ?? []).filter((x) => x.genres.includes(key)).map((x) => x.name))
   if (kind === 'serie_yt') return [...ask.flatMap((a) => [`série ${a} épisode 1 en français`, `série ${a} française complète`]), ...names.map((n) => `${n} épisode 1 série`)]
+  if (key === 'retro') return ask
   // Nom d'un seul mot (« Free », « Days ») : trop vague sans préciser la chaîne et la version.
   return names.flatMap((n) => (n.includes(' ') ? [`${n} épisode 1 Crunchyroll`] : [`${n} épisode 1 Crunchyroll`, `${n} Épisode 1 vostfr Crunchyroll Extras FR`]))
 }

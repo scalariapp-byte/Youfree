@@ -9,6 +9,7 @@ const CHANNEL: Record<string, string> = {
   'UCYS9w8hrXKvq9iSeAhSjDDA': 'Un gars une fille',
   'UCye2vnvzJ0451SldydbNtIw': 'Soda',
   'UCWQ2PIaUUzmXG8VWwdKCHwA': 'Olive et Tom',
+  'UC0Wy5l5KuDCd7j4s27POrKw': 'Les mystérieuses cités d’or',
   'UCwEC7GXV2G0S7KYXSK1WjXw': 'Pokémon',
   'UC8wrbl5viYtQmRUgdFdf4ew': 'Pokémon',
 }
@@ -30,6 +31,7 @@ const START: [RegExp, string][] = [
   [/^bakugan battle planete?/, 'Bakugan Battle Planet'],
   [/^bakugan (la deferlante|mechtanium)/, 'Bakugan : La Déferlante de Mechtanium'],
   [/^(remi sans famille|nobody s boy remi)/, 'Rémi sans famille'],
+  [/^(les )?(moomins?|moumines?)(?! official)/, 'Les Moomins'],
   [/^terra ?formars(?! revenge)/, 'Terraformars'],
   [/^re zero/, 'Re:Zero'],
   [/^(fena )?pirate princess/, 'Fena: Pirate Princess'],
@@ -45,7 +47,9 @@ const num = (m: RegExpMatchArray | null) => {
   return x ? (ROMAN[x] ?? (Number(x) || 0)) : 0
 }
 export const seasonOf = (v: V) => num(v.title.match(SEASON))
-export const episodeOf = (v: V) => num(v.title.match(EPISODE)) || (/premier [ée]pisode/i.test(v.title) ? 1 : 0)
+/** « Rémi sans famille - 3. Le voyage commence » */
+const DASH = /\s[-–]\s*0*(\d{1,3})\.\s/
+export const episodeOf = (v: V) => num(v.title.match(EPISODE)) || num(v.title.match(DASH)) || (/premier [ée]pisode/i.test(v.title) ? 1 : 0)
 
 const tidy = (s: string) =>
   s
@@ -129,10 +133,16 @@ export const sortVideos = (l: Video[], order: Order) =>
   order === 'relevance' ? l : sortShows(l.map((v) => ({ key: v.id, name: order === 'az' ? showOf(v) : '', videos: [v] })), order).map((s) => s.videos[0])
 /** Place d'un épisode dans la série (0 : sans numéro). Pas de saison dans le titre : la première. */
 export const slotOf = (v: V) => (episodeOf(v) ? (seasonOf(v) || 1) * 1e4 + episodeOf(v) : 0)
+/** « Épisodes 25-26 », « Ep.1~12 » : la vidéo va jusqu'au dernier. */
+const endOf = (v: V) => {
+  const m = v.title.match(/(?<!\p{L})(?:[ée]pisodes?|[ée]p)\s*\.?\s*(\d+)\s*(?:-|–|~|&|et|à|\/)\s*(\d+)/iu)
+  const more = m ? Number(m[2]) - Number(m[1]) : 0
+  return slotOf(v) + (more > 0 && more < 100 ? more : 0)
+}
 /** Épisode d'après, dans la même version si possible. */
 export function nextEpisode<T extends Video>(list: T[], cur: V & { id: string }): T | undefined {
   const l = inOrder(list) as T[]
-  const here = slotOf(cur)
+  const here = endOf(cur)
   if (!here) return l[l.findIndex((v) => v.id === cur.id) + 1 || l.length]
   const at = Math.min(...l.map(slotOf).filter((s) => s > here))
   const same = l.filter((v) => slotOf(v) === at)
@@ -141,13 +151,14 @@ export function nextEpisode<T extends Video>(list: T[], cur: V & { id: string })
 }
 /** Vrai si c'est bien la suite directe (rien ne manque entre les deux). */
 export const follows = (a: V, b: V) => {
-  const [x, y] = [slotOf(a), slotOf(b)]
+  const [x, y] = [endOf(a), slotOf(b)]
   return !x || !y || y === x + 1 || (Math.floor(y / 1e4) === Math.floor(x / 1e4) + 1 && y % 1e4 === 1)
 }
 /** Un seul fichier par épisode (une version), dans l'ordre. */
 export function onePerEpisode<T extends Video>(list: T[]): T[] {
-  const seen = new Set<number>()
-  return (inOrder(list) as T[]).filter((v) => !slotOf(v) || (!seen.has(slotOf(v)) && seen.add(slotOf(v))))
+  // Un marathon « 1 à 3 » couvre déjà les épisodes 2 et 3.
+  let covered = 0
+  return (inOrder(list) as T[]).filter((v) => !slotOf(v) || (slotOf(v) > covered && (covered = endOf(v))))
 }
 /** « S2 · Ép. 4 », « Épisode 4 », ou rien. */
 export const epLabel = (v: V) => (episodeOf(v) ? (seasonOf(v) > 1 ? `S${seasonOf(v)} · Ép. ${episodeOf(v)}` : `Épisode ${episodeOf(v)}`) : '')

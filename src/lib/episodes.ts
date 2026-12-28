@@ -31,14 +31,32 @@ export function learn(id: string, videos: Video[]) {
   videos.forEach((v) => all.set(v.id, v))
   set(id, { videos: [...all.values()] })
 }
+/** Séries dont une chaîne publie tout, sous des titres trop variés pour la recherche : on lit la chaîne. */
+const SOURCE: Record<string, string> = {
+  'mysterieuses cites d or': 'UC0Wy5l5KuDCd7j4s27POrKw',
+  moomins: 'UCFMY_efikVHx385x_f0bnyQ',
+}
+async function readChannel(channel: string, kind: Aired, name: string, stop: () => boolean) {
+  const { playlistVideos } = await import('./innertube')
+  let page: string | undefined
+  for (let i = 0; i < 10; i++) {
+    const r = await playlistVideos('UU' + channel.slice(2), 30, page)
+    learn(showId(kind, name), r.videos.map((v) => ({ ...v, channelId: channel })).filter((v) => isAired(v, kind) && showKey(showOf(v)) === showKey(name)))
+    if (!(page = r.next) || stop()) break
+  }
+  return !!page
+}
 export async function loadShow(kind: Aired, name: string) {
   const id = showId(kind, name)
   const now = known.get(id)
   if (now?.full || now?.busy) return
   set(id, { busy: true, error: null })
   try {
+    const source = SOURCE[showKey(name)]
+    if (source) await readChannel(source, kind, name, () => false)
     let cursor: SearchCursor | undefined
-    for (let i = 0; i < 5; i++) {
+    // La chaîne n'a presque rien donné : recherche habituelle en plus.
+    for (let i = 0; !(source && (known.get(id)?.videos.length ?? 0) > 5) && i < 5; i++) {
       const r = await searchPlus(name, { ...DEFAULT_OPTS, aired: kind }, cursor)
       learn(id, r.videos.filter((v) => showKey(showOf(v)) === showKey(name)))
       if (!(cursor = r.cursor)) break
@@ -84,8 +102,11 @@ export async function countShow(kind: Aired, name: string) {
   const id = showId(kind, name)
   if (counts[id]) return
   let cursor: SearchCursor | undefined
+  let more = false
+  const source = SOURCE[showKey(name)]
   try {
-    for (let i = 0; i < 3; i++) {
+    if (source) more = await readChannel(source, kind, name, () => onePerEpisode(known.get(id)?.videos ?? []).length > MANY)
+    for (let i = 0; !(source && (known.get(id)?.videos.length ?? 0) > 5) && i < 3; i++) {
       const r = await searchPlus(name, { ...DEFAULT_OPTS, aired: kind }, cursor)
       learn(id, r.videos.filter((v) => showKey(showOf(v)) === showKey(name)))
       cursor = r.cursor
@@ -94,7 +115,7 @@ export async function countShow(kind: Aired, name: string) {
   } catch {
     /* compté avec ce qu'on a déjà */
   }
-  keepCount(id, !!cursor)
+  keepCount(id, more || !!cursor)
 }
 export const EPISODES = [['1-5', '1 à 5'], ['6-12', '6 à 12'], ['13-25', '13 à 25'], ['26', 'Plus de 25']] as const
 export const inRange = (n: number, r: string) => {
