@@ -98,7 +98,7 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, on
 })
 
 /** Miniature adaptée à l'écran : 320 px en liste, 1280 px en pleine largeur (sans bandes noires). */
-function Thumb({ id, fallback }: { id: string; fallback: string }) {
+export function Thumb({ id, fallback }: { id: string; fallback: string }) {
   const base = `https://i.ytimg.com/vi/${id}/`
   return (
     <img

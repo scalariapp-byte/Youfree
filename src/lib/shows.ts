@@ -1,0 +1,82 @@
+// Regroupe les épisodes d'une même série : nom, saison et numéro lus dans le titre.
+import { plain, SAME } from './aired'
+import type { Video } from './youtube'
+
+type V = Pick<Video, 'title' | 'channelId' | 'channelTitle'>
+/** Chaînes d'une seule série : le titre n'en donne pas toujours le nom. */
+const CHANNEL: Record<string, string> = {
+  'UCXzt21wguxoJGo7TFBXNRgw': 'Kaamelott',
+  'UCYS9w8hrXKvq9iSeAhSjDDA': 'Un gars une fille',
+  'UCye2vnvzJ0451SldydbNtIw': 'Soda',
+  'UCWQ2PIaUUzmXG8VWwdKCHwA': 'Olive et Tom',
+  'UCwEC7GXV2G0S7KYXSK1WjXw': 'Pokémon',
+  'UC8wrbl5viYtQmRUgdFdf4ew': 'Pokémon',
+}
+/** « Titre de l'épisode | Nom de la série | acteurs » : ici le nom vient en second. */
+const SECOND = /\|\s*(deux flics sur les docks|les enquêtes du commissaire laviolette|central nuit)\s*\|/i
+const SEASON = /(?<!\p{L})(?:saison|season|livre|s)\s*\.?\s*0*(\d{1,2}|[ivx]{1,4})(?!\p{L}|\d)|(?<!\p{L})s0*(\d{1,2})(?=\s*[ée]p?\s*\d)/iu
+const EPISODE = /(?<!\p{L})(?:s\d+\s*)?(?:[ée]pisodes?(?: complet)?|[ée]p|e|tome|ride)\s*\.?\s*#?\s*0*(\d+)/iu
+/** Là où le nom de la série s'arrête. */
+const MARK = /(?<!\p{L})(?:s\d+\s*(?:[ée]p?\s*\d+|(?=\s*[-–|]))|(?:saison|season|livre)\s*\d*|(?:premier |1er )?[ée]pisodes?(?!\p{L})|[ée]p\s*\.?\s*#?\d+|int[ée]grale|compilation|marathon|ride\s*\d+|full (?:episodes?|movie|anime)|film complet)/iu
+const ROMAN: Record<string, number> = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 }
+
+const num = (m: RegExpMatchArray | null) => {
+  const x = (m?.[1] ?? m?.[2] ?? '').toLowerCase()
+  return x ? (ROMAN[x] ?? (Number(x) || 0)) : 0
+}
+export const seasonOf = (v: V) => num(v.title.match(SEASON))
+export const episodeOf = (v: V) => num(v.title.match(EPISODE)) || (/premier [ée]pisode/i.test(v.title) ? 1 : 0)
+
+const tidy = (s: string) =>
+  s
+    .replace(/\([^)]*\)|\[[^\]]*\]|【[^】]*】/g, ' ')
+    .replace(/[^\p{L}\p{N}\s'’!?.,:&+/-]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-–:,.|]+|[\s\-–:,.|]+$/g, '')
+
+/** Nom de la série. Titre sans indice : le nom avant le premier trait. */
+export function showOf(v: V): string {
+  const fixed = CHANNEL[v.channelId]
+  if (fixed) return fixed
+  const second = v.title.match(SECOND)?.[1]
+  if (second) return second
+  const t = v.title.normalize('NFC').replace(/^\s*(?:\[[^\]]*\]|【[^】]*】)\s*/, '')
+  const quoted = t.match(/^(?:(?:full anime|anime complet|full movie|film complet)\s*\|\s*)?[“«"]\s*([^”»"]{2,60}?)\s*[”»"]/i)?.[1]
+  const s = quoted ?? t.replace(/^\s*(?:(?:full anime|anime complet|full movie|film complet)\s*\|\s*|s[ée]rie\s*[-–:]\s*)/i, '')
+  const at = quoted ? -1 : s.search(MARK)
+  const head = at > 0 ? s.slice(0, at) : s
+  // « Hana - Kimi Épisode 1 » : le trait fait partie du nom. « SOS 18 - Psychodrame | S1E6 » : le nom est avant le trait.
+  const touching = at > 0 && !/[-–|:⎪・,(]\s*$/.test(head)
+  const first = head.split(/\s*[|⎪・]\s*/).find((x) => tidy(x)) ?? head
+  const name = tidy(touching && !/[|⎪]/.test(head) ? first : (first.split(/\s+[-–]\s+/).find((x) => tidy(x)) ?? first)) || tidy(v.title) || v.channelTitle
+  // Même série, deux noms : un seul groupe, sous le nom français.
+  const p = plain(name)
+  const same = SAME.find((l) => l.some((n) => p.includes(n)))?.[0]
+  if (same) return nice(same === 'attaque des titans' ? "l'attaque des titans" : same === 'carnets de l apothicaire' ? "les carnets de l'apothicaire" : same)
+  return name === name.toUpperCase() && name.length > 5 ? nice(name.toLowerCase()) : name
+}
+const nice = (s: string) => s.replace(/(^|\s)(\p{L})/gu, (m, a, c, i) => (i === 0 || !/^(de|des|du|et|la|le|les|en|à|un|une)(?!\p{L})/u.test(s.slice(i + a.length)) ? a + c.toUpperCase() : m))
+export const showKey = (name: string) => plain(name).replace(/^(le|la|les|l|the) /, '')
+
+export interface Show {
+  key: string
+  name: string
+  videos: Video[]
+}
+/** Une entrée par série, dans l'ordre d'arrivée ; épisodes rangés par saison puis numéro. */
+export function groupShows(list: Video[]): Show[] {
+  const by = new Map<string, Show>()
+  for (const v of list) {
+    const name = showOf(v)
+    const key = showKey(name) || v.id
+    const s = by.get(key)
+    if (!s) by.set(key, { key, name, videos: [v] })
+    else if (!s.videos.some((x) => x.id === v.id)) s.videos.push(v)
+  }
+  for (const s of by.values()) s.videos = inOrder(s.videos)
+  return [...by.values()]
+}
+/** Même épisode en plusieurs versions : français, puis sous-titré, puis anglais. */
+const version = (v: V) => (/\bvf\b|french dub|version fran[çc]aise|doubl[ée]\w* en fran/i.test(v.title) ? 0 : /english|anglais/i.test(v.title) ? 2 : 1)
+export const inOrder = (l: Video[]) =>
+  [...l].sort((a, b) => (seasonOf(a) || 1) - (seasonOf(b) || 1) || (episodeOf(a) || 1e6) - (episodeOf(b) || 1e6) || version(a) - version(b) || a.title.localeCompare(b.title, 'fr', { numeric: true }))

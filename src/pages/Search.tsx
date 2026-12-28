@@ -11,6 +11,7 @@ import { searchPlus, splitShorts, type SearchCursor, type Video } from '../lib/y
 import { cachedSearch, shortsOf } from '../lib/searchCache'
 import { parseQuery } from '../lib/relevance'
 import { Icon } from '../components/Icon'
+import { ShowGrid, ShowPage } from '../components/Shows'
 import { DEFAULT_OPTS, type SearchOpts } from '../lib/searchPlus'
 import { AIRED, airedKinds, isAiredKey } from '../lib/aired'
 import { getSettings } from '../lib/storage'
@@ -161,6 +162,9 @@ export function Search() {
   const opts: SearchOpts = aired ? { ...base, aired, kind: 'videos', duration: 'all' } : { ...base, aired: '' }
   const setCat = (k: SearchOpts['aired']) => setParams({ ...(q && { q }), ...(k && { cat: k }) }, { replace: true })
   const [sheet, setSheet] = useState(false)
+  // Séries et animés : une carte par série, ses épisodes au toucher.
+  const grouped = aired === 'serie_yt' || aired === 'anime_yt'
+  const show = grouped ? (params.get('show') ?? '') : ''
   const main = useStream(q, opts)
   // « Tout » : recherche de Shorts en parallèle. « Vidéos » : aucun Short.
   const shortsOpts = opts.kind !== 'all' ? null : shortsOf(opts)
@@ -189,6 +193,7 @@ export function Search() {
   const nav = useNavigate()
   const loading = !error && !done && items.length === 0 && shelf.length === 0
 
+  if (show && aired) return <ShowPage key={`${aired}:${show}`} kind={aired} name={show} />
   return (
     <div className="page results">
       <h1 className="page-title">{q ? <>Résultats pour <em>« {q} »</em></> : (AIRED.find(([k]) => k === aired)?.[1] ?? 'Recherche')}</h1>
@@ -264,7 +269,8 @@ export function Search() {
           ) : (
             <ShortsShelf list={shelf} done={shorts.done} more={shorts.more} />
           )}
-          {split.videos.length > 0 && (
+          {grouped && split.videos.length > 0 && <ShowGrid videos={split.videos} kind={aired} open={(name) => setParams({ ...(q && { q }), cat: aired, show: name })} />}
+          {!grouped && split.videos.length > 0 && (
             <VideoGrid>
               {split.videos.map((v, i) => (
                 <Fragment key={v.id}>

@@ -152,7 +152,7 @@ export const airedQueries = (kind: Aired, lang: string) => {
   return kind === 'anime_yt' ? [...always, ...some(more, 2), ...some(SERIES, 2).map((s) => `${s} épisode Crunchyroll FR`)] : [...always, ...some(more, 4)]
 }
 /** Une série connue sous plusieurs noms : les chaînes officielles n'utilisent pas toujours le nom français. */
-const SAME = [
+export const SAME = [
   ['attaque des titans', 'attack on titan', 'shingeki no kyojin'],
   ['olive et tom', 'captain tsubasa'],
   ['demon slayer', 'kimetsu no yaiba'],
@@ -161,7 +161,7 @@ const SAME = [
   ['nicky larson', 'city hunter'],
   ['moi quand je me reincarne en slime', 'reincarnated as a slime', 'tensura'],
 ]
-const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+export const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 export const airedNames = (q: string) => [q, ...(SAME.find((l) => l.some((n) => plain(q).includes(n))) ?? []).filter((n) => !plain(q).includes(n))]
 /** Recherche tapée, limitée aux chaînes officielles. */
 export const airedSearch = (kind: Aired, q: string, lang: string) => {
