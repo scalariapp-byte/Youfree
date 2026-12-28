@@ -15,7 +15,17 @@ import { ShowGrid, ShowPage } from '../components/Shows'
 import { DEFAULT_OPTS, type SearchOpts } from '../lib/searchPlus'
 import { AIRED, airedKinds, isAiredKey } from '../lib/aired'
 import { getSettings } from '../lib/storage'
-import { genresOf } from '../lib/genres'
+import { genresOf, genreText } from '../lib/genres'
+import { sortVideos } from '../lib/shows'
+
+/** Tri dans une catégorie. */
+const TRI = [
+  ['recent', 'Récents'],
+  ['popularity', 'Populaires'],
+  ['az', 'A à Z'],
+] as const
+/** Un tri n'a de sens que sur une liste bien remplie : ces pages sont chargées d'office. */
+const TRI_PAGES = 8
 
 const KEY = 'youfree:searchOpts'
 const saved = (): SearchOpts => {
@@ -87,20 +97,30 @@ function useStream(q: string, opts: SearchOpts | null) {
   }, [q, key])
   const latest = useRef(items)
   latest.current = items
-  const more = async () => {
+  /** Une seule page à la fois : deux demandes en même temps attendent la même. Rend « il en reste ». */
+  const running = useRef<{ g: number; p: Promise<boolean> } | null>(null)
+  const more = () => {
     const g = gen.current
-    if (!cur.current || !opts) return
+    if (running.current?.g === g) return running.current.p
+    const p = next().finally(() => running.current?.p === p && (running.current = null))
+    running.current = { g, p }
+    return p
+  }
+  const next = async () => {
+    const g = gen.current
+    if (!cur.current || !opts) return false
     const p = ahead.current ?? searchPlus(q, opts, cur.current)
     // Page consommée (ou en échec) : « Réessayer » relance une vraie requête.
     ahead.current = null
     const r = await p
-    if (g !== gen.current) return
+    if (g !== gen.current) return false
     cur.current = r.cursor
     const list = [...new Map([...latest.current, ...r.videos].map((v) => [v.id, v])).values()]
     setItems(list)
     if (list.length) keep(list)
     setDone(!r.cursor)
     prefetch(g)
+    return !!r.cursor
   }
   return { items, done, error, more }
 }
@@ -161,9 +181,10 @@ export function Search() {
   const aired = isAiredKey(cat ?? undefined) ? (cat as SearchOpts['aired']) : ''
   const genres = genresOf(aired)
   const genre = genres.some(([k]) => k === params.get('genre')) ? params.get('genre')! : ''
+  const tri = TRI.find(([k]) => k === params.get('tri'))?.[0] ?? 'relevance'
   const [base, setBase] = useState<SearchOpts>(saved)
-  const opts: SearchOpts = aired ? { ...base, aired, genre, kind: 'videos', duration: 'all' } : { ...base, aired: '', genre: '' }
-  const setCat = (k: SearchOpts['aired'], g = '') => setParams({ ...(q && { q }), ...(k && { cat: k }), ...(g && { genre: g }) }, { replace: true })
+  const opts: SearchOpts = aired ? { ...base, aired, genre, sort: tri, kind: 'videos', duration: 'all' } : { ...base, aired: '', genre: '' }
+  const setCat = (k: SearchOpts['aired'], g = '', t: SearchOpts['sort'] = tri) => setParams({ ...(q && { q }), ...(k && { cat: k }), ...(g && { genre: g }), ...(k && t !== 'relevance' && { tri: t }) }, { replace: true })
   const [sheet, setSheet] = useState(false)
   // Séries et animés : une carte par série, ses épisodes au toucher.
   const grouped = aired === 'serie_yt' || aired === 'anime_yt'
@@ -175,9 +196,9 @@ export function Search() {
   const { items, done, error, more } = main
   const apply = (o: SearchOpts) => {
     // Dans une catégorie, « Vidéos » et la durée sont imposés : le choix habituel est gardé.
-    const next: SearchOpts = { ...o, aired: '', genre: '', ...(aired && o.kind === 'videos' && { kind: base.kind }), ...(aired && o.duration === 'all' && { duration: base.duration }) }
+    const next: SearchOpts = { ...o, aired: '', genre: '', ...(aired && o.kind === 'videos' && { kind: base.kind }), ...(aired && o.duration === 'all' && { duration: base.duration }), ...((aired || o.aired) && { sort: base.sort }) }
     setBase(next)
-    if (o.aired !== aired || (aired && o.kind !== 'videos')) setCat(o.kind === 'videos' ? o.aired : '')
+    if (o.aired !== aired || (aired && (o.kind !== 'videos' || o.sort !== tri))) setCat(o.kind === 'videos' ? o.aired : '', o.aired === aired ? genre : '', o.sort)
     try {
       localStorage.setItem(KEY, JSON.stringify(next))
     } catch {
@@ -196,13 +217,35 @@ export function Search() {
   const nav = useNavigate()
   const loading = !error && !done && items.length === 0 && shelf.length === 0
 
+  const [filling, setFilling] = useState(false)
+  const fill = useRef(more)
+  fill.current = more
+  const latestCount = useRef(0)
+  latestCount.current = items.length
+  const started = items.length > 0 || done
+  const fillKey = JSON.stringify([q, opts])
+  useEffect(() => {
+    if (!aired || tri === 'relevance' || !started || done || show) return setFilling(false)
+    let alive = true
+    setFilling(true)
+    ;(async () => {
+      for (let i = 0; i < TRI_PAGES && alive && latestCount.current < 300; i++) if (!(await fill.current())) break
+    })()
+      .catch(() => {})
+      .finally(() => alive && setFilling(false))
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fillKey, started, !!show])
+
   // Catégorie et thème choisis : ramenés au milieu de leur rangée (sans faire bouger la page).
   useEffect(() => {
     document.querySelectorAll<HTMLElement>('.cat-chips .chip.on').forEach((c) => {
       const row = c.parentElement!
       row.scrollLeft += c.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - c.offsetWidth) / 2
     })
-  }, [aired, genre, show])
+  }, [aired, genre, tri, show])
   if (show && aired) return <ShowPage key={`${aired}:${show}`} kind={aired} name={show} />
   return (
     <div className="page results">
@@ -223,8 +266,18 @@ export function Search() {
           ))}
         </div>
       )}
-      <div className="chips">
-        {sz.keys.map((k) => (
+      <div className={`chips ${aired ? 'cat-chips' : ''}`}>
+        {aired && (
+          <>
+            <FilterButton value={{ ...opts, aired: '', sort: 'relevance' }} base={DEFAULT_OPTS} onClick={() => setSheet(true)} />
+            {TRI.map(([k, l]) => (
+              <button key={k} aria-pressed={tri === k} className={`chip ${tri === k ? 'on' : ''}`} onClick={() => setCat(aired, genre, tri === k ? 'relevance' : k)}>
+                {l}
+              </button>
+            ))}
+          </>
+        )}
+        {!aired && sz.keys.map((k) => (
           <Fragment key={k}>
             {k === 'filters' ? (
         <FilterButton value={opts} base={DEFAULT_OPTS} onClick={() => setSheet(true)} />
@@ -288,13 +341,14 @@ export function Search() {
           ) : (
             <ShortsShelf list={shelf} done={shorts.done} more={shorts.more} />
           )}
-          {grouped && split.videos.length > 0 && <ShowGrid videos={split.videos} kind={aired} open={(name) => setParams({ ...(q && { q }), cat: aired, ...(genre && { genre }), show: name })} />}
+          {filling && <p className="muted" role="status">Je complète la liste pour bien la trier…</p>}
+          {grouped && split.videos.length > 0 && <ShowGrid videos={split.videos} kind={aired} order={tri} open={(name) => setParams({ ...(q && { q }), cat: aired, ...(genre && { genre }), ...(tri !== 'relevance' && { tri }), show: name })} />}
           {!grouped && split.videos.length > 0 && (
             <VideoGrid>
-              {split.videos.map((v, i) => (
+              {(aired ? sortVideos(split.videos, tri) : split.videos).map((v, i) => (
                 <Fragment key={v.id}>
-                  {strict && nearFrom(split.videos) === i && <Near q={q} />}
-                  <VideoCard video={v} />
+                  {strict && !aired && nearFrom(split.videos) === i && <Near q={q} />}
+                  <VideoCard video={v} note={aired ? genreText(aired, [v]) : undefined} />
                 </Fragment>
               ))}
             </VideoGrid>

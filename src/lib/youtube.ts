@@ -158,7 +158,12 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
     const { genreQueries, hasGenre } = await import('./genres')
     const kind = o.aired
     const about = (v: Video) => (!o.genre || hasGenre(kind, o.genre, v)) && names.some((w) => isExact(w, relevance(w, v)))
-    const r = await l.aired(o.aired, cursor?.token, q ? airedSearch(o.aired, q, getSettings().lang) : genreQueries(kind, o.genre), about, ytFilters(o, 0))
+    // Le tri final se fait à l'écran. Ici : aller chercher d'abord ce qui est populaire ou récent, puis le reste.
+    // Thème de séries ou d'animés : les noms sont connus, une seule passe suffit.
+    const f = ytFilters({ ...o, sort: 'relevance' }, 0)
+    const wide = !o.genre || kind === 'film_yt'
+    const rounds = wide && o.sort === 'popularity' ? [{ ...f, prioritize: 'popularity' }, f] : wide && o.sort === 'recent' && o.date === 'all' ? [{ ...f, upload_date: 'month' }, f] : [f]
+    const r = await l.aired(o.aired, cursor?.token, q ? airedSearch(o.aired, q, getSettings().lang) : genreQueries(kind, o.genre), about, rounds)
     const mine = (v: Video) => langScore(`${v.title} ${v.channelTitle}`, getSettings().lang) > 0
     const videos = localFilter(onlyLang(applyFilters(r.videos), getSettings().lang), o, { seen: new Set([...getHistoryIds(), ...seenShortIds()]), mine })
     return { videos, cursor: r.next ? { token: r.next, variant: 0, queries: [q], qi: 0, seen: [] } : undefined }

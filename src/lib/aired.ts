@@ -161,7 +161,7 @@ export const SAME = [
   ['nicky larson', 'city hunter'],
   ['moi quand je me reincarne en slime', 'reincarnated as a slime', 'tensura'],
 ]
-export const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+export const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim()
 export const airedNames = (q: string) => [q, ...(SAME.find((l) => l.some((n) => plain(q).includes(n))) ?? []).filter((n) => !plain(q).includes(n))]
 /** Recherche tapée, limitée aux chaînes officielles. */
 export const airedSearch = (kind: Aired, q: string, lang: string) => {

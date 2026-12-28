@@ -9,7 +9,8 @@ export interface SearchOpts {
   kind: 'videos' | 'shorts' | 'all'
   date: 'all' | 'today' | 'week' | 'month' | 'year'
   duration: 'all' | 'under_three_mins' | 'three_to_twenty_mins' | 'over_twenty_mins'
-  sort: 'relevance' | 'popularity' | 'recent'
+  /** « az » : seulement dans une catégorie (films, séries, animés…). */
+  sort: 'relevance' | 'popularity' | 'recent' | 'az'
   features: ('hd' | '4k' | 'subtitles' | 'live' | 'hdr' | 'creative_commons')[]
   minViews: number
   audience: 'all' | 'adult' | 'family'

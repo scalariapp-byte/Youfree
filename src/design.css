@@ -650,3 +650,5 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .show-card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .show-card .thumb { display: block; margin-bottom: 6px; }
 .show-card .card-title, .show-card .card-meta { padding: 0 4px; }
+.show-genres { color: var(--accent); }
+p.show-genres { margin: 0 0 6px; }

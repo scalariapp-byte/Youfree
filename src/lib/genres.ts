@@ -1,13 +1,12 @@
 // Thèmes des films, séries et animés entiers. YouTube ne donne pas le genre :
 // films → mots du titre et de la chaîne ; séries et animés → listes tenues à la main.
 import { plain, type Aired } from './aired'
+import { showOf } from './shows'
 import type { Video } from './youtube'
 
 interface Genre {
   key: string
   label: string
-  /** Séries de ce thème (nom sans accents ni ponctuation, comme `plain`). */
-  names?: string
   /** Mots du titre ou de la chaîne. */
   words?: RegExp
   /** Mots ajoutés aux recherches. */
@@ -15,49 +14,339 @@ interface Genre {
 }
 const w = (s: string) => new RegExp(`(?<![\\p{L}\\d])(?:${s})(?![\\p{L}\\d])`, 'iu')
 
-const ANIME: Genre[] = [
-  { key: 'shonen', label: 'Shonen', names: 'blue lock;my hero academia;jujutsu kaisen;black clover;dr stone;gachiakuta;black torch;tokyo revengers;attaque des titans;attack on titan;fairy tail;jojo s bizarre;beelzebub;ushio tora;nicky larson;city hunter;food wars;mob psycho;orient;tougen anki;kill blue;marriagetoxin;yu gi oh;olive et tom;captain tsubasa;psyren;days;wistoria;hanako kun;to your eternity;reincarne en slime;blood blockade' },
-  { key: 'romance', label: 'Romance', names: 'rent a girlfriend;my dress up darling;shikimori;darling in the franxx;masamune kun;couple of cuckoos;hana kimi;my stepmom s daughter;firefly wedding;love you till your dying day;end this love game;warrior princess and the barbaric king;shirayuki;twilight out of focus;date a live;just because;quintessential quintuplets;yamada kun;yakuza fiance;medaka kuroiwa;alya sometimes;nakamura kun;no freaking way i ll be your lover;watari kun;cute girl in the hero s party;villainess is adored;mmo junkie;girlfriend girlfriend;nagatoro;kaiju girl;ancient magus bride;love of kill;dark moon;requiem of the rose king' },
-  { key: 'action', label: 'Action', names: 'jujutsu kaisen;god of high school;noblesse;black torch;gachiakuta;tokyo revengers;attaque des titans;attack on titan;vinland saga;sentenced to be a hero;blood blockade;god eater;terraformars;terra formars;k return of kings;ragna crimson;lycoris recoil;gleipnir;tougen anki;kill blue;marriagetoxin;world s finest assassin;tomb raider king;sabikui bisco;onyx equinox;meiji gekken;my hero academia;black clover;mob psycho;jojo s bizarre;bucchigiri;cobra;orient' },
-  { key: 'isekai', label: 'Isekai', names: 'death march;moonlit fantasy;seirei gensouki;tueuse de slime;re zero;reincarne en slime;7th prince;strongest sage;reborn to master;adventurer s daily grind;villainess who goes down;in the land of leadale;next life as a villainess;shield hero;konosuba;world s finest assassin;greatest demon lord;beginning after the end;exiled heavy knight' },
-  { key: 'fantasy', label: 'Fantasy', names: 'wistoria;atelier des sorciers;black clover;fairy tail;ancient magus bride;to your eternity;sentenced to be a hero;ragna crimson;fena;pirate princess;raven of the inner palace;dragon maid;agents of the four;magic knight rayearth;sukasuka;new saga;monster meat;a rank party;black cat and a witch;laid off cheat;overgeared;dragon emperor;bye bye earth;famille excentrique;gods games we play;tales of luminaria;kino s journey;sabikui bisco;shield hero;re zero' },
-  { key: 'horreur', label: 'Horreur', names: 'junji ito;kaya chan;mirai nikki;death parade;tricornered window;gleipnir;looking for a zombie;hanako kun;terraformars;terra formars;attaque des titans;attack on titan;tomodachi game;in spectre;dark moon;yurei deco' },
-  { key: 'comedie', label: 'Comédie', names: 'konosuba;beelzebub;dropkick on my devil;dragon maid;nanbaka;shimoseka;koizumi;tueuse de slime;magical girl boy;yakuza s guide;poco s udon;famille excentrique;kemono friends;yatta;girlfriend girlfriend;nagatoro;bean counter;villainess who goes down;bucchigiri;hanako kun;food wars;nicky larson;city hunter;kill blue' },
-  { key: 'sport', label: 'Sport', names: 'blue lock;days;free;free iwatobi;aoashi;yuri on ice;olive et tom;captain tsubasa;kuroko;slam dunk;haikyu' },
-  { key: 'sf', label: 'Science-fiction', names: 'dr stone;darling in the franxx;cobra;bodacious space pirates;terraformars;terra formars;blade runner;muv luv;gundam;to be hero x;psyren;god eater;oddtaxi;vanguard;sonic x;akira;yurei deco' },
-]
+/** Une œuvre par ligne, avec tous ses thèmes. Noms sans accents ni ponctuation (comme `plain`). */
+const ANIME_LIST = `
+blue lock: shonen sport
+my hero academia: shonen action sf
+jujutsu kaisen: shonen action horreur fantasy
+black clover: shonen action fantasy comedie
+dr stone: shonen sf comedie
+gachiakuta: shonen action fantasy
+black torch: shonen action fantasy
+tokyo revengers: shonen action mystere
+attaque des titans: shonen action horreur fantasy mystere
+attack on titan: shonen action horreur fantasy mystere
+fairy tail: shonen action fantasy comedie
+jojo s bizarre: shonen action mystere
+beelzebub: shonen action comedie
+ushio tora: shonen action horreur fantasy
+nicky larson: shonen action comedie
+city hunter: shonen action comedie
+food wars: shonen comedie quotidien
+mob psycho: shonen action comedie
+orient: shonen action fantasy
+tougen anki: shonen action fantasy
+kill blue: shonen action comedie
+marriagetoxin: shonen action romance comedie
+yu gi oh: shonen fantasy
+olive et tom: shonen sport
+captain tsubasa: shonen sport
+psyren: shonen action sf mystere
+days: shonen sport
+wistoria: shonen action fantasy
+hanako kun: shonen comedie horreur mystere
+to your eternity: shonen fantasy
+reincarne en slime: shonen isekai fantasy action
+blood blockade: shonen action fantasy comedie
+demon slayer: shonen action horreur fantasy
+kimetsu: shonen action horreur fantasy
+one piece: shonen action comedie fantasy
+naruto: shonen action
+bleach: shonen action fantasy
+hunter x hunter: shonen action fantasy
+detective conan: shonen mystere
+kuroko: shonen sport
+slam dunk: shonen sport comedie
+haikyu: shonen sport
+fire force: shonen action fantasy
+rent a girlfriend: shonen romance comedie
+my dress up darling: romance comedie quotidien
+shikimori: shonen romance comedie quotidien
+darling in the franxx: romance sf action
+masamune kun: shonen romance comedie
+couple of cuckoos: shonen romance comedie
+hana kimi: romance comedie
+my stepmom s daughter: romance comedie
+firefly wedding: romance
+love you till your dying day: romance fantasy action
+end this love game: romance comedie
+barbaric king: romance fantasy comedie
+shirayuki: romance fantasy
+twilight out of focus: romance quotidien
+date a live: romance action sf comedie
+just because: romance quotidien
+quintessential quintuplets: shonen romance comedie
+yamada kun: shonen romance comedie fantasy
+yakuza fiance: romance action
+medaka kuroiwa: shonen romance comedie
+alya sometimes: romance comedie
+nakamura kun: romance comedie quotidien
+no freaking way i ll be your lover: romance comedie
+watari kun: romance comedie
+cute girl in the hero s party: romance fantasy comedie
+villainess is adored: romance isekai fantasy
+mmo junkie: romance comedie quotidien
+girlfriend girlfriend: shonen romance comedie
+nagatoro: romance comedie quotidien
+kaiju girl: romance comedie fantasy
+ancient magus bride: romance fantasy
+love of kill: romance action mystere
+dark moon: romance horreur fantasy
+requiem of the rose king: romance fantasy
+let s play: romance comedie
+please excuse my younger brothers: romance comedie quotidien
+goodbye lara: romance fantasy
+god of high school: action fantasy
+noblesse: action fantasy
+vinland saga: action
+sentenced to be a hero: action fantasy
+god eater: action sf fantasy
+terraformars: action sf horreur
+terra formars: action sf horreur
+k return of kings: action fantasy
+ragna crimson: shonen action fantasy
+lycoris recoil: action comedie quotidien
+gleipnir: action horreur mystere
+world s finest assassin: isekai action fantasy
+tomb raider king: action fantasy
+sabikui bisco: action fantasy sf
+onyx equinox: action fantasy
+meiji gekken: action mystere
+bucchigiri: action comedie fantasy
+cobra: action sf comedie
+death march: isekai fantasy comedie
+moonlit fantasy: isekai fantasy comedie action
+seirei gensouki: isekai fantasy action romance
+tueuse de slime: isekai fantasy comedie quotidien
+re zero: isekai fantasy mystere horreur
+7th prince: isekai fantasy comedie
+strongest sage: isekai fantasy action
+reborn to master: isekai fantasy action
+adventurer s daily grind: isekai fantasy quotidien
+villainess who goes down: isekai fantasy comedie romance
+in the land of leadale: isekai fantasy quotidien
+next life as a villainess: isekai romance comedie fantasy
+shield hero: isekai fantasy action
+konosuba: isekai fantasy comedie
+greatest demon lord: isekai fantasy comedie
+beginning after the end: isekai fantasy action
+exiled heavy knight: isekai fantasy action
+one final thing: fantasy action comedie romance
+banished court magician: fantasy action
+atelier des sorciers: fantasy
+pirate princess: fantasy action mystere
+raven of the inner palace: fantasy mystere
+dragon maid: comedie fantasy quotidien
+agents of the four: fantasy romance
+magic knight rayearth: isekai fantasy action
+sukasuka: fantasy romance
+new saga: fantasy action
+monster meat: fantasy romance comedie
+a rank party: fantasy action
+black cat and a witch: fantasy comedie
+laid off cheat: fantasy comedie
+overgeared: fantasy action comedie
+dragon emperor: fantasy romance comedie
+bye bye earth: fantasy action
+famille excentrique: fantasy comedie quotidien
+gods games we play: fantasy comedie
+tales of luminaria: fantasy action
+kino s journey: fantasy quotidien
+junji ito: horreur mystere
+kaya chan: horreur comedie
+mirai nikki: shonen horreur mystere action
+death parade: horreur mystere
+tricornered window: horreur mystere
+looking for a zombie: horreur comedie
+tomodachi game: shonen horreur mystere
+in spectre: mystere romance fantasy horreur
+yurei deco: sf mystere
+dropkick on my devil: comedie fantasy quotidien
+nanbaka: comedie action
+shimoseka: comedie sf
+koizumi: comedie quotidien
+magical girl boy: comedie fantasy
+magical girl ore: comedie fantasy romance
+yakuza s guide: comedie quotidien
+poco s udon: comedie quotidien fantasy
+kemono friends: comedie fantasy quotidien
+yatta: comedie sf action
+bean counter: isekai comedie fantasy romance
+free: sport comedie quotidien
+aoashi: sport
+yuri on ice: sport romance comedie
+salaryman s club: sport quotidien
+umamusume: sport comedie
+bodacious space pirates: sf comedie action
+blade runner: sf action mystere
+muv luv: sf action
+gundam: sf action romance
+to be hero x: sf action comedie
+the fable: action comedie
+oddtaxi: mystere comedie
+sonic x: sf action comedie
+girly air force: sf action
+battle game in 5 seconds: action mystere
+classroom of the elite: mystere quotidien
+carnets de l apothicaire: mystere comedie
+apothecary diaries: mystere comedie
+holmes of kyoto: mystere romance quotidien
+laid back camp: quotidien comedie
+island: romance mystere sf`
+const SERIE_LIST = `
+kaamelott: comedie historique
+un gars une fille: comedie romance
+soda: comedie ado
+benny hill: comedie
+famille katz: comedie drame
+des soucis et des hommes: comedie drame romance
+pod et marichou: comedie romance
+marie momo: comedie
+lea parker: policier aventure
+police de caracteres: policier comedie
+antigone 34: policier drame
+colonel rossi: policier
+samira allem: policier
+ines garcia: policier
+marion lecoq: policier
+francois pernelle: policier
+duval: policier drame
+laviolette: policier
+dolmen: policier drame aventure
+72 heures: policier drame
+signature: policier drame
+nicolas le floch: policier historique aventure
+b r i: policier aventure drame
+disparitions: policier drame
+meurtres en: policier drame
+central nuit: policier drame
+deux flics: policier drame
+crime justice: policier drame
+commissaire: policier
+dominici: policier historique drame
+4 garcons dans la nuit: policier drame
+artemisia sanchez: romance historique drame
+scorpion: romance drame
+mon cote gauche: romance drame
+perle noire: romance drame
+ecoute moi: romance drame
+destins croises: romance drame
+eva luna: romance drame
+secret des roldan: romance drame
+meryem: romance drame policier
+impardonnable: romance drame
+lien sacre: romance drame
+kumkum bhagya: romance drame
+ivresse de l amour: romance drame
+sauvee par l amour: romance drame
+eclats de vie: romance drame
+oeuvre du destin: romance drame
+main dans la main: romance drame
+marimar: romance drame
+barbarita: romance drame
+jeux de dames: romance drame
+abismo de pasion: romance drame
+la diva: romance drame
+choix de l amour: romance drame
+gangaa: drame romance
+krishi: drame romance
+ombre du passe: drame romance
+des filles dans le vent: drame ado romance
+heritieres: drame historique
+sos 18: drame
+l accident: drame
+port cook: drame
+karma: drame romance
+impact: drame
+apparences: drame
+kakatar: drame
+sous le masque: drame
+the queen: drame policier
+baabel: drame
+niabla: drame
+ker nafy: drame
+obatanga: drame policier
+belle famille: drame comedie
+emprises: drame
+virginie: drame
+promesses: drame
+mere et mensonges: drame
+coups de la vie: drame
+secret des bagayoko: drame
+riviere esperance: historique drame aventure romance
+terre violente: historique drame aventure
+cinq soeurs: drame historique romance
+skam: ado drame romance
+madame la proviseur: ado drame
+spinners: ado drame
+playgame: ado drame
+robocop: aventure policier
+conan: aventure
+tarzan: aventure
+aventures des mers du sud: aventure historique`
+const table = (s: string) =>
+  s.trim().split('\n').map((l) => {
+    const [name, genres] = l.split(': ')
+    return { name, genres: genres.split(' ') }
+  })
+const LISTS: Partial<Record<Aired, ReturnType<typeof table>>> = { anime_yt: table(ANIME_LIST), serie_yt: table(SERIE_LIST) }
+
+const ANIME: Genre[] = (
+  [
+    ['shonen', 'Shonen'],
+    ['romance', 'Romance'],
+    ['action', 'Action'],
+    ['isekai', 'Isekai'],
+    ['fantasy', 'Fantasy'],
+    ['horreur', 'Horreur'],
+    ['comedie', 'Comédie'],
+    ['mystere', 'Mystère'],
+    ['sport', 'Sport'],
+    ['sf', 'Science-fiction'],
+    ['quotidien', 'Tranche de vie'],
+  ] as const
+).map(([key, label]) => ({ key, label }))
 const FILM: Genre[] = [
-  { key: 'action', label: 'Action', words: w('action|arts martiaux|mafia|combat|seagal|van damme'), ask: ['action'] },
+  { key: 'action', label: 'Action', words: w('action|arts martiaux|mafia|combats?|seagal|van damme|vengeance|mercenaires?|commandos?|braquage|gangs?|cartel'), ask: ['action'] },
   { key: 'comedie', label: 'Comédie', words: w('com[ée]dies?|humour'), ask: ['comédie'] },
   { key: 'romance', label: 'Romance', words: w("romance|romantiques?|amour|amoureux|amoureuse"), ask: ['romantique', 'romance amour'] },
-  { key: 'horreur', label: 'Horreur', words: w('horreur|horror|[ée]pouvante|zombies?|d[ée]moniaque|hant[ée]e?s?|hanter'), ask: ['horreur', 'épouvante'] },
-  { key: 'thriller', label: 'Thriller', words: w('thrillers?|suspense'), ask: ['thriller', 'suspense'] },
-  { key: 'sf', label: 'Science-fiction', words: w('science[ -]?fiction|sci-?fi|sf|robots?|extraterrestres?'), ask: ['science fiction'] },
-  { key: 'policier', label: 'Policier', words: w('policiers?|polar|crimes?|enqu[êe]te|fbi'), ask: ['policier', 'crime enquête'] },
+  { key: 'horreur', label: 'Horreur', words: w('horreur|horror|[ée]pouvante|zombies?|d[ée]mons?|d[ée]moniaques?|exorcis\\w+|vampires?|possession|satani\\w+|mal[ée]fique|fant[ôo]mes?|hant[ée]e?s?|hanter'), ask: ['horreur', 'épouvante'] },
+  { key: 'thriller', label: 'Thriller', words: w('thrillers?|suspense|tueurs?|tueuse|kidnapp\\w+|enl[èe]vement|otages?|meurtri[èe]re?s?|traqu[ée]e?s?|psychopathe'), ask: ['thriller', 'suspense'] },
+  { key: 'sf', label: 'Science-fiction', words: w('science[ -]?fiction|sci-?fi|sf|robots?|extraterrestres?|aliens?|futuriste|apocalypse|post-apo\\w*'), ask: ['science fiction'] },
+  { key: 'policier', label: 'Policier', words: w('policiers?|polar|crimes?|criminel\\w*|enqu[êe]tes?|fbi|flics?|inspecteur|d[ée]tective|meurtres?'), ask: ['policier', 'crime enquête'] },
   { key: 'western', label: 'Western', words: w('westerns?|far west'), ask: ['western'] },
-  { key: 'aventure', label: 'Aventure', words: w('aventures?|fantastique|fantasy|fantaisie'), ask: ['aventure', 'fantastique'] },
-  { key: 'drame', label: 'Drame', words: w('drames?|dramatique|biopic'), ask: ['drame'] },
-  { key: 'guerre', label: 'Guerre', words: w('guerre|soldats?|militaire'), ask: ['guerre'] },
+  { key: 'aventure', label: 'Aventure', words: w('aventures?|fantastique|fantasy|fantaisie|l[ée]gendes?|dragons?|tr[ée]sors?|pirates?|survie'), ask: ['aventure', 'fantastique'] },
+  { key: 'drame', label: 'Drame', words: w('drames?|dramatique|biopic|histoire vraie|faits r[ée]els'), ask: ['drame'] },
+  { key: 'guerre', label: 'Guerre', words: w('guerres?|soldats?|militaires?|nazis?|bataille'), ask: ['guerre'] },
 ]
 const SERIE: Genre[] = [
-  { key: 'comedie', label: 'Comédie', names: 'kaamelott;un gars une fille;soda;benny hill;famille katz;des soucis et des hommes;pod et marichou;marie momo', words: w('com[ée]die|sitcom|humour'), ask: ['comédie'] },
-  { key: 'policier', label: 'Policier', names: 'lea parker;police de caracteres;colonel rossi;marion lecoq;samira allem;ines garcia;antigone 34;duval;francois pernelle;laviolette;dolmen;72 heures;signature;nicolas le floch;b r i;disparitions;meurtres en;central nuit;deux flics;crime justice;commissaire;dominici;4 garcons dans la nuit', words: w('polici[èe]res?|policiers?|polars?|enqu[êe]tes?'), ask: ['policière'] },
-  { key: 'romance', label: 'Romance', names: 'artemisia sanchez;scorpion;mon cote gauche;perle noire;ecoute moi;destins croises;eva luna;secret des roldan;meryem;impardonnable;lien sacre;kumkum bhagya;main dans la main;marimar;barbarita;jeux de dames;abismo de pasion;la diva', words: w('romance|romantique|amour|passions?|novelas?'), ask: ['amour romance'] },
-  { key: 'drame', label: 'Drame', names: 'heritieres;sos 18;l accident;port cook;karma;impact;apparences;kakatar;sous le masque;the queen;baabel;niabla;ker nafy;obatanga;belle famille;emprises;virginie;promesses;mere et mensonges;gangaa;krishi;des filles dans le vent;ombre du passe', words: w('drames?|drama|dramatique'), ask: ['drame'] },
-  { key: 'historique', label: 'Historique', names: 'riviere esperance;terre violente;cinq soeurs;nicolas le floch;artemisia sanchez;dominici;kaamelott', words: w('historique|[ée]poque'), ask: ['historique'] },
-  { key: 'ado', label: 'Ados', names: 'skam;soda;madame la proviseur;spinners;playgame;des filles dans le vent', words: w('lyc[ée]e|ados?'), ask: ['ado lycée'] },
-  { key: 'aventure', label: 'Aventure', names: 'robocop;conan;tarzan;aventures des mers du sud;riviere esperance;b r i', words: w('aventures?|fantastique|action'), ask: ['aventure', 'action'] },
+  { key: 'comedie', label: 'Comédie', words: w('com[ée]die|sitcom|humour'), ask: ['comédie'] },
+  { key: 'policier', label: 'Policier', words: w('polici[èe]res?|policiers?|polars?|enqu[êe]tes?'), ask: ['policière'] },
+  { key: 'romance', label: 'Romance', words: w('romance|romantique|amour|passions?|novelas?'), ask: ['amour romance'] },
+  { key: 'drame', label: 'Drame', words: w('drames?|drama|dramatique'), ask: ['drame'] },
+  { key: 'historique', label: 'Historique', words: w('historique|[ée]poque'), ask: ['historique'] },
+  { key: 'ado', label: 'Ados', words: w('lyc[ée]e|ados?'), ask: ['ado lycée'] },
+  { key: 'aventure', label: 'Aventure', words: w('aventures?|fantastique|action'), ask: ['aventure', 'action'] },
 ]
 const ALL: Partial<Record<Aired, Genre[]>> = { anime_yt: ANIME, film_yt: FILM, serie_yt: SERIE }
 export const genresOf = (kind: Aired | '') => (kind ? (ALL[kind] ?? []) : []).map(({ key, label }) => [key, label] as const)
 const find = (kind: Aired, key: string) => ALL[kind]?.find((g) => g.key === key)
 
-export function hasGenre(kind: Aired, key: string, v: Pick<Video, 'title' | 'channelTitle'>) {
-  const g = find(kind, key)
-  if (!g) return true
-  if (g.words?.test(`${v.title} ${v.channelTitle}`)) return true
-  const t = ` ${plain(`${v.title} ${v.channelTitle}`)} `
-  return !!g.names?.split(';').some((n) => t.includes(` ${n.trim()} `))
+/** Tous les thèmes d'une vidéo (souvent plusieurs), dans l'ordre des boutons. */
+export function genreKeys(kind: Aired, v: Pick<Video, 'title' | 'channelId' | 'channelTitle'>): string[] {
+  const text = `${v.title} ${v.channelTitle}`
+  const list = LISTS[kind]
+  const name = list ? ` ${plain(showOf(v))} ` : ''
+  const title = ` ${plain(v.title)} `
+  // Un nom d'un seul mot (« Days », « Impact ») doit être celui de la série ; plus long, il peut être n'importe où dans le titre.
+  const of = new Set(list?.filter((x) => name.includes(` ${x.name} `) || (x.name.includes(' ') && title.includes(` ${x.name} `))).flatMap((x) => x.genres))
+  return (ALL[kind] ?? []).filter((g) => of.has(g.key) || g.words?.test(text)).map((g) => g.key)
+}
+export const hasGenre = (kind: Aired, key: string, v: Pick<Video, 'title' | 'channelId' | 'channelTitle'>) => !find(kind, key) || genreKeys(kind, v).includes(key)
+/** « Shonen, Action, Horreur » pour une vidéo ou tous les épisodes d'une série. */
+export function genreText(kind: Aired, videos: Video[]) {
+  const has = new Set(videos.flatMap((v) => genreKeys(kind, v)))
+  return (ALL[kind] ?? []).filter((g) => has.has(g.key)).map((g) => g.label).join(', ')
 }
 
 const mix = <T,>(l: T[]) => [...l].sort(() => Math.random() - 0.5)
@@ -68,7 +357,8 @@ export function genreQueries(kind: Aired, key: string): string[] | undefined {
   if (!g) return undefined
   const ask = g.ask ?? []
   if (kind === 'film_yt') return ask.flatMap((a) => [`film complet en français ${a}`, `film ${a} complet vf`, `téléfilm français complet ${a} Stream TV`, `Films & Séries ${a} film complet`, ...mix(CINE).slice(0, 5).map((c) => `${c} film complet ${a}`)])
-  const names = mix((g.names ?? '').split(';').map((n) => n.trim()))
+  const names = mix((LISTS[kind] ?? []).filter((x) => x.genres.includes(key)).map((x) => x.name))
   if (kind === 'serie_yt') return [...ask.flatMap((a) => [`série ${a} épisode 1 en français`, `série ${a} française complète`]), ...names.map((n) => `${n} épisode 1 série`)]
-  return names.map((n) => `${n} épisode 1 Crunchyroll`)
+  // Nom d'un seul mot (« Free », « Days ») : trop vague sans préciser la chaîne et la version.
+  return names.flatMap((n) => (n.includes(' ') ? [`${n} épisode 1 Crunchyroll`] : [`${n} épisode 1 Crunchyroll`, `${n} Épisode 1 vostfr Crunchyroll Extras FR`]))
 }

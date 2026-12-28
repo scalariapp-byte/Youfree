@@ -90,9 +90,9 @@ export function FiltersSheet({ open, onClose, value: applied, onChange, base }: 
       <div className="filters">
         {base.kind !== 'shorts' && <Row label="Type" items={KIND} value={value.kind} set={(v) => set('kind', v)} />}
         {!shorts && (
-          <Row label="Catégorie" items={[['', 'Toutes les vidéos'], ...airedKinds(getSettings().lang)]} value={value.aired} set={(v) => setValue({ ...value, aired: v, ...(v && { kind: 'videos' as const, duration: 'all' as const }) })} />
+          <Row label="Catégorie" items={[['', 'Toutes les vidéos'], ...airedKinds(getSettings().lang)]} value={value.aired} set={(v) => setValue({ ...value, aired: v, ...(!v && value.sort === 'az' && { sort: 'relevance' as const }), ...(v && { kind: 'videos' as const, duration: 'all' as const }) })} />
         )}
-        <Row label="Trier par" items={SORT} value={value.sort} set={(v) => set('sort', v)} />
+        <Row label="Trier par" items={value.aired ? [...SORT, ['az', 'De A à Z']] : SORT} value={value.sort} set={(v) => set('sort', v)} />
         <Row label="Date de mise en ligne" items={DATE} value={value.date} set={(v) => set('date', v)} />
         {!shorts && <Row label="Durée" items={DURATION} value={value.duration} set={(v) => set('duration', v)} />}
         <Row label="Vues minimum" items={VIEWS} value={value.minViews} set={(v) => set('minViews', v)} />

@@ -98,5 +98,17 @@ export function groupShows(list: Video[]): Show[] {
 }
 /** Même épisode en plusieurs versions : français, puis sous-titré, puis anglais. */
 const version = (v: V) => (/\bvf\b|french dub|version fran[çc]aise|doubl[ée]\w* en fran/i.test(v.title) ? 0 : /english|anglais/i.test(v.title) ? 2 : 1)
+/** Tri d'une catégorie : une série vaut son épisode le plus vu ou le plus récent. */
+export type Order = 'relevance' | 'popularity' | 'recent' | 'az'
+export const topViews = (l: Video[]) => Math.max(0, ...l.map((v) => v.views || 0))
+export const newest = (l: Video[]) => l.reduce((m, v) => (v.publishedAt > m ? v.publishedAt : m), '')
+export function sortShows(l: Show[], order: Order): Show[] {
+  if (order === 'relevance') return l
+  const abc = (a: Show, b: Show) => plain(a.name).localeCompare(plain(b.name), 'fr', { numeric: true })
+  return [...l].sort((a, b) => (order === 'popularity' ? topViews(b.videos) - topViews(a.videos) : order === 'recent' ? newest(b.videos).localeCompare(newest(a.videos)) : 0) || abc(a, b))
+}
+/** Films et dessins animés : chaque vidéo compte pour elle-même. */
+export const sortVideos = (l: Video[], order: Order) =>
+  order === 'relevance' ? l : sortShows(l.map((v) => ({ key: v.id, name: order === 'az' ? showOf(v) : '', videos: [v] })), order).map((s) => s.videos[0])
 export const inOrder = (l: Video[]) =>
   [...l].sort((a, b) => (seasonOf(a) || 1) - (seasonOf(b) || 1) || (episodeOf(a) || 1e6) - (episodeOf(b) || 1e6) || version(a) - version(b) || a.title.localeCompare(b.title, 'fr', { numeric: true }))

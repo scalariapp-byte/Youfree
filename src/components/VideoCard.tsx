@@ -31,6 +31,8 @@ export const toStored = (v: Video): StoredVideo => ({
 interface Props {
   video: Video | StoredVideo
   progress?: number
+  /** Ligne en plus sous la vidéo (thèmes d'un film). */
+  note?: string
   subtitle?: string
   onRemove?: () => void
 }
@@ -47,7 +49,7 @@ export function warm(id: string) {
 }
 const cancelWarm = () => clearTimeout(warmTimer)
 
-export const VideoCard = memo(function VideoCard({ video, progress, subtitle, onRemove }: Props) {
+export const VideoCard = memo(function VideoCard({ video, progress, subtitle, note, onRemove }: Props) {
   const [menu, setMenu] = useState(false)
   const full = 'views' in video ? video : null
   const pct = progress && video.durationSec ? Math.min(100, (progress / video.durationSec) * 100) : 0
@@ -80,6 +82,7 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, on
             {video.channelId ? <Link to={`/channel/${video.channelId}`}>{video.channelTitle}</Link> : <span>{video.channelTitle}</span>}
             {meta && <span> · {meta}</span>}
           </div>
+          {note && <div className="card-meta show-genres">{note}</div>}
         </div>
         <div className="card-actions">
           <button className="icon-btn small" aria-label="Options" onClick={() => setMenu(true)}>

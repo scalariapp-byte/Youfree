@@ -224,8 +224,8 @@ export const warm = () => yt()
 export const getClient = () => yt()
 
 /** Épisodes entiers des chaînes officielles : plusieurs recherches suivies ensemble, page après page. */
-const airedNext = new Map<string, { tokens: string[]; todo: string[]; seen: string[] }>()
-export async function aired(kind: Aired, pageToken?: string, queries?: string[], keep: (v: Video) => boolean = () => true, filters: any = { type: 'video' }) {
+const airedNext = new Map<string, { tokens: string[]; todo: { q: string; f: any }[]; seen: string[] }>()
+export async function aired(kind: Aired, pageToken?: string, queries?: string[], keep: (v: Video) => boolean = () => true, rounds: any[] = [{ type: 'video' }]) {
   const state = pageToken ? airedNext.get(pageToken) : undefined
   if (pageToken && !state) throw new Error('Page suivante expirée')
   const seen = new Set(state?.seen)
@@ -233,12 +233,15 @@ export async function aired(kind: Aired, pageToken?: string, queries?: string[],
   let failure: unknown
   let tokens = state?.tokens ?? []
   // Huit recherches à la fois ; celles qui restent servent pour la suite de la liste.
-  let todo = state?.todo ?? queries ?? airedQueries(kind, getSettings().lang)
+  let todo = state?.todo ?? (() => {
+    const qs = queries ?? airedQueries(kind, getSettings().lang)
+    return rounds.flatMap((f) => qs.map((q) => ({ q, f })))
+  })()
   // Beaucoup de copies sont retirées : on lit jusqu'à 3 pages pour en montrer assez.
   for (let n = 0; n < 4 && out.length < 12 && (todo.length || tokens.length); n++) {
     const asks = todo.slice(0, 8)
     const c = asks.length ? await yt() : undefined
-    const pages: any[] = await Promise.all((asks.length ? asks.map((q) => c!.search(q, filters)) : tokens.map(resume)).map((p: Promise<any>) => p.catch((e: Error) => ((failure = e), null))))
+    const pages: any[] = await Promise.all((asks.length ? asks.map(({ q, f }) => c!.search(q, f)) : tokens.map(resume)).map((p: Promise<any>) => p.catch((e: Error) => ((failure = e), null))))
     const lists = pages.map((r) => (r ? toVideos(r.videos).filter((v) => isAired(v, kind) && keep(v)) : []))
     for (let i = 0; i < 40; i++) for (const l of lists) if (l[i] && !seen.has(l[i].id)) (seen.add(l[i].id), out.push(l[i]))
     // Une recherche qui ne ramène plus d'épisode officiel n'est pas poursuivie.

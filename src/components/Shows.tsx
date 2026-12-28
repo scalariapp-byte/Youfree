@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { Aired } from '../lib/aired'
+import { ago, compact } from '../lib/format'
+import { genreText } from '../lib/genres'
 import { DEFAULT_OPTS } from '../lib/searchPlus'
-import { episodeOf, groupShows, inOrder, seasonOf, showKey, showOf } from '../lib/shows'
+import { episodeOf, groupShows, inOrder, newest, seasonOf, showKey, showOf, sortShows, topViews, type Order } from '../lib/shows'
 import { searchPlus, type SearchCursor, type Video } from '../lib/youtube'
 import { ErrorBox } from './ErrorBox'
 import { Skeletons, Thumb, VideoCard, VideoGrid } from './VideoCard'
@@ -18,8 +20,9 @@ function learn(id: string, videos: Video[], full = false) {
 }
 
 /** Une carte par série. */
-export function ShowGrid({ videos, kind, open }: { videos: Video[]; kind: Aired; open: (name: string) => void }) {
-  const shows = groupShows(videos)
+export function ShowGrid({ videos, kind, order, open }: { videos: Video[]; kind: Aired; order: Order; open: (name: string) => void }) {
+  const shows = sortShows(groupShows(videos), order)
+  const why = (l: Video[]) => (order === 'popularity' && topViews(l) ? `${compact(topViews(l))} vues` : order === 'recent' && newest(l) ? ago(newest(l)) : 'Voir les épisodes')
   useEffect(() => shows.forEach((s) => learn(idOf(kind, s.name), s.videos)))
   return (
     <div className="grid">
@@ -30,7 +33,8 @@ export function ShowGrid({ videos, kind, open }: { videos: Video[]; kind: Aired;
             {s.videos.length > 1 && <span className="badge">{s.videos.length} vidéos</span>}
           </span>
           <span className="card-title">{s.name}</span>
-          <span className="card-meta">{s.videos[0].channelTitle} · Voir les épisodes</span>
+          <span className="card-meta">{s.videos[0].channelTitle} · {why(s.videos)}</span>
+          {genreText(kind, s.videos) && <span className="card-meta show-genres">{genreText(kind, s.videos)}</span>}
         </button>
       ))}
     </div>
@@ -77,6 +81,7 @@ export function ShowPage({ kind, name }: { kind: Aired; name: string }) {
   return (
     <div className="page results">
       <h1 className="page-title">{name}</h1>
+      {genreText(kind, videos) && <p className="show-genres">{genreText(kind, videos)}</p>}
       <p className="muted" role="status">
         {count} {numbered ? 'épisode' : 'vidéo'}
         {count > 1 ? 's' : ''}
