@@ -303,7 +303,7 @@ function YtPlaylists() {
         {videos && videos.length > 0 && (
           <VideoGrid>
             {videos.map((v, i) => (
-              <VideoCard key={v.id + i} video={v} subtitle={`${i + 1}. ${v.channelTitle}`} />
+              <VideoCard key={v.id + i} video={v} subtitle={`N° ${i + 1}`} />
             ))}
           </VideoGrid>
         )}

@@ -80,10 +80,12 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, no
           <Link to={`/watch/${video.id}`} className="card-title" title={decode(video.title)}>
             <Tr text={decode(video.title)} />
           </Link>
-          <div className="card-meta">
-            {has('channel') && (video.channelId ? <Link to={`/channel/${video.channelId}`}>{video.channelTitle}</Link> : <span>{video.channelTitle}</span>)}
-            {meta && <span>{has('channel') && ' · '}{meta}</span>}
-          </div>
+          {(has('channel') || meta) && (
+            <div className="card-meta">
+              {has('channel') && (video.channelId ? <Link to={`/channel/${video.channelId}`}>{video.channelTitle}</Link> : <span>{video.channelTitle}</span>)}
+              {meta && <span>{has('channel') && ' · '}{meta}</span>}
+            </div>
+          )}
           {note && has('themes') && <div className="card-meta show-genres">{note}</div>}
         </div>
         <div className="card-actions">
