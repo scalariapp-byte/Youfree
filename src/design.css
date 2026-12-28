@@ -574,3 +574,35 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 }
 .picker .music-search input { background: none; }
 .artist .pl-main { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+
+/* Bibliothèque : tout tient sur un écran, sans défiler. Les Shorts prennent la place qui reste. */
+.lib-home .page-heading { min-height: 0; padding: 10px 14px 10px 16px; margin-bottom: 12px; }
+.lib-home .page-heading svg:not(.icon-btn svg) { display: none; }
+.lib-home .lib-tiles { grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr)); gap: 8px; margin-bottom: 14px; }
+.lib-home .lib-tile { flex-direction: row; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; }
+.lib-home .lib-tile::after { display: none; }
+.lib-home .lib-text { gap: 0; }
+.lib-home .lib-tile .lib-text :is(strong, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-home .lib-tile img.avatar { width: 36px; height: 36px; }
+.lib-home .lib-group { margin-bottom: 12px; }
+.lib-home .lib-group h2 { font-size: 1.1rem; margin: 0 0 6px; }
+.lib-home .lib-resume { flex-basis: 150px; }
+.lib-home .lib-resume strong { font-size: .8rem; font-weight: 550; -webkit-line-clamp: 1; }
+.lib-home .lib-shorts .shorts-row { height: 190px; margin-bottom: 0; }
+.lib-home .lib-shorts .shorts-row > * { height: 100%; width: auto; flex: none; aspect-ratio: 9 / 16; }
+@media (max-width: 860px) {
+  .lib-home .lib-tiles { grid-template-columns: 1fr 1fr; }
+  .lib-home .lib-tile:nth-child(odd):last-child { grid-column: 1 / -1; }
+  .lib-home { display: flex; flex-direction: column; min-height: calc(100dvh - var(--top) - var(--tab) - 50px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .lib-home > * { flex: none; }
+  .lib-home .lib-shorts { flex: 1 1 130px; display: flex; flex-direction: column; margin-bottom: 0; }
+  .lib-home .lib-shorts .shorts-row { flex: 1 1 100px; height: 0; min-height: 100px; max-height: 210px; }
+  /* Vignettes étroites : l'image suffit. */
+  .lib-home .lib-shorts .short-info { display: none; }
+}
+/* Petit écran : la tuile « Shorts vus » remplace leur rangée. */
+@media (max-width: 860px) and (max-height: 759px) {
+  .lib-home .lib-shorts, .lib-home .page-heading p { display: none; }
+  .lib-home .page-heading { padding-block: 4px; align-items: center; }
+  .lib-home .page-heading .icon-btn { align-self: center; }
+}

@@ -57,6 +57,8 @@ export function Library() {
 
   // Vidéos commencées mais pas finies : on reprend là où on s'était arrêté.
   const resume = history.filter((h) => h.position > 20 && (!h.durationSec || h.position < h.durationSec - 20)).slice(0, 12)
+  // Une seule rangée : d'abord ce qui n'est pas fini, puis le reste de l'historique.
+  const recent = [...resume, ...history.filter((h) => !resume.includes(h))].slice(0, 15)
 
   const tiles: Record<Tab, { icon: string; color: string; label: string; count: string; face?: string }> = {
     history: { icon: 'history', color: '#0a84ff', label: 'Historique', count: `${history.length} vidéo${history.length > 1 ? 's' : ''}` },
@@ -182,7 +184,7 @@ export function Library() {
   }
 
   return (
-    <div className="page lib">
+    <div className="page lib lib-home">
       <PageHeading scene="library" title="Bibliothèque" detail="Tes vidéos et tes listes" action={
         <Link to="/settings" className="icon-btn" aria-label="Réglages">
           <Icon name="settings" />
@@ -206,18 +208,22 @@ export function Library() {
         ))}
       </div>
 
-      {resume.length > 0 && (
+      {recent.length > 0 && (
         <section className="lib-group">
-          <h2>Reprendre</h2>
+          <div className="lib-sec">
+            <h2>{resume.length ? 'Reprendre' : 'Vu récemment'}</h2>
+            <button className="link" onClick={() => setOpen('history')}>
+              Tout voir
+            </button>
+          </div>
           <div className="lib-row">
-            {resume.map((h) => (
+            {recent.map((h) => (
               <Link key={h.id} to={`/watch/${h.id}`} className="lib-resume">
                 <span className="lib-thumb">
                   <img src={h.thumbnail || `https://i.ytimg.com/vi/${h.id}/mqdefault.jpg`} alt="" loading="lazy" />
-                  <i style={{ width: `${h.durationSec ? Math.min(100, (h.position / h.durationSec) * 100) : 30}%` }} />
+                  {resume.includes(h) && <i style={{ width: `${h.durationSec ? Math.min(100, (h.position / h.durationSec) * 100) : 30}%` }} />}
                 </span>
                 <strong>{h.title}</strong>
-                <small>{h.channelTitle}</small>
               </Link>
             ))}
           </div>
@@ -225,7 +231,7 @@ export function Library() {
       )}
 
       {seenShorts.length > 0 && (
-        <section className="lib-group">
+        <section className="lib-group lib-shorts">
           <div className="lib-sec">
             <h2>Shorts récents</h2>
             <button className="link" onClick={() => setOpen('shorts')}>
@@ -237,22 +243,6 @@ export function Library() {
               <ShortCard key={v.id} video={v} list={shortList} />
             ))}
           </div>
-        </section>
-      )}
-
-      {history.length > 0 && (
-        <section className="lib-group">
-          <div className="lib-sec">
-            <h2>Vu récemment</h2>
-            <button className="link" onClick={() => setOpen('history')}>
-              Tout voir
-            </button>
-          </div>
-          <VideoGrid>
-            {history.slice(0, 6).map((h) => (
-              <VideoCard key={h.id} video={h} progress={h.position} subtitle={`Vu ${ago(h.watchedAt)}`} onRemove={() => removeFromHistory(h.id)} />
-            ))}
-          </VideoGrid>
         </section>
       )}
       {!history.length && !seenShorts.length && <p className="muted">Ce que tu regardes apparaîtra ici. Tout reste sur ton {DEVICE}.</p>}
