@@ -114,7 +114,7 @@ const DEFAULT_SETTINGS: Settings = {
   interests: [],
   onboarded: false,
   theme: 'dark',
-  accent: '#0a84ff',
+  accent: '#ffb77a',
   density: 'comfort',
   sections: { continue: true, shorts: true, subs: true, popular: true },
   autoNext: false,
@@ -196,7 +196,10 @@ function subscribe(cb: () => void) {
 }
 
 window.addEventListener('storage', (e) => {
-  if (e.key?.startsWith('youfree:')) {
+  if (e.key === null) {
+    cache.clear()
+    listeners.forEach((l) => l())
+  } else if (e.key.startsWith('youfree:')) {
     cache.delete(e.key.slice(8))
     listeners.forEach((l) => l())
   }
@@ -210,7 +213,7 @@ try {
     const raw = localStorage.getItem('youfree:settings')
     if (raw) {
       const st = JSON.parse(raw)
-      if (!st.accent || st.accent === '#19c3ae') st.accent = '#0a84ff'
+      if (!st.accent) st.accent = DEFAULT_SETTINGS.accent
       if (!st.background || st.background === 'halo') st.background = 'plain'
       localStorage.setItem('youfree:settings', JSON.stringify(st))
     }
@@ -219,13 +222,13 @@ try {
   /* ignore */
 }
 export const getSettings = (): Settings => {
-  const s = { ...DEFAULT_SETTINGS, ...read<Partial<Settings>>('settings', {}) }
+  const s = { ...DEFAULT_SETTINGS, ...safeSettings(read<Record<string, unknown>>('settings', {})) }
   // Anciennes versions : l'écran d'accueil enregistrait 0.9 / 1 / 1.15 au lieu d'un pourcentage (texte illisible).
   if (!(s.textScale >= 50)) s.textScale = s.textScale > 0 && s.textScale < 5 ? Math.round(s.textScale * 100) : 100
+  if (s.textScale < 50 || s.textScale > 200) s.textScale = DEFAULT_SETTINGS.textScale
+  if (s.speed < 0.25 || s.speed > 4) s.speed = DEFAULT_SETTINGS.speed
   return s
 }
-let settingsSnapshot = getSettings()
-subscribe(() => (settingsSnapshot = getSettings()))
 export const saveSettings = (patch: Partial<Settings>) => write('settings', { ...getSettings(), ...patch })
 export const useSettings = () => useSyncExternalStore(subscribe, () => settingsSnapshot)
 
@@ -434,7 +437,7 @@ export const picksOf = (v: unknown): SocialPick[] =>
 function safeSettings(raw: Record<string, unknown>): Partial<Settings> {
   const out: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(raw)) {
-    if (k in DEFAULT_SETTINGS) {
+    if (Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, k)) {
       if (sameShape(v, DEFAULT_SETTINGS[k as keyof Settings])) out[k] = v
     } else if (k === 'sbCategories') {
       if (strings(v)) out[k] = v
@@ -474,4 +477,7 @@ export function importAll(json: string) {
   }
 }
 
+// Initialiser après les validateurs utilisés par getSettings.
+let settingsSnapshot = getSettings()
+subscribe(() => (settingsSnapshot = getSettings()))
 export const onStorageChange = subscribe

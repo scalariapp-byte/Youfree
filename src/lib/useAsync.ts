@@ -18,7 +18,7 @@ function load(key: string) {
     const raw = localStorage.getItem(LS + key)
     if (raw) {
       const v = JSON.parse(raw)
-      if (!v || Date.now() - v.at > WEEK) return undefined
+      if (!v || !Number.isFinite(v.at) || !('data' in v) || Date.now() - v.at > WEEK) return undefined
       // « Page suivante » d'une ouverture précédente : ce repère ne vaut plus rien.
       if (v.at < BOOT && v.data && typeof v.data === 'object' && 'next' in v.data) delete v.data.next
       mem.set(key, v)
@@ -48,20 +48,32 @@ function store(key: string, data: unknown) {
     }
     localStorage.setItem(LS + key, JSON.stringify(v))
   } catch {
-    // Stockage plein : on vide l'ancien cache.
+    clearStored('')
+  }
+}
+
+function clearStored(prefix: string) {
+  try {
     Object.keys(localStorage)
-      .filter((k) => k.startsWith(LS))
+      .filter((k) => k.startsWith(LS + prefix))
       .forEach((k) => localStorage.removeItem(k))
+  } catch {
+    // Le cache en mémoire reste utilisable même sans accès au stockage.
   }
 }
 
 export function fetchCached<T>(key: string, fn: () => Promise<T>): Promise<T> {
-  if (!pending.has(key)) {
-    const p = fn().then((d) => (store(key, d), d))
-    pending.set(key, p)
-    p.finally(() => pending.delete(key)).catch(() => {})
-  }
-  return pending.get(key) as Promise<T>
+  const current = pending.get(key)
+  if (current) return current as Promise<T>
+  // Une réponse en vol ne doit ni remplir un cache invalidé ni retirer sa remplaçante.
+  const request: Promise<T> = Promise.resolve().then(fn).then((data) => {
+    if (pending.get(key) === request) store(key, data)
+    return data
+  }).finally(() => {
+    if (pending.get(key) === request) pending.delete(key)
+  })
+  pending.set(key, request)
+  return request
 }
 
 /** Précharge une donnée (ex. au toucher d'une vignette) pour que la page s'ouvre instantanément. */
@@ -75,15 +87,15 @@ export function seedCache(key: string, data: unknown) {
 }
 /** À relire à la prochaine lecture (l'ancien reste affiché en attendant). */
 export function expire(key: string) {
+  pending.delete(key)
   const c = load(key)
   if (c) mem.set(key, { ...c, at: 0 })
 }
 /** Contenu supprimé : ne doit plus réapparaître. */
 export function forget(prefix: string) {
   for (const k of [...mem.keys()]) if (k.startsWith(prefix)) mem.delete(k)
-  Object.keys(localStorage)
-    .filter((k) => k.startsWith(LS + prefix))
-    .forEach((k) => localStorage.removeItem(k))
+  for (const k of pending.keys()) if (k.startsWith(prefix)) pending.delete(k)
+  clearStored(prefix)
 }
 
 export function useAsync<T>(fn: () => Promise<T>, deps: DependencyList, key?: string) {
@@ -95,7 +107,7 @@ export function useAsync<T>(fn: () => Promise<T>, deps: DependencyList, key?: st
     if (cached) setState({ data: cached.data as T, loading: false, key })
     else setState((s) => ({ data: key ? undefined : s.data, loading: true, key }))
     if (cached && isFresh(cached.at)) return
-    ;(key ? fetchCached(key, fn) : fn()).then(
+    ;(key ? fetchCached(key, fn) : Promise.resolve().then(fn)).then(
       (data) => alive && setState({ data, loading: false, key }),
       (error) => alive && setState(cached ? { data: cached.data as T, old: error, loading: false, key } : { error, loading: false, key }),
     )

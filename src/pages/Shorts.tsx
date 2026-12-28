@@ -1,3 +1,4 @@
+import { ShortThumbnail } from '../components/ShortThumbnail'
 // Lecteur Shorts vertical : on fait défiler d'un Short à l'autre, seul le Short
 // visible charge un lecteur (économie de données et de batterie).
 import { useZone } from '../lib/layout'
@@ -43,7 +44,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
         {active || near ? (
           <Player id={v.id} loop bare paused={!active} />
         ) : (
-          <img src={v.thumbnail || undefined} alt="" loading="lazy" onError={(e) => (e.currentTarget.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`)} />
+          <ShortThumbnail id={v.id} thumbnail={v.thumbnail} />
         )}
       </div>
       <div className={`short-overlay ${shortsSide === 'left' ? 'left' : ''}`}>
@@ -256,8 +257,9 @@ export function Shorts() {
   const load = async (token?: string) => {
     if (q) {
       // Recherche : uniquement des Shorts, filtres appliqués, résultats sans fin.
+      const generation = gen.current
       const r = await searchPlus(q, sopts, token ? scursor.current : undefined)
-      scursor.current = r.cursor
+      if (generation === gen.current) scursor.current = r.cursor
       return { videos: r.videos, next: r.cursor ? 'more' : undefined }
     }
     if (!interests.length) return getShorts(cat, token)
@@ -294,7 +296,10 @@ export function Shorts() {
     loading.current = false
     setError(null)
     setBusy(true)
-    if (q) (setItems([]), setNext(undefined))
+    scursor.current = undefined
+    setItems([])
+    setNext(undefined)
+    setActive(null)
     ;(async () => {
       let first: Video[] = []
       try {
@@ -305,6 +310,7 @@ export function Shorts() {
           first = await getVideos([startId]).catch(() => [])
           if (!first.length) first = [{ id: startId, title: '', description: '', channelId: '', channelTitle: '', publishedAt: '', thumbnail: `https://i.ytimg.com/vi/${startId}/hqdefault.jpg`, durationSec: 0, views: 0, likes: 0, categoryId: '', live: false, isShort: true }]
         }
+        if (!alive) return
         const r = await load()
         if (!alive) return
         const seen = new Set(first.map((x) => x.id))
@@ -332,7 +338,7 @@ export function Shorts() {
     loading.current = true
     const g = gen.current
     try {
-      // Rien de neuf : 3 essais au plus, puis on attend le prochain défilement (les demandes s'enchaînaient sans fin).
+      // Rien de neuf : 3 essais au plus, puis on arrête la pagination (les demandes s'enchaînaient sans fin).
       let token: string | undefined = next
       for (let n = 0; n < 3 && token; n++) {
         const r: { videos: Video[]; next?: string } = await load(token)
@@ -340,7 +346,10 @@ export function Shorts() {
         token = r.next
         const ids = new Set(itemsRef.current.map((x) => x.id))
         const fresh = r.videos.filter((x) => !ids.has(x.id) && ids.add(x.id))
-        if (!fresh.length) continue
+        if (!fresh.length) {
+          if (n === 2) token = undefined // Éviter une boucle de requêtes sans nouveau résultat.
+          continue
+        }
         setItems((old) => [...old, ...fresh.filter((x) => !old.some((y) => y.id === x.id))])
         break
       }
@@ -354,16 +363,17 @@ export function Shorts() {
   // Le Short visible à plus de 60 % devient actif.
   useEffect(() => {
     const root = feed.current
-    if (!root) return
+    if (grid || !root) return
     const io = new IntersectionObserver(
-      (entries) => entries.forEach((e) => e.isIntersecting && setActive((e.target as HTMLElement).dataset.id ?? null)),
+      (entries) => entries.forEach((e) => e.intersectionRatio >= 0.6 && setActive((e.target as HTMLElement).dataset.id ?? null)),
       { root, threshold: 0.6 },
     )
     root.querySelectorAll('.short-slide').forEach((el) => io.observe(el))
     return () => io.disconnect()
-  }, [items, blocked])
+  }, [items, blocked, grid])
 
   useEffect(() => {
+    if (grid || busy || error) return
     if (active) markSeen(active)
     // Historique des Shorts (Bibliothèque) : enregistré après 2 s de visionnage.
     const cur = items.find((x) => x.id === active)
@@ -373,7 +383,7 @@ export function Shorts() {
     // Précharge les flux des deux Shorts suivants : le défilement est instantané.
     if (canUseLocal() && !isSlow()) items.slice(i + 1, i + 3).forEach((x) => getStreams(x.id).catch(() => {}))
     return () => clearTimeout(rec || undefined)
-  }, [active, items, loadMore])
+  }, [active, items, loadMore, grid, busy, error])
 
   return (
     <div className="shorts-page">
@@ -429,7 +439,7 @@ export function Shorts() {
       ) : (
         grid ? (
           <div className="shorts-results">
-            {items.length === 0 && (busy || next ? <span className="spinner" /> : <p className="muted">Aucun Short trouvé pour cette recherche.</p>)}
+            {applyFilters(items).length === 0 && (busy || next ? <span className="spinner" /> : <p className="muted">Aucun Short trouvé pour cette recherche.</p>)}
             {applyFilters(items).map((v, i, list) => (
               <button
                 key={v.id}
@@ -441,12 +451,12 @@ export function Shorts() {
                   feed.current?.scrollTo({ top: 0 })
                 }}
               >
-                <img src={v.thumbnail || undefined} alt="" loading="lazy" onError={(e) => (e.currentTarget.src = `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`)} />
+                <ShortThumbnail id={v.id} thumbnail={v.thumbnail} />
                 <span className="short-info">
                   <span className="short-title">
                     <Tr text={decode(v.title)} />
                   </span>
-                  {v.views > 0 && <small>{compact(v.views)} vues</small>}
+                  {v.views > 0 && <small>{compact(v.views)} {v.views === 1 ? "vue" : "vues"}</small>}
                 </span>
               </button>
             ))}

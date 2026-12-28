@@ -47,7 +47,7 @@ function useStream(q: string, opts: SearchOpts | null) {
     cachedSearch(q, opts).then(
       (r) => {
         if (g !== gen.current) return
-        setItems(r.videos)
+        setItems([...new Map(r.videos.map((v) => [v.id, v])).values()])
         cur.current = r.cursor
         setDone(!r.cursor)
         prefetch(g)
@@ -66,7 +66,11 @@ function useStream(q: string, opts: SearchOpts | null) {
     if (g !== gen.current) return
     setItems((old) => {
       const ids = new Set(old.map((v) => v.id))
-      return [...old, ...r.videos.filter((v) => !ids.has(v.id))]
+      return [...old, ...r.videos.filter((v) => {
+        if (ids.has(v.id)) return false
+        ids.add(v.id)
+        return true
+      })]
     })
     cur.current = r.cursor
     setDone(!r.cursor)
@@ -151,7 +155,8 @@ export function Search() {
   const loading = !error && !done && items.length === 0 && shelf.length === 0
 
   return (
-    <div className="page">
+    <div className="page results">
+      <h1 className="page-title">{q ? <>Résultats pour <em>« {q} »</em></> : 'Recherche'}</h1>
       <div className="chips">
         {sz.keys.map((k) => (
           <Fragment key={k}>
@@ -229,7 +234,7 @@ export function Search() {
             </p>
           )}
           {done && items.length > 0 && <p className="muted end-note">Fin des résultats.</p>}
-          <Infinite hasMore={!done} onMore={more} />
+          <Infinite key={JSON.stringify([q, opts])} hasMore={!done} onMore={more} />
         </>
       )}
     </div>

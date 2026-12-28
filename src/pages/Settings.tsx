@@ -78,7 +78,7 @@ function parseTakeout(csv: string) {
 }
 
 // Couleurs d'accentuation de macOS (+ l'ancien turquoise).
-const ACCENTS = ['#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#8e8e93', '#19c3ae']
+const ACCENTS = ['#ffb77a', '#0a84ff', '#bf5af2', '#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#8e8e93', '#19c3ae']
 
 function BlockedSection() {
   const list = useBlocked().filter((c) => !c.id.startsWith('topic:'))
@@ -151,7 +151,7 @@ const Toggle = ({ on, set, label, hint }: { on: boolean; set: (v: boolean) => vo
       <strong>{label}</strong>
       {hint && <small>{hint}</small>}
     </span>
-    <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+    <button role="switch" aria-checked={on} className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
   </div>
 )
 
@@ -175,19 +175,19 @@ const TAB_LIST: [string, string][] = [
 ]
 
 /** Écran principal : une grille de tuiles, tout visible sans défiler. */
-const TILES: [Pane, string, string][] = [
-  ['quick', 'check', 'L’essentiel'],
-  ['interests', 'like', 'Mes goûts'],
-  ['content', 'block', 'Filtres et langue'],
-  ['shorts', 'shorts', 'Shorts'],
-  ['play', 'play', 'Vidéos'],
-  ['music', 'music', 'Musique'],
-  ['look', 'moon', 'Apparence'],
-  ['home', 'home', 'Personnaliser'],
-  ['notifs', 'bell', 'Notifications'],
-  ['data', 'download', 'Mes données'],
-  ['help', 'chart', 'Aide et MAJ'],
-  ['reset', 'refresh', 'Réinitialiser'],
+const TILES: [Pane, string, string, string][] = [
+  ['quick', 'check', 'L’essentiel', 'Options rapides'],
+  ['interests', 'like', 'Mes goûts', 'Thèmes à suivre'],
+  ['content', 'block', 'Filtres et langue', 'Contenu et langues'],
+  ['shorts', 'shorts', 'Shorts', 'Gestes et lecture'],
+  ['play', 'play', 'Vidéos', 'Qualité et vitesse'],
+  ['music', 'music', 'Musique', 'Audio et fichiers'],
+  ['look', 'moon', 'Apparence', 'Thème et texte'],
+  ['home', 'home', 'Personnaliser', 'Accueil et onglets'],
+  ['notifs', 'bell', 'Notifications', 'Alertes des chaînes'],
+  ['data', 'download', 'Mes données', 'Sauvegarde et import'],
+  ['help', 'chart', 'Aide et MAJ', 'Diagnostic et version'],
+  ['reset', 'refresh', 'Réinitialiser', 'Valeurs par défaut'],
 ]
 
 const SECTION_LABELS: Record<string, string> = { continue: 'Reprendre', shorts: 'Shorts', subs: 'Nouveautés des abonnements', popular: 'Pour toi / Populaire' }
@@ -339,7 +339,7 @@ export function Settings() {
         </div>
         <label className="ms-search">
           <Icon name="search" size={16} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher" enterKeyHint="search" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Chercher un réglage" aria-label="Chercher un réglage" enterKeyHint="search" />
           {q && (
             <button onClick={() => setQ('')} aria-label="Effacer">
               <Icon name="close" size={14} />
@@ -358,12 +358,12 @@ export function Settings() {
         )}
         {!nq && (
           <div className="ms-tiles">
-            {TILES.map(([k, icon, label]) => (
+            {TILES.map(([k, icon, label, detail]) => (
               <button key={k} className={`ms-tile ${pane === k ? 'on' : ''}`} onClick={() => setPane(k)}>
-                <span className="ms-ico" style={{ background: COLORS[k as string] }}>
+                <span className="ms-ico" style={{ ['--category' as string]: COLORS[k as string] }}>
                   <Icon name={icon} size={18} />
                 </span>
-                <span>{label}</span>
+                <span>{label}<small>{detail}</small></span>
               </button>
             ))}
           </div>
@@ -374,14 +374,14 @@ export function Settings() {
             <div className="ms-list">
               {quickShown.map(([icon, color, label, on, set, hint]) => (
                 <div key={label} className="ms-row">
-                  <span className="ms-ico" style={{ background: color }}>
+                  <span className="ms-ico" style={{ ['--category' as string]: color }}>
                     <Icon name={icon} size={16} />
                   </span>
                   <span className="sm-text">
                     <strong>{label}</strong>
                     {hint && <small>{hint}</small>}
                   </span>
-                  <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+                  <button role="switch" aria-checked={on} className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
                 </div>
               ))}
             </div>
@@ -393,7 +393,7 @@ export function Settings() {
             <div className="ms-list">
               {items.map(([k, icon, label, hint]) => (
                 <button key={k} className={`ms-row ${pane === k ? 'on' : ''}`} onClick={() => setPane(k)}>
-                  <span className="ms-ico" style={{ background: COLORS[k as string] }}>
+                  <span className="ms-ico" style={{ ['--category' as string]: COLORS[k as string] }}>
                     <Icon name={icon} size={16} />
                   </span>
                   <span className="sm-text">
@@ -436,14 +436,14 @@ export function Settings() {
             <div className="ms-list">
               {quick.filter((t) => qz.has(QUICK_KEYS[t[2]] ?? '')).map(([icon, color, label, on, set, hint]) => (
                 <div key={label} className="ms-row">
-                  <span className="ms-ico" style={{ background: color }}>
+                  <span className="ms-ico" style={{ ['--category' as string]: color }}>
                     <Icon name={icon} size={16} />
                   </span>
                   <span className="sm-text">
                     <strong>{label}</strong>
                     {hint && <small>{hint}</small>}
                   </span>
-                  <button className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
+                  <button role="switch" aria-checked={on} className={`switch ${on ? 'on' : ''}`} onClick={() => set(!on)} aria-label={label} />
                 </div>
               ))}
             </div>

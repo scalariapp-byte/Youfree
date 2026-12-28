@@ -103,7 +103,8 @@ export function Home() {
 
   const feed = useAsync(() => (all.length ? getSubscriptionFeed(all) : Promise.resolve([])), [key, blocked.length], `feed:${key}`)
   const mix = !cat && settings.interests.length > 0
-  const popular = useAsync(() => (cat ? getTrending(cat) : personal(mine, mix ? settings.interests : [])), [cat, mine, settings.region, blocked.length, settings.interests.join('.')], `pop:${settings.lang}:${settings.region}:${mine}:${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
+  const [attempt, retry] = useState(0)
+  const popular = useAsync(() => (cat ? getTrending(cat) : personal(mine, mix ? settings.interests : [])), [attempt, cat, mine, settings.region, blocked.length, settings.interests.join('.')], `pop:${settings.lang}:${settings.region}:${mine}:${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
   const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(settings.interests, 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
 
 
@@ -165,10 +166,10 @@ export function Home() {
       ),
     popular: (cat || settings.sections.popular) && <section key="p">
         <div className="section-head">
-          <h2>{cat ? (INTERESTS.find((i) => i.key === cat)?.label ?? 'Ce thème') : mix ? 'Pour toi' : 'Populaire en ce moment'}</h2>
+          <h2>{cat ? (INTERESTS.find((i) => i.key === cat)?.label ?? 'Ce thème') : mix ? 'Tes recommandations' : 'Populaire en ce moment'}</h2>
           <Link to="/trending">Explorer</Link>
         </div>
-        {popular.error && !pop.videos.length ? <ErrorBox error={popular.error} /> : !pop.videos.length ? (popular.loading ? <Skeletons n={8} /> : <Empty>Aucune vidéo avec tes filtres et tes centres d’intérêt.</Empty>) : (
+        {popular.error && !pop.videos.length ? <ErrorBox error={popular.error} onRetry={() => retry((n) => n + 1)} /> : !pop.videos.length ? (popular.loading ? <Skeletons n={8} /> : <Empty>Aucune vidéo avec tes filtres et tes centres d’intérêt.</Empty>) : (
           <VideoGrid>
             {pop.videos.map((v) => (
               <VideoCard key={v.id} video={v} />
@@ -181,16 +182,25 @@ export function Home() {
   const shown = order.map((k) => blocks[k]).filter(Boolean)
   return (
     <div className="page home">
+      <header className="discovery">
+        <h1>À la une</h1>
+        <Link to="/trending"><Icon name="trend" size={18} /> Tendances</Link>
+      </header>
+      <nav className="shortcuts" aria-label="Accès rapide">
+        <Link to="/library?tab=history"><Icon name="history" size={19} /> Historique</Link>
+        <Link to="/library?tab=later"><Icon name="clock" size={19} /> Plus tard</Link>
+        <Link to="/library?tab=playlists"><Icon name="music" size={19} /> Playlists</Link>
+      </nav>
       <NetSwitch at="youtube" />
       {settings.interests.length > 0 && (
         <div className="chips home-chips">
-          <button className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>
+          <button aria-pressed={!cat} className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>
             Tout
           </button>
           {settings.interests.slice(0, 20).map((k) => {
             const i = INTERESTS.find((x) => x.key === k)
             return i ? (
-              <button key={k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => setCat(cat === k ? undefined : k)}>
+              <button key={k} aria-pressed={cat === k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => setCat(cat === k ? undefined : k)}>
                 {i.label}
               </button>
             ) : null

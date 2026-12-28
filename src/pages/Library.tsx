@@ -1,4 +1,5 @@
 import { DEVICE } from '../lib/nativeFetch'
+import { PageHeading } from '../components/PageHeading'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ShortCard, VideoCard, VideoGrid } from '../components/VideoCard'
@@ -182,12 +183,11 @@ export function Library() {
 
   return (
     <div className="page lib">
-      <div className="lib-head">
-        <h1 className="page-title">Bibliothèque</h1>
+      <PageHeading scene="library" title="Bibliothèque" detail="Tes vidéos et tes listes" action={
         <Link to="/settings" className="icon-btn" aria-label="Réglages">
           <Icon name="settings" />
         </Link>
-      </div>
+      } />
       <div className="lib-tiles">
         {order.map((k) => (
           <button key={k} className="lib-tile" onClick={() => setOpen(k)}>

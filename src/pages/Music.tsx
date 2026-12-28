@@ -1,3 +1,4 @@
+import { PageHeading } from '../components/PageHeading'
 import { useZone } from '../lib/layout'
 import { Fragment, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -244,10 +245,10 @@ export function Music() {
   const shelves = [...(home.data ?? []), ...(explore.data ?? [])].map((s) => ({ ...s, items: filterTracks(s.items) })).filter((s) => s.items.length)
   return (
     <div className="page music">
-      <h1 className="page-title">Musique</h1>
+      <PageHeading scene="music" title="Musique" detail={lists.length + (lists.length === 1 ? " playlist" : " playlists")} />
       <form className="music-search" onSubmit={(e) => (e.preventDefault(), setQ((e.currentTarget.elements[0] as HTMLInputElement).value.trim()))}>
         <Icon name="search" size={18} />
-        <input placeholder="Titres, artistes, albums…" enterKeyHint="search" />
+        <input aria-label="Rechercher de la musique" placeholder="Titres, artistes, albums…" enterKeyHint="search" />
       </form>
       <ImportSheet open={imp} onClose={() => setImp(false)} />
       <AddToPlaylist track={adding} open={!!adding} onClose={() => setAdding(null)} />
@@ -335,7 +336,7 @@ export function Music() {
             <div className="album-row">
               {s.items.map((t, i) => (
                 <div key={t.id + i} className="album">
-                  <button className="album-play" onClick={() => playTracks(s.items, i)}>
+                  <button className="album-play" aria-label={`Lire ${t.title}`} onClick={() => playTracks(s.items, i)}>
                     <img src={t.thumbnail || undefined} alt="" loading="lazy" />
                   </button>
                   <strong>{t.title}</strong>

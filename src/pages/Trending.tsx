@@ -1,3 +1,4 @@
+import { PageHeading } from '../components/PageHeading'
 import { VideoCard, VideoGrid, Skeletons, ShortsShelf } from '../components/VideoCard'
 import { ErrorBox } from '../components/ErrorBox'
 import { Infinite } from '../components/Infinite'
@@ -20,7 +21,7 @@ export function Trending() {
 
   return (
     <div className="page">
-      <h1 className="page-title">Tendances</h1>
+      <PageHeading scene="trending" title="Tendances" detail="Les vidéos de la semaine" />
       {res.error ? (
         <ErrorBox error={res.error} />
       ) : !res.data ? (
@@ -33,7 +34,7 @@ export function Trending() {
               <VideoCard key={v.id} video={v} />
             ))}
           </VideoGrid>
-          <Infinite hasMore={!!next} onMore={more} />
+          <Infinite key={settings.lang + settings.region} hasMore={!!next} onMore={more} />
         </>
       )}
     </div>

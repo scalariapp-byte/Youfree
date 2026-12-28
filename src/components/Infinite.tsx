@@ -3,37 +3,41 @@ import { useEffect, useRef, useState } from 'react'
 /** Charge la suite automatiquement quand on approche du bas de la liste. */
 export function Infinite({ hasMore, onMore }: { hasMore: boolean; onMore: () => Promise<unknown> }) {
   const ref = useRef<HTMLDivElement>(null)
-  const busy = useRef(false)
   const [error, setError] = useState(false)
   const more = useRef(onMore)
   more.current = onMore
   useEffect(() => {
     const el = ref.current
-    if (!el || !hasMore) return
+    if (!el || !hasMore || error) return
+    let active = true
+    let busy = false
     const io = new IntersectionObserver(
       ([e]) => {
-        if (!e.isIntersecting || busy.current) return
-        busy.current = true
+        if (!active || !e.isIntersecting || busy) return
+        busy = true
         more
           .current()
           .then(
             () => {
-              busy.current = false
-              setError(false)
+              if (!active) return
               // Toujours visible après le chargement (peu de résultats) : on relance l'observation.
               requestAnimationFrame(() => {
-                if (!el.isConnected) return
+                if (!active || !el.isConnected) return
+                busy = false
                 io.unobserve(el)
                 io.observe(el)
               })
             },
-            () => ((busy.current = false), setError(true)),
+            () => { if (active) setError(true) },
           )
       },
       { rootMargin: '1200px 0px' },
     )
     io.observe(el)
-    return () => io.disconnect()
+    return () => {
+      active = false
+      io.disconnect()
+    }
   }, [hasMore, error])
   if (!hasMore) return null
   return (

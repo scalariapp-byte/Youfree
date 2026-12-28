@@ -39,7 +39,7 @@ export function useTheme() {
     const st = document.documentElement.style
     st.setProperty('--accent', accent)
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(accent.slice(i, i + 2), 16))
-    st.setProperty('--accent-text', 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#03201c' : '#ffffff')
+    st.setProperty('--accent-text', 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#191322' : '#ffffff')
     document.documentElement.dataset.density = density
   }, [accent, density])
   useEffect(() => {
@@ -49,7 +49,7 @@ export function useTheme() {
     const mq = matchMedia('(prefers-color-scheme: dark)')
     const bar = () => {
       const dark = theme === 'dark' || (theme === 'system' && mq.matches)
-      document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#111113' : '#fbfaf8')
+      document.querySelector('meta[name=theme-color]')?.setAttribute('content', theme === 'oled' ? '#000000' : dark ? '#101019' : '#faf8f4')
     }
     bar()
     mq.addEventListener('change', bar)
@@ -60,7 +60,8 @@ export function useTheme() {
 const RECENT = 'youfree:recentSearches'
 const getRecent = (): string[] => {
   try {
-    return JSON.parse(localStorage.getItem(RECENT) || '[]')
+    const entries = JSON.parse(localStorage.getItem(RECENT) || '[]')
+    return Array.isArray(entries) ? entries.filter((v): v is string => typeof v === 'string' && !!v.trim()).slice(0, 12) : []
   } catch {
     return []
   }
@@ -92,7 +93,8 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   // Suggestions pendant la frappe (anti-rebond 120 ms).
   useEffect(() => {
     setSel(-1)
-    if (!q.trim()) return setSugg([])
+    setSugg([])
+    if (!q.trim()) return
     let ok = true // réponse arrivée après une autre frappe : ignorée
     const t = setTimeout(() => suggest(q).then((l) => ok && setSugg([...new Set(l)]), () => ok && setSugg([])), 120)
     // Recherche lancée en avance : à la validation, les résultats sont déjà là.
@@ -117,7 +119,7 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   const list = q.trim() ? [...getRecent().filter((r) => r.toLowerCase().startsWith(q.toLowerCase()) && r !== q).slice(0, 3), ...sugg.filter((x) => x !== q)].slice(0, 10) : getRecent()
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    go(sel >= 0 ? list[sel] : q)
+    go(list[sel] ?? q)
   }
   return (
     <form className="search" onSubmit={submit} role="search">
@@ -195,7 +197,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const asked = pathname === '/search' ? (new URLSearchParams(search).get('q') ?? '') : ''
   const immersive = pathname.startsWith('/shorts')
   const { tabs } = useSettings()
-  const nav = [NAV[0], ...tabs.map((t) => NAV.find((n) => n.to === t)).filter((n): n is (typeof NAV)[number] => !!n && n.to !== '/')].filter((n) => showShorts || n.to !== '/shorts')
+  const nav = [NAV[0], ...[...new Set(tabs)].map((t) => NAV.find((n) => n.to === t)).filter((n): n is (typeof NAV)[number] => !!n && n.to !== '/')].filter((n) => showShorts || n.to !== '/shorts')
 
   useEffect(() => setSearching(false), [pathname])
   // Onglet choisi au démarrage.
@@ -219,6 +221,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </>
         ) : (
           <>
+            <Logo />
             <button className="search-fake mobile-only" onClick={() => setSearching(true)} aria-label="Rechercher">
               <Icon name="search" size={17} />
               <span className={asked ? 'asked' : ''}>{asked || 'Rechercher'}</span>
@@ -233,9 +236,9 @@ export function Layout({ children }: { children: ReactNode }) {
         )}
       </header>
 
-      <nav className="sidebar">
+      <nav aria-label="Navigation principale" className="sidebar">
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} viewTransition>
+          <NavLink aria-label={n.label} key={n.to} to={n.to} end={n.end} viewTransition>
             <Icon name={n.icon} /> <span>{n.label}</span>
           </NavLink>
         ))}
@@ -271,9 +274,9 @@ export function Layout({ children }: { children: ReactNode }) {
       {canTele && <TeleSheet />}
       <ShareSheet />
       <Toast />
-      <nav className="tabbar dock">
+      <nav aria-label="Onglets" className="tabbar dock">
         {nav.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} viewTransition>
+          <NavLink aria-label={n.label} key={n.to} to={n.to} end={n.end} viewTransition>
             <Icon name={n.icon} size={24} />
             <span>{n.label}</span>
           </NavLink>
