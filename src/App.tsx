@@ -11,6 +11,7 @@ import { isAvailable } from './lib/youtube'
 const Watch = lazy(() => import('./pages/Watch').then((m) => ({ default: m.Watch })))
 const Shorts = lazy(() => import('./pages/Shorts').then((m) => ({ default: m.Shorts })))
 const Search = lazy(() => import('./pages/Search').then((m) => ({ default: m.Search })))
+const Catalog = lazy(() => import('./pages/Catalog').then((m) => ({ default: m.Catalog })))
 const Trending = lazy(() => import('./pages/Trending').then((m) => ({ default: m.Trending })))
 const Channel = lazy(() => import('./pages/Channel').then((m) => ({ default: m.Channel })))
 const Subscriptions = lazy(() => import('./pages/Subscriptions').then((m) => ({ default: m.Subscriptions })))
@@ -48,6 +49,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/shorts" element={<Shorts />} />
+            <Route path="/films" element={<Catalog />} />
             <Route path="/trending" element={<Trending />} />
             <Route path="/search" element={<Search />} />
             <Route path="/watch/:id" element={<WatchPage />} />
