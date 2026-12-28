@@ -44,6 +44,8 @@ export interface Settings {
   hideHate?: boolean
   /** Masquer la politique, la propagande et le complotisme. */
   hidePolitics?: boolean
+  /** Réseau hors de la barre, et l'endroit qui l'ouvre. */
+  discreet?: { net: string; at: 'all' | 'title' | 'tab' }
   /** Garder mes recherches récentes (oui si absent). */
   saveSearches?: boolean
   /** Masquer les vidéos pour enfants (histoires Minecraft pour petits, brainrot, jouets, comptines…). */
@@ -450,6 +452,9 @@ function safeSettings(raw: Record<string, unknown>): Partial<Settings> {
       if (c?.id) out[k] = c
     } else if (k === 'socialPicks') {
       if (v && typeof v === 'object') out[k] = Object.fromEntries(['tiktok', 'instagram', 'facebook'].map((n) => [n, picksOf((v as Record<string, unknown>)[n])]))
+    } else if (k === 'discreet') {
+      const d = v as Settings['discreet']
+      if (d && ['all', 'title', 'tab'].includes(d.at) && /^[a-z]{1,20}$/.test(str(d.net))) out[k] = { net: d.net, at: d.at }
     } else if (k === 'layout') {
       if (v && typeof v === 'object' && Object.values(v).every((z) => z && typeof z === 'object' && [z.order, z.hidden].every((l) => l === undefined || strings(l)))) out[k] = v
     } else if (typeof v === 'boolean') out[k] = v

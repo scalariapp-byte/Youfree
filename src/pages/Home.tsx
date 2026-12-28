@@ -167,7 +167,7 @@ export function Home() {
       ),
     popular: (cat || settings.sections.popular) && <section key="p">
         <div className="section-head">
-          <h2>{cat ? (INTERESTS.find((i) => i.key === cat)?.label ?? 'Ce thème') : mix ? 'Tes recommandations' : 'Populaire en ce moment'}</h2>
+          <h2 data-spot="title">{cat ? (INTERESTS.find((i) => i.key === cat)?.label ?? 'Ce thème') : mix ? 'Tes recommandations' : 'Populaire en ce moment'}</h2>
           <Link to="/trending">Explorer</Link>
         </div>
         {popular.error && !pop.videos.length ? <ErrorBox error={popular.error} onRetry={() => retry((n) => n + 1)} /> : !pop.videos.length ? (popular.loading ? <Skeletons n={8} /> : <Empty>Aucune vidéo avec tes filtres et tes centres d’intérêt.</Empty>) : (
@@ -185,7 +185,7 @@ export function Home() {
     <div className="page home">
       {settings.interests.length > 0 && (
         <div className="chips home-chips">
-          <button aria-pressed={!cat} className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>
+          <button data-spot="all" aria-pressed={!cat} className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>
             Tout
           </button>
           {settings.interests.slice(0, 20).map((k) => {

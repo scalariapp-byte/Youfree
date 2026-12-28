@@ -529,3 +529,4 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .so-guest { display: flex; flex: none; }
 .so-guest > :first-child { flex: 1; min-width: 0; }
 .so-guest > :last-child { flex: none; width: auto; font-weight: 700; }
+.ms-tile { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }

@@ -19,6 +19,7 @@ import { GooglePane } from '../components/GoogleAccount'
 import { useAccount } from '../lib/google'
 import { DragList } from '../components/DragList'
 import { ZoneEditor } from '../components/ZoneEditor'
+import { DiscreetSheet, useHold } from '../components/Discreet'
 import { SB_CATEGORIES, SB_DEFAULT } from '../lib/extras'
 import { RobotCheck } from '../components/RobotCheck'
 import { ZONES, useZone, type Zone } from '../lib/layout'
@@ -231,6 +232,8 @@ export function Settings() {
   const loc = useLocation()
   const pane = (params.get('pane') as Pane) || null
   const [q, setQ] = useState('')
+  const [discreet, setDiscreet] = useState(false)
+  const hold = useHold(10_000, () => (navigator.vibrate?.(30), setDiscreet(true)))
   // Chaque fenêtre de réglage est une page : le geste/bouton « retour » d'Android y revient.
   const setPane = (k: Pane) => {
     if (k) setParams({ pane: k }, { state: { pushed: true } })
@@ -331,6 +334,7 @@ export function Settings() {
 
   return (
     <div className={`page settings mac-settings ${pane ? 'has-pane' : ''}`}>
+      <DiscreetSheet open={discreet} onClose={() => setDiscreet(false)} />
       <aside className="ms-side">
         <div className="ms-title">
           <button className="ms-home-back" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} aria-label="Retour">
@@ -360,7 +364,7 @@ export function Settings() {
         {!nq && (
           <div className="ms-tiles">
             {TILES.map(([k, icon, label, detail]) => (
-              <button key={k} className={`ms-tile ${pane === k ? 'on' : ''}`} onClick={() => setPane(k)}>
+              <button key={k} className={`ms-tile ${pane === k ? 'on' : ''}`} {...(k === 'home' ? hold.on : {})} onClick={() => (k === 'home' && hold.held.current ? (hold.held.current = false) : setPane(k))}>
                 <span className="ms-ico" style={{ ['--category' as string]: COLORS[k as string] }}>
                   <Icon name={icon} size={18} />
                 </span>
@@ -524,7 +528,7 @@ export function Settings() {
               <label>Taille des vignettes</label>
               <Choice value={s.density} set={(v) => saveSettings({ density: v })} options={[['comfort', 'Grandes'], ['compact', 'Compactes']]} />
               <p className="muted small-hint custom-intro">Chaque élément ci-dessous : glisse ⠿ pour le déplacer, touche l’interrupteur pour le retirer.</p>
-              {(Object.keys(ZONES) as Zone[]).map((z) => (
+              {(Object.keys(ZONES) as Zone[]).filter((z) => !s.discreet || (z !== s.discreet.net && z !== `${s.discreet.net}Bar`)).map((z) => (
                 <ZoneEditor key={z} zone={z} />
               ))}
               {s.layout && Object.keys(s.layout).length > 0 && (

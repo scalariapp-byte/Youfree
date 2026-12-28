@@ -61,7 +61,8 @@ const legacyHidden = (zone: Zone): string[] => {
 }
 
 export function arrange(zone: Zone, st: ZoneState | undefined) {
-  const all = ZONES[zone].items.map((i) => i[0] as string)
+  let all = ZONES[zone].items.map((i) => i[0] as string)
+  if (zone === 'nets') all = all.filter((k) => k !== getSettings().discreet?.net)
   const order = [...new Set((st?.order ?? []).filter((k) => all.includes(k))), ...all.filter((k) => !(st?.order ?? []).includes(k))]
   let hidden = st?.hidden ?? legacyHidden(zone)
   // Jamais proposé jusqu'ici : il n'apparaît pas tout seul.

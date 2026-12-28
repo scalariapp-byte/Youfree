@@ -16,6 +16,7 @@ import { ShareSheet } from './ShareSheet'
 import { isAvailable, suggest } from '../lib/youtube'
 import { useZone } from '../lib/layout'
 import { NetPicker, NetSwitch } from './NetSwitch'
+import { useDiscreet } from './Discreet'
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -218,6 +219,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const { all } = useAllSubs()
   const { showShorts } = useSettings()
   const [searching, setSearching] = useState(false)
+  useDiscreet()
   const { pathname, search } = useLocation()
   // La recherche affichée reste écrite dans la barre : on la relit et on la corrige d'un toucher.
   const asked = pathname === '/search' ? (new URLSearchParams(search).get('q') ?? '') : ''
