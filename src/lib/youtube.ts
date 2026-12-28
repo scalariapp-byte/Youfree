@@ -155,8 +155,10 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
     // Œuvres entières : seulement celles demandées (sous tous ses noms), sinon rien.
     const { airedNames, airedSearch } = await import('./aired')
     const names = airedNames(q).map(parseQuery)
-    const about = (v: Video) => names.some((w) => isExact(w, relevance(w, v)))
-    const r = await l.aired(o.aired, cursor?.token, q ? airedSearch(o.aired, q, getSettings().lang) : undefined, about, ytFilters(o, 0))
+    const { genreQueries, hasGenre } = await import('./genres')
+    const kind = o.aired
+    const about = (v: Video) => (!o.genre || hasGenre(kind, o.genre, v)) && names.some((w) => isExact(w, relevance(w, v)))
+    const r = await l.aired(o.aired, cursor?.token, q ? airedSearch(o.aired, q, getSettings().lang) : genreQueries(kind, o.genre), about, ytFilters(o, 0))
     const mine = (v: Video) => langScore(`${v.title} ${v.channelTitle}`, getSettings().lang) > 0
     const videos = localFilter(onlyLang(applyFilters(r.videos), getSettings().lang), o, { seen: new Set([...getHistoryIds(), ...seenShortIds()]), mine })
     return { videos, cursor: r.next ? { token: r.next, variant: 0, queries: [q], qi: 0, seen: [] } : undefined }

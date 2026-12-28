@@ -14,6 +14,23 @@ const CHANNEL: Record<string, string> = {
 }
 /** « Titre de l'épisode | Nom de la série | acteurs » : ici le nom vient en second. */
 const SECOND = /\|\s*(deux flics sur les docks|les enquêtes du commissaire laviolette|central nuit)\s*\|/i
+/** Le titre de l'épisode est collé au nom, ou le nom s'écrit de plusieurs façons. */
+const START: [RegExp, string][] = [
+  [/^nicolas le floch/, 'Nicolas Le Floch'],
+  [/^madame la proviseur/, 'Madame la proviseur'],
+  [/^commissaire moulin/, 'Commissaire Moulin'],
+  [/^terre violente/, 'Terre violente'],
+  [/^robocop/, 'RoboCop'],
+  [/^b r i /, 'B.R.I'],
+  [/^scorpion tous/, 'Scorpion'],
+  [/^abismo de pas+ion/, 'Abismo de Pasión'],
+  [/^obatanga/, 'Ôbatanga'],
+  [/^(full movie |film complet )?fairy tail/, 'Fairy Tail'],
+  [/^tougen anki/, 'Tougen Anki'],
+  [/^terra ?formars(?! revenge)/, 'Terraformars'],
+  [/^re zero/, 'Re:Zero'],
+  [/^(fena )?pirate princess/, 'Fena: Pirate Princess'],
+]
 const SEASON = /(?<!\p{L})(?:saison|season|livre|s)\s*\.?\s*0*(\d{1,2}|[ivx]{1,4})(?!\p{L}|\d)|(?<!\p{L})s0*(\d{1,2})(?=\s*[ée]p?\s*\d)/iu
 const EPISODE = /(?<!\p{L})(?:s\d+\s*)?(?:[ée]pisodes?(?: complet)?|[ée]p|e|tome|ride)\s*\.?\s*#?\s*0*(\d+)/iu
 /** Là où le nom de la série s'arrête. */
@@ -40,6 +57,9 @@ export function showOf(v: V): string {
   if (fixed) return fixed
   const second = v.title.match(SECOND)?.[1]
   if (second) return second
+  const start = plain(v.title)
+  const known = START.find(([re]) => re.test(start))?.[1]
+  if (known) return known
   const t = v.title.normalize('NFC').replace(/^\s*(?:\[[^\]]*\]|【[^】]*】)\s*/, '')
   const quoted = t.match(/^(?:(?:full anime|anime complet|full movie|film complet)\s*\|\s*)?[“«"]\s*([^”»"]{2,60}?)\s*[”»"]/i)?.[1]
   const s = quoted ?? t.replace(/^\s*(?:(?:full anime|anime complet|full movie|film complet)\s*\|\s*|s[ée]rie\s*[-–:]\s*)/i, '')

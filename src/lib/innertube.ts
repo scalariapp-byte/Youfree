@@ -224,7 +224,7 @@ export const warm = () => yt()
 export const getClient = () => yt()
 
 /** Épisodes entiers des chaînes officielles : plusieurs recherches suivies ensemble, page après page. */
-const airedNext = new Map<string, { tokens: string[]; seen: string[] }>()
+const airedNext = new Map<string, { tokens: string[]; todo: string[]; seen: string[] }>()
 export async function aired(kind: Aired, pageToken?: string, queries?: string[], keep: (v: Video) => boolean = () => true, filters: any = { type: 'video' }) {
   const state = pageToken ? airedNext.get(pageToken) : undefined
   if (pageToken && !state) throw new Error('Page suivante expirée')
@@ -232,22 +232,25 @@ export async function aired(kind: Aired, pageToken?: string, queries?: string[],
   const out: Video[] = []
   let failure: unknown
   let tokens = state?.tokens ?? []
+  // Huit recherches à la fois ; celles qui restent servent pour la suite de la liste.
+  let todo = state?.todo ?? queries ?? airedQueries(kind, getSettings().lang)
   // Beaucoup de copies sont retirées : on lit jusqu'à 3 pages pour en montrer assez.
-  for (let n = 0; n < 3 && out.length < 12; n++) {
-    const first = !state && n === 0
-    if (!first && !tokens.length) break
-    const c = first ? await yt() : undefined
-    const pages: any[] = await Promise.all((first ? (queries ?? airedQueries(kind, getSettings().lang)).map((q) => c!.search(q, filters)) : tokens.map(resume)).map((p: Promise<any>) => p.catch((e: Error) => ((failure = e), null))))
+  for (let n = 0; n < 4 && out.length < 12 && (todo.length || tokens.length); n++) {
+    const asks = todo.slice(0, 8)
+    const c = asks.length ? await yt() : undefined
+    const pages: any[] = await Promise.all((asks.length ? asks.map((q) => c!.search(q, filters)) : tokens.map(resume)).map((p: Promise<any>) => p.catch((e: Error) => ((failure = e), null))))
     const lists = pages.map((r) => (r ? toVideos(r.videos).filter((v) => isAired(v, kind) && keep(v)) : []))
     for (let i = 0; i < 40; i++) for (const l of lists) if (l[i] && !seen.has(l[i].id)) (seen.add(l[i].id), out.push(l[i]))
     // Une recherche qui ne ramène plus d'épisode officiel n'est pas poursuivie.
-    tokens = pages.flatMap((r, i) => (r && lists[i].length ? (remember(r) ?? []) : []))
+    const follow = pages.flatMap((r, i) => (r && lists[i].length ? (remember(r) ?? []) : []))
+    tokens = asks.length ? [...tokens, ...follow] : follow
+    todo = todo.slice(8)
   }
   if (failure && !out.length) throw failure
   let next: string | undefined
-  if (tokens.length) {
+  if (tokens.length || todo.length) {
     next = `d${++tokenSeq}`
-    airedNext.set(next, { tokens, seen: [...seen] })
+    airedNext.set(next, { tokens, todo, seen: [...seen] })
     while (airedNext.size > 20) airedNext.delete(airedNext.keys().next().value!)
   }
   return { videos: out, next }

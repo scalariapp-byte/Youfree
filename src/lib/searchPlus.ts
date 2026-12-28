@@ -19,6 +19,8 @@ export interface SearchOpts {
   exact: boolean
   /** Seulement les films, séries, dessins animés ou animés entiers (voir aired.ts). */
   aired: '' | Aired
+  /** Thème dans cette catégorie (voir genres.ts), vide = tous. */
+  genre: string
 }
 export const DEFAULT_OPTS: SearchOpts = {
   kind: 'videos',
@@ -32,6 +34,7 @@ export const DEFAULT_OPTS: SearchOpts = {
   hideSeen: false,
   exact: false,
   aired: '',
+  genre: '',
 }
 export const SHORTS_OPTS: SearchOpts = { ...DEFAULT_OPTS, kind: 'shorts' }
 

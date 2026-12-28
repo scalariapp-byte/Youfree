@@ -94,7 +94,7 @@ const CARTOON = [
 const TOGETHER = /^(Anime Manga Official|Crunchyroll(?: FR)?) (?:et|and) /
 
 /** Bandes-annonces, extraits, directs et émissions : jamais. */
-const TALK = /\b(podcast|watch party|interview|r[ée]action|react|unboxing|gameplay|top \d+|best.of|r[ée]cap|trailer|teaser|bande.annonce|making.of|panel|awards|classement|quiz|extraits?|bonus|coulisses|b[êe]tisier)\b/i
+const TALK = /\b(podcast|watch party|interview|r[ée]action|react|unboxing|gameplay|top \d+|best.of|r[ée]cap|trailer|teaser|bande.annonce|making.of|panel|awards|classement|quiz|conf[ée]rences?|festival|openings?|choses que|extraits?|bonus|coulisses|b[êe]tisier)\b/i
 const EPISODE = /(?<![\p{L}\d])([ée]pisodes?|[ée]p ?\.? ?\d+|s\d+ ?e\d+|saison|s[ée]rie|int[ée]grale|tome)(?!\p{L})/iu
 
 export type Aired = 'anime_yt' | 'film_yt' | 'serie_yt' | 'cartoon_yt'

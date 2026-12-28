@@ -15,6 +15,7 @@ import { ShowGrid, ShowPage } from '../components/Shows'
 import { DEFAULT_OPTS, type SearchOpts } from '../lib/searchPlus'
 import { AIRED, airedKinds, isAiredKey } from '../lib/aired'
 import { getSettings } from '../lib/storage'
+import { genresOf } from '../lib/genres'
 
 const KEY = 'youfree:searchOpts'
 const saved = (): SearchOpts => {
@@ -158,9 +159,11 @@ export function Search() {
   // La catégorie est dans l'adresse : elle revient avec « retour », et ne reste pas pour la recherche suivante.
   const cat = params.get('cat')
   const aired = isAiredKey(cat ?? undefined) ? (cat as SearchOpts['aired']) : ''
+  const genres = genresOf(aired)
+  const genre = genres.some(([k]) => k === params.get('genre')) ? params.get('genre')! : ''
   const [base, setBase] = useState<SearchOpts>(saved)
-  const opts: SearchOpts = aired ? { ...base, aired, kind: 'videos', duration: 'all' } : { ...base, aired: '' }
-  const setCat = (k: SearchOpts['aired']) => setParams({ ...(q && { q }), ...(k && { cat: k }) }, { replace: true })
+  const opts: SearchOpts = aired ? { ...base, aired, genre, kind: 'videos', duration: 'all' } : { ...base, aired: '', genre: '' }
+  const setCat = (k: SearchOpts['aired'], g = '') => setParams({ ...(q && { q }), ...(k && { cat: k }), ...(g && { genre: g }) }, { replace: true })
   const [sheet, setSheet] = useState(false)
   // Séries et animés : une carte par série, ses épisodes au toucher.
   const grouped = aired === 'serie_yt' || aired === 'anime_yt'
@@ -172,7 +175,7 @@ export function Search() {
   const { items, done, error, more } = main
   const apply = (o: SearchOpts) => {
     // Dans une catégorie, « Vidéos » et la durée sont imposés : le choix habituel est gardé.
-    const next: SearchOpts = { ...o, aired: '', ...(aired && o.kind === 'videos' && { kind: base.kind }), ...(aired && o.duration === 'all' && { duration: base.duration }) }
+    const next: SearchOpts = { ...o, aired: '', genre: '', ...(aired && o.kind === 'videos' && { kind: base.kind }), ...(aired && o.duration === 'all' && { duration: base.duration }) }
     setBase(next)
     if (o.aired !== aired || (aired && o.kind !== 'videos')) setCat(o.kind === 'videos' ? o.aired : '')
     try {
@@ -193,17 +196,33 @@ export function Search() {
   const nav = useNavigate()
   const loading = !error && !done && items.length === 0 && shelf.length === 0
 
+  // Catégorie et thème choisis : ramenés au milieu de leur rangée (sans faire bouger la page).
+  useEffect(() => {
+    document.querySelectorAll<HTMLElement>('.cat-chips .chip.on').forEach((c) => {
+      const row = c.parentElement!
+      row.scrollLeft += c.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - c.offsetWidth) / 2
+    })
+  }, [aired, genre, show])
   if (show && aired) return <ShowPage key={`${aired}:${show}`} kind={aired} name={show} />
   return (
     <div className="page results">
       <h1 className="page-title">{q ? <>Résultats pour <em>« {q} »</em></> : (AIRED.find(([k]) => k === aired)?.[1] ?? 'Recherche')}</h1>
-      <div className="chips" aria-label="Catégorie">
+      <div className="chips cat-chips" aria-label="Catégorie">
         {airedKinds(getSettings().lang).map(([k, l]) => (
           <button key={k} aria-pressed={aired === k} className={`chip ${aired === k ? 'on' : ''}`} onClick={() => setCat(aired === k ? '' : k)}>
             {l}
           </button>
         ))}
       </div>
+      {genres.length > 0 && (
+        <div className="chips cat-chips genre-chips" aria-label="Thème">
+          {[['', 'Tous les thèmes'] as const, ...genres].map(([k, l]) => (
+            <button key={k} aria-pressed={genre === k} className={`chip ${genre === k ? 'on' : ''}`} onClick={() => setCat(aired, k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="chips">
         {sz.keys.map((k) => (
           <Fragment key={k}>
@@ -269,7 +288,7 @@ export function Search() {
           ) : (
             <ShortsShelf list={shelf} done={shorts.done} more={shorts.more} />
           )}
-          {grouped && split.videos.length > 0 && <ShowGrid videos={split.videos} kind={aired} open={(name) => setParams({ ...(q && { q }), cat: aired, show: name })} />}
+          {grouped && split.videos.length > 0 && <ShowGrid videos={split.videos} kind={aired} open={(name) => setParams({ ...(q && { q }), cat: aired, ...(genre && { genre }), show: name })} />}
           {!grouped && split.videos.length > 0 && (
             <VideoGrid>
               {split.videos.map((v, i) => (
