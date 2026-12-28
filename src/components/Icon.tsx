@@ -17,6 +17,8 @@ const PATHS: Record<string, string> = {
   like: 'M7 10v10H4V10zm0 0 4-7a2 2 0 0 1 2 2v4h5.5a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.3 20H7',
   trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+  sliders: 'M3 8h10m5 0h3M3 16h3m5 0h10M13 8a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M6 16a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0',
+  down: 'm6 9 6 6 6-6',
   menu: 'M4 6h16M4 12h16M4 18h16',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
   volume: 'M4 9v6h4l5 4V5L8 9zm12 0a4 4 0 0 1 0 6',

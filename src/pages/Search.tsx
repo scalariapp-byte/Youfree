@@ -6,7 +6,7 @@ import { isNet, NETS } from '../lib/social'
 import { VideoCard, VideoGrid, Skeletons, ShortCard } from '../components/VideoCard'
 import { ErrorBox } from '../components/ErrorBox'
 import { Infinite } from '../components/Infinite'
-import { FilterButton, FiltersSheet } from '../components/SearchFilters'
+import { FilterIcon, FiltersSheet } from '../components/SearchFilters'
 import { searchPlus, splitShorts, type SearchCursor, type Video } from '../lib/youtube'
 import { cachedSearch, shortsOf } from '../lib/searchCache'
 import { parseQuery } from '../lib/relevance'
@@ -173,6 +173,14 @@ const Near = ({ q }: { q: string }) => (
   </h3>
 )
 
+/** Choix en cours (touche pour l'enlever), ou raccourci vers les filtres. */
+const Pick = ({ label, on, act }: { label: string; on: boolean; act: () => void }) => (
+  <button className={`chip pick ${on ? 'on' : ''}`} onClick={act} aria-label={on ? `Enlever ${label}` : label}>
+    {label}
+    <Icon name={on ? 'close' : 'down'} size={14} />
+  </button>
+)
+
 export function Search() {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
@@ -198,7 +206,7 @@ export function Search() {
     // Dans une catégorie, « Vidéos » et la durée sont imposés : le choix habituel est gardé.
     const next: SearchOpts = { ...o, aired: '', genre: '', ...(aired && o.kind === 'videos' && { kind: base.kind }), ...(aired && o.duration === 'all' && { duration: base.duration }), ...((aired || o.aired) && { sort: base.sort }) }
     setBase(next)
-    if (o.aired !== aired || (aired && (o.kind !== 'videos' || o.sort !== tri))) setCat(o.kind === 'videos' ? o.aired : '', o.aired === aired ? genre : '', o.sort)
+    if (o.aired !== aired || (aired && (o.kind !== 'videos' || o.sort !== tri || o.genre !== genre))) setCat(o.kind === 'videos' ? o.aired : '', o.genre, o.sort)
     try {
       localStorage.setItem(KEY, JSON.stringify(next))
     } catch {
@@ -239,49 +247,30 @@ export function Search() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fillKey, started, !!show])
 
-  // Catégorie et thème choisis : ramenés au milieu de leur rangée (sans faire bouger la page).
-  useEffect(() => {
-    document.querySelectorAll<HTMLElement>('.cat-chips .chip.on').forEach((c) => {
-      const row = c.parentElement!
-      row.scrollLeft += c.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - c.offsetWidth) / 2
-    })
-  }, [aired, genre, tri, show])
   if (show && aired) return <ShowPage key={`${aired}:${show}`} kind={aired} name={show} />
   return (
     <div className="page results">
       <h1 className="page-title">{q ? <>Résultats pour <em>« {q} »</em></> : (AIRED.find(([k]) => k === aired)?.[1] ?? 'Recherche')}</h1>
-      <div className="chips cat-chips" aria-label="Catégorie">
-        {airedKinds(getSettings().lang).map(([k, l]) => (
-          <button key={k} aria-pressed={aired === k} className={`chip ${aired === k ? 'on' : ''}`} onClick={() => setCat(aired === k ? '' : k)}>
-            {l}
-          </button>
-        ))}
-      </div>
-      {genres.length > 0 && (
-        <div className="chips cat-chips genre-chips" aria-label="Thème">
-          {[['', 'Tous les thèmes'] as const, ...genres].map(([k, l]) => (
-            <button key={k} aria-pressed={genre === k} className={`chip ${genre === k ? 'on' : ''}`} onClick={() => setCat(aired, k)}>
+      <div className="filter-bar">
+        <FilterIcon value={opts} base={DEFAULT_OPTS} onClick={() => setSheet(true)} />
+        <div className="chips" aria-label="Raccourcis">
+        {aired ? (
+          <>
+            <Pick label={AIRED.find(([k]) => k === aired)![1]} on act={() => setCat('')} />
+            {genres.length > 0 && <Pick label={genres.find(([k]) => k === genre)?.[1] ?? 'Thème'} on={!!genre} act={() => (genre ? setCat(aired) : setSheet(true))} />}
+            <Pick label={TRI.find(([k]) => k === tri)?.[1] ?? 'Trier'} on={tri !== 'relevance'} act={() => (tri !== 'relevance' ? setCat(aired, genre, 'relevance') : setSheet(true))} />
+          </>
+        ) : (
+          !q &&
+          airedKinds(getSettings().lang).map(([k, l]) => (
+            <button key={k} className="chip" onClick={() => setCat(k)}>
               {l}
             </button>
-          ))}
-        </div>
-      )}
-      <div className={`chips ${aired ? 'cat-chips' : ''}`}>
-        {aired && (
-          <>
-            <FilterButton value={{ ...opts, aired: '', sort: 'relevance' }} base={DEFAULT_OPTS} onClick={() => setSheet(true)} />
-            {TRI.map(([k, l]) => (
-              <button key={k} aria-pressed={tri === k} className={`chip ${tri === k ? 'on' : ''}`} onClick={() => setCat(aired, genre, tri === k ? 'relevance' : k)}>
-                {l}
-              </button>
-            ))}
-          </>
+          ))
         )}
-        {!aired && sz.keys.map((k) => (
+        {!aired && !!q && sz.keys.map((k) => (
           <Fragment key={k}>
-            {k === 'filters' ? (
-        <FilterButton value={opts} base={DEFAULT_OPTS} onClick={() => setSheet(true)} />
-            ) : k === 'kind' ? (
+            {k === 'kind' ? (
               <>
         {(
           [
@@ -310,6 +299,7 @@ export function Search() {
             )}
           </Fragment>
         ))}
+        </div>
       </div>
       {q && isNative() && nets.length > 0 && (
         <div className="chips" aria-label="Chercher ailleurs">

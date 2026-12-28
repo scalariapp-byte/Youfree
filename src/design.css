@@ -652,3 +652,9 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
 .show-card .card-title, .show-card .card-meta { padding: 0 4px; }
 .show-genres { color: var(--accent); }
 p.show-genres { margin: 0 0 6px; }
+/* Recherche : icône des filtres fixe, raccourcis qui défilent à côté. */
+.filter-bar { display: flex; align-items: center; margin-bottom: 18px; }
+.filter-bar .chips { flex: 1; min-width: 0; margin: 0 calc(var(--gap) * -1) 0 10px; padding: 2px var(--gap) 2px 10px; border-left: 1px solid var(--hair); }
+.filter-icon { position: relative; flex: none; display: grid; place-items: center; width: 60px; height: 44px; padding: 0; border: 1px solid var(--hair); border-radius: 999px; background: var(--surface-2); color: var(--text); cursor: pointer; }
+.filter-icon span { position: absolute; top: -5px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-size: .74rem; font-weight: 700; line-height: 20px; text-align: center; }
+.chip.pick { gap: 7px; }

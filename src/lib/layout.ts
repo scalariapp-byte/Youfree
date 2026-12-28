@@ -24,7 +24,7 @@ export const ZONES = {
     label: 'Réglages › L’essentiel',
     items: [['dark', 'Mode sombre'], ['oled', 'Noir pur (OLED)'], ['shorts', 'Afficher les Shorts'], ['translate', 'Traduire en français'], ['lang', 'Seulement ma langue'], ['ai', 'Masquer les vidéos IA'], ['bait', 'Masquer les putaclics'], ['hate', 'Masquer humiliation et haine'], ['politics', 'Masquer la politique'], ['kids', 'Masquer les vidéos pour enfants'], ['notifs', 'Notifications'], ['saver', 'Économie de données'], ['update', 'Mises à jour']],
   },
-  search: { label: 'Raccourcis de la recherche', items: [['filters', 'Filtres'], ['kind', 'Vidéos / Shorts / Tout'], ['exact', 'Mots exacts'], ['popular', 'Populaires'], ['recent', 'Récentes']] },
+  search: { label: 'Raccourcis de la recherche', items: [['kind', 'Vidéos / Shorts / Tout'], ['exact', 'Mots exacts'], ['popular', 'Populaires'], ['recent', 'Récentes']] },
   nets: { label: 'Réseaux (en haut de l’accueil)', items: [['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ...(isMac ? MORE_NETS : [])] },
   tiktokBar: { label: 'TikTok : barre du bas', items: [['foryou', 'Pour toi'], ['explore', 'Explorer'], ['following', 'Suivis'], ['upload', 'Publier'], ['messages', 'Messages'], ['profile', 'Profil']] },
   instagramBar: { label: 'Instagram : barre du bas', items: [['home', 'Accueil'], ['messages', 'Messages'], ['reels', 'Reels'], ['search', 'Recherche'], ['profile', 'Profil']] },

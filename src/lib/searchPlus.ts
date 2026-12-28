@@ -41,7 +41,7 @@ export const SHORTS_OPTS: SearchOpts = { ...DEFAULT_OPTS, kind: 'shorts' }
 
 /** Nombre de filtres actifs (badge du bouton Filtres). */
 export const activeCount = (o: SearchOpts, base: SearchOpts) =>
-  (['date', 'duration', 'sort', 'minViews', 'audience', 'myLang', 'hideSeen', 'exact', 'aired'] as const).filter((k) => o[k] !== base[k]).length + o.features.length + (o.kind !== base.kind ? 1 : 0)
+  (['date', 'duration', 'sort', 'minViews', 'audience', 'myLang', 'hideSeen', 'exact', 'aired', 'genre'] as const).filter((k) => o[k] !== base[k]).length + o.features.length + (o.kind !== base.kind ? 1 : 0)
 
 // Contenus pour enfants (exclus avec « Adultes ») / contenus pour adultes (exclus avec « Famille »).
 // (\b ne marche pas à côté d'une lettre accentuée : « bébé » n'était pas reconnu.)

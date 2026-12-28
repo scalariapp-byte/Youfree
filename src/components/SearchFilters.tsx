@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { airedKinds } from '../lib/aired'
+import { genresOf } from '../lib/genres'
 import { getSettings } from '../lib/storage'
 import { activeCount, type SearchOpts } from '../lib/searchPlus'
 
@@ -70,7 +71,18 @@ export function FilterButton({ value, base, onClick, dark }: { value: SearchOpts
   const n = activeCount(value, base)
   return (
     <button className={`chip filter-btn ${n ? 'on' : ''} ${dark ? 'dark' : ''}`} onClick={onClick}>
-      <Icon name="menu" size={15} /> Filtres{n ? ` · ${n}` : ''}
+      <Icon name="sliders" size={16} /> Filtres{n ? ` · ${n}` : ''}
+    </button>
+  )
+}
+
+/** Icône fixe à gauche des raccourcis : ouvre tous les filtres. */
+export function FilterIcon({ value, base, onClick }: { value: SearchOpts; base: SearchOpts; onClick: () => void }) {
+  const n = activeCount(value, base)
+  return (
+    <button className="filter-icon" onClick={onClick} aria-label={n ? `Filtres, ${n} actif${n > 1 ? 's' : ''}` : 'Filtres'}>
+      <Icon name="sliders" size={22} />
+      {n > 0 && <span>{n}</span>}
     </button>
   )
 }
@@ -88,11 +100,12 @@ export function FiltersSheet({ open, onClose, value: applied, onChange, base }: 
   return (
     <Sheet open={open} onClose={close} title="Filtres">
       <div className="filters">
-        {base.kind !== 'shorts' && <Row label="Type" items={KIND} value={value.kind} set={(v) => set('kind', v)} />}
         {!shorts && (
-          <Row label="Catégorie" items={[['', 'Toutes les vidéos'], ...airedKinds(getSettings().lang)]} value={value.aired} set={(v) => setValue({ ...value, aired: v, ...(!v && value.sort === 'az' && { sort: 'relevance' as const }), ...(v && { kind: 'videos' as const, duration: 'all' as const }) })} />
+          <Row label="Catégorie" items={[['', 'Toutes les vidéos'], ...airedKinds(getSettings().lang)]} value={value.aired} set={(v) => setValue({ ...value, aired: v, genre: '', ...(!v && value.sort === 'az' && { sort: 'relevance' as const }), ...(v && { kind: 'videos' as const, duration: 'all' as const }) })} />
         )}
+        {!shorts && genresOf(value.aired).length > 0 && <Row label="Thème" items={[['', 'Tous les thèmes'], ...genresOf(value.aired).map(([k, l]): [string, string] => [k, l])]} value={value.genre} set={(v) => set('genre', v)} />}
         <Row label="Trier par" items={value.aired ? [...SORT, ['az', 'De A à Z']] : SORT} value={value.sort} set={(v) => set('sort', v)} />
+        {base.kind !== 'shorts' && <Row label="Type" items={KIND} value={value.kind} set={(v) => setValue({ ...value, kind: v, ...(v !== 'videos' && value.aired && { aired: '' as const, genre: '', sort: value.sort === 'az' ? ('relevance' as const) : value.sort }) })} />}
         <Row label="Date de mise en ligne" items={DATE} value={value.date} set={(v) => set('date', v)} />
         {!shorts && <Row label="Durée" items={DURATION} value={value.duration} set={(v) => set('duration', v)} />}
         <Row label="Vues minimum" items={VIEWS} value={value.minViews} set={(v) => set('minViews', v)} />
@@ -124,7 +137,7 @@ export function FiltersSheet({ open, onClose, value: applied, onChange, base }: 
           </div>
         </div>
         <div className="filter-actions">
-          <button className="btn ghost" onClick={() => setValue({ ...base })}>
+          <button className="btn ghost" onClick={() => setValue({ ...base, aired: value.aired })}>
             Réinitialiser
           </button>
           <button className="btn" onClick={close}>
