@@ -525,7 +525,7 @@ function DirectPlayer({ id, start, onEnded, onFail: giveUp, loop, bare, mini, pa
   const tracks = !s ? [] : src === s.hls && s.hls ? hlsTracks : audioChoices(s.formats)
   if (!s) return <div className="player loading-player" />
   return (
-    <div className="player" ref={box}>
+    <div className="player" ref={box} data-id={id}>
       <video
         ref={videoRef}
         src={src}

@@ -1,4 +1,3 @@
-import { isMac } from '../lib/nativeFetch'
 import { VideoExtras } from '../components/VideoExtras'
 import { getMini, setMini } from '../components/MiniVideo'
 import { dislikes, seekTo } from '../lib/extras'
@@ -15,6 +14,7 @@ import { getChannel, getPlaylistVideos, getVideos } from '../lib/youtube'
 import { compact, ago, decode } from '../lib/format'
 import { castToTv, updateWidget } from '../lib/device'
 import { TeleButton } from '../components/TeleSheet'
+import { canTele } from '../lib/tele'
 import { usePlaylists, getSettings, getHistory, recordWatch, saveSettings, toggleLike, toggleLocalSub, toggleWatchLater, useLiked, useLocalSubs, useSettings, useWatchLater } from '../lib/storage'
 import { useAllSubs } from '../lib/useSubs'
 import { Icon } from '../components/Icon'
@@ -221,7 +221,7 @@ export function Watch() {
                       <Icon name="music" size={18} /> Musique
                     </button>
                   )
-                  if (k === 'cast') return isMac ? <TeleButton key={k} pill /> : (
+                  if (k === 'cast') return canTele ? <TeleButton key={k} pill /> : (
                     <button
                       key={k}
                       className="pill"

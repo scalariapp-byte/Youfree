@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import { canTele, openTele, searchTvs, setTvVolume, startTele, stopTele, useTele, type Tv } from '../lib/tele'
+import { castToTv } from '../lib/device'
+import { isMac } from '../lib/nativeFetch'
+import { canTele, openTele, searchTvs, setTvPicture, setTvVolume, startTele, stopTele, tvPicture, useTele, type Tv } from '../lib/tele'
+import { toast } from '../lib/toast'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
 
@@ -32,16 +35,24 @@ export function TeleSheet() {
     return () => void (on = false)
   }, [open, t.id])
   return (
-    <Sheet open={open} onClose={() => setOpen(false)} title={t.id ? `Son sur ${t.name}` : 'Son sur la télé'}>
+    <Sheet open={open} onClose={() => setOpen(false)} title={t.id ? `Sur ${t.name}` : 'Regarder sur la télé'}>
       {t.id ? (
         <div className="tele">
-          <p className="muted">{t.note || 'Lance une musique ou une vidéo : le son sort sur la télé. Certaines vidéos y affichent aussi leur image.'}</p>
+          <p className="muted">{t.note || 'Lance une vidéo, un Short ou une musique : la télé la joue.'}</p>
+          <div className="segmented">
+            <button className={tvPicture() ? 'on' : ''} onClick={() => setTvPicture(true)}>
+              Image et son
+            </button>
+            <button className={tvPicture() ? '' : 'on'} onClick={() => setTvPicture(false)}>
+              Son seulement
+            </button>
+          </div>
           <label className="tele-vol">
             <Icon name="volume" size={20} />
             <input type="range" min={0} max={1} step={0.02} value={t.volume} onChange={(e) => setTvVolume(Number(e.target.value))} aria-label="Volume de la télé" />
           </label>
           <button className="btn big ghost" onClick={() => void stopTele()}>
-            Remettre le son sur le Mac
+            Arrêter sur la télé
           </button>
         </div>
       ) : (
@@ -53,8 +64,13 @@ export function TeleSheet() {
             </button>
           ))}
           <p className="muted">
-            {!tvs ? 'Recherche des télés…' : tvs.length ? 'Chromecast et Google TV du même Wi-Fi.' : 'Aucune télé trouvée pour l’instant. Allume-la et vérifie qu’elle est sur le même Wi-Fi. Si macOS l’a demandé, autorise Youfree dans Réglages Système › Confidentialité et sécurité › Réseau local.'}
+            {!tvs ? 'Recherche des télés…' : tvs.length ? 'Chromecast et Google TV du même Wi-Fi.' : 'Aucune télé trouvée pour l’instant. Allume-la et vérifie qu’elle est sur le même Wi-Fi, sans VPN ici.' + (isMac ? ' Si macOS l’a demandé, autorise Youfree dans Réglages Système › Confidentialité et sécurité › Réseau local.' : '')}
           </p>
+          {!isMac && (
+            <button className="btn ghost" onClick={() => void castToTv().catch((e) => toast((e as Error).message))}>
+              Télé absente de la liste ? Recopier l’écran
+            </button>
+          )}
         </div>
       )}
     </Sheet>
@@ -64,7 +80,7 @@ export function TeleButton({ pill }: { pill?: boolean }) {
   const t = useTele()
   if (!canTele) return null
   return (
-    <button className={`${pill ? 'pill' : 'icon-btn'} ${t.id ? 'tele-on' : ''}`} onClick={openTele} aria-label={t.id ? `Son sur ${t.name}` : 'Son sur la télé'} title="Son sur la télé">
+    <button className={`${pill ? 'pill' : 'icon-btn'} ${t.id ? 'tele-on' : ''}`} onClick={openTele} aria-label={t.id ? `Sur ${t.name}` : 'Regarder sur la télé'} title="Regarder sur la télé">
       <Icon name="tv" size={pill ? 18 : 20} />
       {pill && ' TV'}
     </button>

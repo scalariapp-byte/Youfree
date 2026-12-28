@@ -257,7 +257,7 @@ function menus() {
     { label: 'Titre suivant', accelerator: 'CmdOrCtrl+Right', click: play('next') },
     { label: 'Titre précédent', accelerator: 'CmdOrCtrl+Left', click: play('prev') },
   ]
-  const tv = [{ type: 'separator' }, { label: 'Son sur la télé…', accelerator: 'CmdOrCtrl+T', click: () => (show(), win?.webContents.executeJavaScript("window.dispatchEvent(new Event('youfree:tv'))")) }]
+  const tv = [{ type: 'separator' }, { label: 'Regarder sur la télé…', accelerator: 'CmdOrCtrl+T', click: () => (show(), win?.webContents.executeJavaScript("window.dispatchEvent(new Event('youfree:tv'))")) }]
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {

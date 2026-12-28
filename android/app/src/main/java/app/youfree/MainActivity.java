@@ -59,6 +59,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DevicePlugin.class);
         registerPlugin(WebLoginPlugin.class);
         registerPlugin(SocialPlugin.class);
+        registerPlugin(TelePlugin.class);
         super.onCreate(savedInstanceState);
         if (getBridge() == null) return;
         WebProfiles.start(this);

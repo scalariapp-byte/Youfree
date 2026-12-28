@@ -13,7 +13,7 @@ export interface HlsAudio {
 }
 export interface HlsMaster {
   audios: HlsAudio[]
-  variants: { uri: string; bandwidth: number; height: number; audioGroup?: string; codecs?: string }[]
+  variants: { uri: string; bandwidth: number; height: number; audioGroup?: string; codecs?: string; size?: string; fps?: number }[]
 }
 
 const attrs = (line: string) => {
@@ -78,7 +78,7 @@ export function hlsMaster(url: string): Promise<HlsMaster> {
         } else if (l.startsWith('#EXT-X-STREAM-INF:')) {
           const a = attrs(l.slice(18))
           const uri = lines.slice(i + 1).find((x) => x && !x.startsWith('#'))
-          if (uri) variants.push({ uri: resolve(url, uri), bandwidth: Number(a.BANDWIDTH) || 0, height: Math.min(...(a.RESOLUTION ?? '0x0').split('x').map((n) => Number(n) || 0)) || 0, audioGroup: a.AUDIO, codecs: a.CODECS })
+          if (uri) variants.push({ uri: resolve(url, uri), bandwidth: Number(a.BANDWIDTH) || 0, height: Math.min(...(a.RESOLUTION ?? '0x0').split('x').map((n) => Number(n) || 0)) || 0, audioGroup: a.AUDIO, codecs: a.CODECS, size: a.RESOLUTION, fps: Number(a['FRAME-RATE']) || undefined })
         }
       })
       return { audios, variants }
@@ -203,6 +203,35 @@ export function hlsHeights(m: HlsMaster) {
     if (!cur || v.bandwidth > cur.bandwidth) best.set(v.height, v)
   }
   return best
+}
+
+/**
+ * Vidéo en morceaux pour la télé : liste principale réécrite (H.264, son de la bonne langue) et adresses des
+ * sous-listes. `{base}` est remplacé par l'adresse que l'appli sert à la télé.
+ */
+export async function hlsForTv(url: string, max: number, lang: string, allowAI: boolean) {
+  const m = await hlsMaster(url)
+  const ok = m.variants.filter((v) => {
+    const [w, h] = (v.size ?? '0x0').split('x').map(Number)
+    // Vidéo verticale : 720p au plus, sa hauteur dépasse sinon ce que beaucoup de télés décodent.
+    return v.height && (!v.codecs || /avc1/.test(v.codecs)) && v.height <= (h > w ? Math.min(max, 720) : max) && (max > 720 || (v.fps ?? 30) <= 31)
+  })
+  const best = new Map<number, HlsMaster['variants'][number]>()
+  for (const v of ok) if (!best.has(v.height) || v.bandwidth > best.get(v.height)!.bandwidth) best.set(v.height, v)
+  const vars = [...best.values()].sort((a, b) => a.height - b.height)
+  if (!vars.length) return null
+  const snd = pickHlsAudio(m, lang, allowAI)
+  const lists: string[] = []
+  const add = (u: string) => `{base}/l/${lists.push(u) - 1}`
+  const out = ['#EXTM3U', '#EXT-X-VERSION:6']
+  if (snd && vars.some((v) => v.audioGroup)) out.push(`#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="son",NAME="Son",DEFAULT=YES,AUTOSELECT=YES,URI="${add(snd.uri)}"`)
+  for (const v of vars)
+    out.push(
+      `#EXT-X-STREAM-INF:BANDWIDTH=${v.bandwidth || 1000000}${v.codecs ? `,CODECS="${v.codecs}"` : ''}${v.size ? `,RESOLUTION=${v.size}` : ''}${v.fps ? `,FRAME-RATE=${v.fps}` : ''}${snd && v.audioGroup ? ',AUDIO="son"' : ''}`,
+      add(v.uri),
+    )
+  const fmp4 = /#EXT-X-MAP:/.test(await getText(vars[0].uri))
+  return { hls: { master: out.join('\n') + '\n', lists }, fmp4 }
 }
 
 /** Télécharge une piste audio HLS entière et la rend lisible hors ligne (AAC ou MP4). */

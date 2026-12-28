@@ -1,6 +1,7 @@
 // Fausse télé (protocole Cast v2) : reçoit la piste comme un Chromecast et répond aux ordres, sans aucun son.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import http from 'node:http'
 import path from 'node:path'
 import tls from 'node:tls'
 
@@ -57,6 +58,29 @@ export async function fakeTv(dir) {
         else if (j.type === 'STOP') (tv.app = null), tvStatus(j.requestId)
         else if (j.type === 'LOAD') {
           tv.loads.push(j)
+          if (/mpegurl/i.test(j.media.contentType)) {
+            // Comme une vraie télé : liste principale, sous-listes, puis tous les morceaux.
+            tv.hls = { lists: 0, segs: 0, hosts: new Set() }
+            const walk = async (u) => {
+              const text = await (await fetch(u)).text()
+              for (const l of text.split('\n')) {
+                const x = l.startsWith('#') ? /URI="([^"]+)"/.exec(l)?.[1] : l
+                if (!x) continue
+                const to = new URL(x, u)
+                tv.hls.hosts.add(to.host)
+                if (/\/l\//.test(x)) tv.hls.lists++, await walk(to)
+                else tv.hls.segs += (await (await fetch(to)).arrayBuffer()).byteLength
+              }
+            }
+            await walk(j.media.contentId)
+            if (tv.fail) {
+              send(NS.media, { type: 'LOAD_FAILED', requestId: j.requestId }, 'tv-1')
+              continue
+            }
+            tv.media = { id: ++ids, url: j.media.contentId, state: 'PLAYING', time: j.currentTime, at: Date.now() }
+            status(j.requestId)
+            continue
+          }
           const r = await fetch(j.media.contentId, { headers: { Range: 'bytes=0-' } })
           tv.ranges.push([r.status, r.headers.get('content-type'), r.headers.get('content-range')])
           tv.bytes = (await r.arrayBuffer()).byteLength
@@ -75,6 +99,26 @@ export async function fakeTv(dir) {
   tv.port = server.address().port
   tv.close = () => (tv.sock?.destroy(), server.close())
   return tv
+}
+
+/** Faux YouTube : une vidéo en morceaux, image et son à part. */
+export async function fakeHls() {
+  const files = {
+    '/v.m3u8': '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:5,\nv0.ts\n#EXTINF:5,\nv1.ts\n#EXT-X-ENDLIST\n',
+    '/a.m3u8': '#EXTM3U\n#EXTINF:5,\na0.ts\n#EXT-X-ENDLIST\n',
+    '/init.mp4': 'i'.repeat(10),
+    '/v0.ts': 'v'.repeat(1000),
+    '/v1.ts': 'v'.repeat(2000),
+    '/a0.ts': 'a'.repeat(300),
+  }
+  const server = http.createServer((q, r) => (files[q.url] ? r.end(files[q.url]) : r.writeHead(404).end()))
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${server.address().port}`
+  return {
+    close: () => server.close(),
+    base,
+    hls: { master: '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="son",NAME="Son",URI="{base}/l/0"\n#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="son"\n{base}/l/1\n', lists: [`${base}/a.m3u8`, `${base}/v.m3u8`] },
+  }
 }
 
 /** Parcours complet, par les vrais boutons de l'appli. */
@@ -116,14 +160,28 @@ export default async function ({ js, check, wait, tv }) {
   await js('const r=document.querySelector(".tele-vol input");Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(r,"0.2");r.dispatchEvent(new Event("input",{bubbles:true}))')
   await wait(500)
   check('volume de la télé réglé', tv.volume === 0.2, String(tv.volume))
-  check('son remis sur le Mac', (await click('Remettre le son sur le Mac')) && (await wait(800), tv.orders.at(-1) === 'STOP') && !(await mac()).p, tv.orders.join(' '))
+  check('son remis sur le Mac', (await click('Arrêter sur la télé')) && (await wait(800), tv.orders.at(-1) === 'STOP') && !(await mac()).p, tv.orders.join(' '))
+  // Vidéo en morceaux : la télé ne parle qu'au Mac, et reçoit tout.
+  await wait(1500)
+  await click('Télé d’essai')
+  await wait(2500)
+  const src = await fakeHls()
+  await js(`await Capacitor.Plugins.Tele.load({key:"x",hls:${JSON.stringify(src.hls)},mime:"application/x-mpegURL",title:"Essai",artist:"Chaîne",art:"",time:12,playing:true,rate:1})`)
+  await wait(1200)
+  check('vidéo en morceaux reçue en entier', tv.hls?.lists === 2 && tv.hls.segs === 3310 && tv.hls.hosts.size === 1 && !tv.hls.hosts.has(new URL(src.base).host), JSON.stringify(tv.hls))
+  const m = tv.loads.at(-1)
+  check('format et position annoncés', m.media.hlsVideoSegmentFormat === 'mpeg2_ts' && m.currentTime === 12 && m.media.metadata.subtitle === 'Chaîne')
+  check('adresse étrangère refusée', (await js(`return Capacitor.Plugins.Tele.load({key:"y",hls:{master:"x",lists:["https://example.com/a"]},mime:"application/x-mpegURL"}).then(()=>"",e=>e.message)`)) === 'Adresse refusée')
+  src.close()
+  await click('Arrêter sur la télé')
+  const before = tv.loads.length
   // Connexion perdue : le Mac se met en pause au lieu de repartir à plein volume.
   await wait(1500)
   await click('Télé d’essai')
   await wait(2500)
   tv.sock.destroy()
   await wait(800)
-  check('télé éteinte : lecture en pause', (await mac()).p && tv.loads.length === 2)
+  check('télé éteinte : lecture en pause', (await mac()).p && tv.loads.length === before + 1)
   await js('document.getElementById("essai").remove();document.querySelector(".sheet-back")?.click();location.hash="#/"')
   await wait(1000)
   // Choix des réseaux.

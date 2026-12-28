@@ -1,5 +1,5 @@
-// Son sur la télé : Chromecast, Google TV et appareils « Cast » du même réseau.
-// La télé lit elle-même la piste, que le Mac lui sert.
+// Vidéo et son sur la télé : Chromecast, Google TV et appareils « Cast » du même réseau.
+// La télé lit elle-même la vidéo, que le Mac lui sert. Même fonctionnement que Tele.java sur Android.
 import dgram from 'node:dgram'
 import { randomBytes } from 'node:crypto'
 import http from 'node:http'
@@ -171,6 +171,7 @@ const CHUNK = 1 << 20
 const youtube = (url) => {
   try {
     const u = new URL(url)
+    if (HIDDEN && process.env.ECRIN_TELE && u.hostname === '127.0.0.1') return true
     return u.protocol === 'https:' && u.hostname.endsWith('.googlevideo.com')
   } catch {
     return false
@@ -183,8 +184,45 @@ async function part(item, from, to) {
   item.size ??= Number((r.headers.get('content-range') ?? '').split('/')[1]) || 0
   return Buffer.from(await r.arrayBuffer())
 }
+/** Demande simple, avec deux nouveaux essais. */
+async function get(url) {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await anon().fetch(url, { credentials: 'omit' })
+      if (r.status !== 200) throw new Error(`HTTP ${r.status}`)
+      return r
+    } catch (e) {
+      if (i === 2) throw e
+      await sleep(400 * (i + 1))
+    }
+  }
+}
+/** Vidéo en morceaux : la télé demande chaque liste et chaque morceau au Mac. */
+async function pieces(item, route, kind, n, req, res) {
+  const head = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
+  const send = (type, b) => res.writeHead(200, { ...head, 'Content-Type': type, 'Content-Length': b.length }).end(req.method === 'HEAD' ? undefined : b)
+  const local = (base, u) => {
+    const url = new URL(u, base).href
+    if (!item.index.has(url)) item.index.set(url, item.segs.push(url) - 1)
+    return `${route}/s/${item.index.get(url)}`
+  }
+  const url = kind === 'l' ? item.lists[n] : item.segs[n]
+  if (kind && (!url || !youtube(url))) return res.writeHead(404).end()
+  if (kind === 's') {
+    const r = await get(url)
+    return send(r.headers.get('content-type') || 'video/mp2t', Buffer.from(await r.arrayBuffer()))
+  }
+  let text = item.master
+  if (kind) {
+    const lines = (await (await get(url)).text()).split(/\r?\n/).filter(Boolean)
+    text = lines.map((l) => (l.startsWith('#') ? l.replace(/URI="([^"]*)"/, (_, u) => `URI="${local(url, u)}"`) : local(url, l))).join('\n') + '\n'
+  }
+  send('application/vnd.apple.mpegurl', Buffer.from(text))
+}
 async function serve(items, req, res) {
-  const item = items.get(req.url)
+  const [, route, kind, n] = /^(\/[0-9a-f]{32})(?:\/([ls])\/(\d{1,7}))?$/.exec(req.url) ?? []
+  const item = items.get(route)
+  if (item?.master && /^(GET|HEAD)$/.test(req.method)) return pieces(item, route, kind, Number(n), req, res)
   if (!item || !/^(GET|HEAD|OPTIONS)$/.test(req.method)) return res.writeHead(404).end()
   const head = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store', 'Content-Type': item.mime }
   if (req.method === 'OPTIONS') return res.writeHead(204, head).end()
@@ -291,7 +329,7 @@ async function open(d, emit) {
       if (s.playerState) cur.state = s.playerState
       cur.idle = s.playerState === 'IDLE' ? (s.idleReason ?? '') : ''
       if (typeof s.currentTime === 'number') cur.time = s.currentTime
-      if (cur.idle === 'ERROR') say({ error: 'La télé n’arrive pas à lire cette piste' })
+      if (cur.idle === 'ERROR') say({ error: 'La télé n’arrive pas à lire cette vidéo' })
       else say()
     }
   }
@@ -303,7 +341,7 @@ async function open(d, emit) {
         if (ns === NS.beat && json.type === 'PING') send(from, NS.beat, { type: 'PONG' })
         else if (json.type === 'RECEIVER_STATUS') tvStatus(json.status)
         else if (json.type === 'MEDIA_STATUS') mediaStatus(json.status)
-        else if (json.type === 'LOAD_FAILED' && json.requestId === cur?.load) say({ error: 'La télé refuse cette piste' })
+        else if (json.type === 'LOAD_FAILED' && json.requestId === cur?.load) say({ error: 'La télé refuse cette vidéo' })
         else if (json.type === 'LAUNCH_ERROR') close('Le lecteur de la télé n’a pas démarré')
         else if (ns === NS.link && json.type === 'CLOSE' && from === app?.transportId) close('Diffusion arrêtée sur la télé')
       })
@@ -328,22 +366,29 @@ async function open(d, emit) {
     close,
     launched,
     load(o) {
-      if (!o.bytes && !youtube(o.url)) throw new Error('Adresse refusée')
-      if (!/^(audio|video)\/[\w.+-]+$/.test(o.mime ?? '')) throw new Error('Format refusé')
+      if (o.hls ? !o.hls.lists.every(youtube) : !o.bytes && !youtube(o.url)) throw new Error('Adresse refusée')
+      if (!/^(audio|video|application)\/[\w.+-]+$/.test(o.mime ?? '')) throw new Error('Format refusé')
       const route = `/${randomBytes(16).toString('hex')}`
       const bytes = o.bytes ? Buffer.from(o.bytes) : null
       // La piste précédente reste un instant : la télé peut encore la lire.
       while (items.size > 1) items.delete(items.keys().next().value)
-      items.set(route, { url: o.url, bytes, size: bytes?.length, mime: o.mime })
+      items.set(route, { url: o.url, bytes, size: bytes?.length, mime: o.mime, ...(o.hls && { master: String(o.hls.master).replaceAll('{base}', route), lists: o.hls.lists, segs: [], index: new Map() }) })
       const time = Math.max(0, Number(o.time) || 0)
       cur = { key: o.key, url: base + route, session: null, state: 'BUFFERING', idle: '', time, wantPlay: !!o.playing, wantTime: null, rate: Number(o.rate) || 1, load: 0 }
+      const image = !!o.hls || o.mime.startsWith('video/')
       const art = /^https:\/\//.test(o.art ?? '') ? [{ url: o.art }] : []
       cur.load = ask(app.transportId, NS.media, {
         type: 'LOAD',
         sessionId: app.sessionId,
         autoplay: cur.wantPlay,
-        currentTime: time,
-        media: { contentId: cur.url, contentType: o.mime, streamType: 'BUFFERED', metadata: { metadataType: 3, title: String(o.title ?? ''), artist: String(o.artist ?? ''), images: art } },
+        ...(!o.live && { currentTime: time }),
+        media: {
+          contentId: cur.url,
+          contentType: o.mime,
+          streamType: o.live ? 'LIVE' : 'BUFFERED',
+          ...(o.hls && { hlsSegmentFormat: o.fmp4 ? 'fmp4' : 'ts_aac', hlsVideoSegmentFormat: o.fmp4 ? 'fmp4' : 'mpeg2_ts' }),
+          metadata: { metadataType: image ? 0 : 3, title: String(o.title ?? ''), [image ? 'subtitle' : 'artist']: String(o.artist ?? ''), images: art },
+        },
       })
     },
     play: () => cur && ((cur.wantPlay = true), media({ type: 'PLAY' })),
@@ -394,8 +439,8 @@ export const plugin = (emit, quiet) => ({
   },
   load(o) {
     if (!live) throw new Error('Aucune télé connectée')
-    quiet(true)
     live.load(o)
+    quiet(true)
   },
   /** Rien à envoyer (ou piste impossible à envoyer) : le Mac retrouve son son. */
   local() {

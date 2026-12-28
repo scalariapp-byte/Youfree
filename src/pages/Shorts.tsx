@@ -18,6 +18,7 @@ import { useAsync } from '../lib/useAsync'
 import { onlyLang } from '../lib/i18n'
 import { isSlow } from '../lib/net'
 import { Sheet } from '../components/Sheet'
+import { TeleButton } from '../components/TeleSheet'
 import { VideoMenu } from '../components/VideoActions'
 import { setImmersive } from '../lib/device'
 import { tapDiagOn, tapEntries } from '../lib/tapdiag'
@@ -424,6 +425,7 @@ export function Shorts() {
           )}
         </form>
         {q && <FilterButton dark value={sopts} base={SHORTS_OPTS} onClick={() => setFsheet(true)} />}
+        <TeleButton />
         <button className="icon-btn fs-btn" onClick={() => shortsFullscreen(!fs)} aria-label={fs ? 'Quitter le plein écran' : 'Plein écran'}>
           {fs ? (
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
