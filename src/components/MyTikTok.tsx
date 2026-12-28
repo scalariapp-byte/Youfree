@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { GoConnect } from './Accounts'
 import { Icon } from './Icon'
 import { Avatar } from './Layout'
 import { Sheet } from './Sheet'
-import { connectTikTok, disconnectTikTok, freshCover, tikPlayer, tiktokPath, useTikTok, type TikVideo } from '../lib/tiktok'
+import { connectTikTok, freshCover, tikPlayer, tiktokPath, useTikTok, type TikVideo } from '../lib/tiktok'
 import { ago } from '../lib/format'
 import { toast } from '../lib/toast'
 
@@ -15,7 +16,6 @@ export function MyTikTok() {
   const nav = useNavigate()
   const [busy, setBusy] = useState(false)
   const [play, setPlay] = useState<TikVideo | null>(null)
-  const [ask, setAsk] = useState(false)
   const run = async (f: () => Promise<unknown>) => {
     if (busy) return
     setBusy(true)
@@ -28,14 +28,7 @@ export function MyTikTok() {
   }
   if (!me)
     return (
-      <div className="yt-connect">
-        <h2>Ton TikTok, ici</h2>
-        <p className="muted">Connecte-toi pour retrouver ton profil et tes vidéos, publier, modifier ton profil et voir tes statistiques. Chaque compte de l’appli peut avoir son propre TikTok.</p>
-        <button className="btn big" disabled={busy} onClick={() => run(connectTikTok)}>
-          {busy ? 'Connexion…' : 'Se connecter à TikTok'}
-        </button>
-        <p className="muted small-hint">La connexion se fait sur le vrai site de TikTok : Youfree ne lit pas ton mot de passe. Numéro de téléphone ou e-mail conseillés.</p>
-      </div>
+      <GoConnect title="Ton TikTok, ici">Connecte-toi pour retrouver ton profil et tes vidéos, publier, modifier ton profil et voir tes statistiques.</GoConnect>
     )
   const tools: [string, string, string][] = [
     ['plus', 'Publier', 'tiktokstudio/upload'],
@@ -74,8 +67,8 @@ export function MyTikTok() {
         <button className="btn ghost" disabled={busy} onClick={() => run(connectTikTok)}>
           <Icon name="refresh" size={18} /> Actualiser
         </button>
-        <button className="link danger" disabled={busy} onClick={() => (ask ? (setAsk(false), run(disconnectTikTok)) : setAsk(true))}>
-          {ask ? 'Confirmer la déconnexion' : 'Déconnecter TikTok'}
+        <button className="link" onClick={() => nav('/settings?pane=google', { state: { pushed: true } })}>
+          Gérer la connexion
         </button>
         <small className="muted">Lu {ago(me.at)}</small>
       </div>

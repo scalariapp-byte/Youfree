@@ -1,20 +1,18 @@
-import { Fragment, useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Fragment, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { MyChannelPane } from './MyChannel'
-import { Sheet } from './Sheet'
 import { compact } from '../lib/format'
-import { GoogleConnect } from './GoogleAccount'
+import { GoConnect } from './Accounts'
 import { ErrorBox } from './ErrorBox'
 import { Infinite } from './Infinite'
 import { Skeletons, VideoCard, VideoGrid } from './VideoCard'
 import { Avatar } from './Layout'
 import { SyncLine, Wipe } from './Sync'
 import { useSync } from '../lib/sync'
-import { bigFace, recheck, useAccount } from '../lib/google'
+import { bigFace, useAccount } from '../lib/google'
 import { getAccountVideos, getChannel, getPlaylistFull, type Video } from '../lib/youtube'
 import { usePages } from '../lib/usePages'
 import { useAsync } from '../lib/useAsync'
-import { toast } from '../lib/toast'
 
 type Tab = 'mine' | 'home' | 'subs' | 'history' | 'LL' | 'WL' | 'lists'
 const TABS: [Tab, string][] = [['mine', 'Ma chaîne'], ['home', 'Pour toi'], ['subs', 'Abonnements'], ['history', 'Historique'], ['LL', 'J’aime'], ['WL', 'Plus tard'], ['lists', 'Playlists']]
@@ -24,32 +22,15 @@ export function MyYouTube({ playlists, view, onView }: { playlists: ReactNode; v
   const acc = useAccount()
   // L'onglet est dans l'adresse : « retour » après une vidéo ramène au même endroit.
   const tab: Tab = TABS.find(([k]) => k === view)?.[0] ?? 'mine'
-  const [sheet, setSheet] = useState(false)
+  const nav = useNavigate()
   const cid = acc?.mode === 'web' ? acc.channelId : ''
   const c = useAsync(() => (cid ? getChannel(cid) : Promise.resolve(undefined)), [cid], cid ? `ch:${cid}` : undefined).data
-  const [busy, setBusy] = useState(false)
-  const [checks, setTry] = useState(0)
   // Suppression finie : les listes sont relues.
-  const tries = checks + (useSync().job ? 1000 : 0)
+  const tries = useSync().job ? 1000 : 0
   if (acc?.mode !== 'web' || acc.expired)
     return (
-      <div className="yt-connect">
-        <h2>Ton YouTube, ici</h2>
-        <p className="muted">Connecte ta chaîne pour retrouver tes recommandations, ton historique, tes J’aime, « À regarder plus tard » et tes playlists. Chaque compte de l’appli peut avoir sa propre chaîne.</p>
-        <GoogleConnect />
-      </div>
+      <GoConnect title="Ton YouTube, ici">Connecte ta chaîne pour retrouver tes recommandations, ton historique, tes J’aime, « À regarder plus tard » et tes playlists.</GoConnect>
     )
-  const check = async () => {
-    setBusy(true)
-    try {
-      const ok = await recheck()
-      toast(ok ? 'Compte reconnu par YouTube' : 'Session fermée : reconnecte-toi')
-      if (ok) setTry(checks + 1)
-    } catch (e) {
-      toast((e as Error).message)
-    }
-    setBusy(false)
-  }
   return (
     <>
       <div className="yt-me">
@@ -58,25 +39,11 @@ export function MyYouTube({ playlists, view, onView }: { playlists: ReactNode; v
           <strong>{acc.name}</strong>
           <small>{[acc.handle, c && `${compact(c.subscribers)} abonnés`, c && `${compact(c.videoCount)} vidéos`].filter(Boolean).join(' · ') || 'Connecté'}</small>
         </span>
-        <button className="btn ghost small" onClick={() => setSheet(true)}>
+        <button className="btn ghost small" onClick={() => nav('/settings?pane=google', { state: { pushed: true } })}>
           Compte
         </button>
       </div>
       <SyncLine />
-      <Sheet open={sheet} onClose={() => setSheet(false)} title="Compte YouTube">
-        <GoogleConnect />
-        <div className="yt-acts">
-          {acc.channelId && (
-            <Link className="btn ghost" to={`/channel/${acc.channelId}`}>
-              Voir ma page publique
-            </Link>
-          )}
-          <button className="btn ghost" disabled={busy} onClick={check}>
-            {busy ? 'Vérification…' : 'Vérifier la connexion'}
-          </button>
-        </div>
-        <p className="muted small-hint">Une autre adresse Google ? Touche ta photo en haut de l’écran, puis « Ajouter un compte » : chaque compte garde sa chaîne, son logo et ses goûts.</p>
-      </Sheet>
       <div className="chips">
         {TABS.map(([k, l]) => (
           <button key={k} className={`chip ${tab === k ? 'on' : ''}`} onClick={() => onView(k)}>

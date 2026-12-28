@@ -15,7 +15,8 @@ import { Icon } from '../components/Icon'
 import { UpdateButton } from '../components/UpdateButton'
 import { InterestPicker } from '../components/InterestPicker'
 import { TopicsSection } from '../components/TopicBlock'
-import { GooglePane } from '../components/GoogleAccount'
+import { useTikTok } from '../lib/tiktok'
+import { AccountsPane } from '../components/Accounts'
 import { useAccount } from '../lib/google'
 import { DragList } from '../components/DragList'
 import { ZoneEditor } from '../components/ZoneEditor'
@@ -221,7 +222,7 @@ const KEYWORDS: Record<string, string> = {
   look: 'theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
   play: 'plein ecran rotation paysage portrait tourner bouton orientation video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia sponsorblock sponsor sauter intro gestes sous-titres',
   music: 'musique audio qualite robot verification jeton telechargement bloque',
-  google: 'compte google gmail connexion j aime commentaires',
+  google: 'comptes connexions connecter deconnecter google gmail youtube tiktok instagram facebook spotify reseaux sociaux j aime commentaires',
   data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
   quick: 'essentiel raccourcis rapide interrupteurs mode sombre',
   reset: 'reinitialiser remettre a zero effacer tout premiere ouverture recommencer',
@@ -271,6 +272,9 @@ export function Settings() {
   }
   const order = s.homeOrder.filter((k) => SECTION_LABELS[k])
   const acc = useAccount()
+  const tk = useTikTok()
+  const on = [acc && 'YouTube', tk && s.discreet?.net !== 'tiktok' && 'TikTok'].filter(Boolean)
+  const linked = on.length ? `${on.join(' et ')} · connecté${on.length > 1 ? 's' : ''}` : 'YouTube, réseaux, Spotify'
 
   const GROUPS: [string, [Pane, string, string, string][]][] = [
     [
@@ -298,7 +302,7 @@ export function Settings() {
     ],
     [
       'Compte',
-      [['google', 'user', 'Compte Google', acc ? `${acc.name} · J’aime et commentaires` : 'Non connecté · facultatif']],
+      [['google', 'user', 'Comptes et connexions', linked]],
     ],
     [
       'Sauvegarde',
@@ -365,8 +369,8 @@ export function Settings() {
           <button className="ms-account" onClick={() => setPane('google')}>
             {acc?.avatar ? <img src={acc.avatar} alt="" /> : <span className="ms-avatar"><Icon name="user" size={26} /></span>}
             <span className="sm-text">
-              <strong>{acc ? acc.name : 'Se connecter'}</strong>
-              <small>{acc ? 'Compte Google · J’aime et commentaires' : 'avec un compte Google (facultatif)'}</small>
+              <strong>Comptes et connexions</strong>
+              <small>{linked}</small>
             </span>
             <Icon name="fwd" size={16} />
           </button>
@@ -465,7 +469,7 @@ export function Settings() {
           )}
           {pane === 'reset' && <ResetPane />}
           {pane === 'notifs' && <NotifPanel />}
-          {pane === 'google' && <GooglePane />}
+          {pane === 'google' && <AccountsPane />}
 
           {pane === 'interests' && <InterestPicker value={s.interests} onChange={(v) => saveSettings({ interests: v })} />}
 

@@ -66,15 +66,14 @@ export function Library() {
     later: { icon: 'clock', color: '#ff9f0a', label: 'Plus tard', count: `${later.length} à voir` },
     liked: { icon: 'like', color: '#30d158', label: 'J’aime', count: `${liked.length} vidéo${liked.length > 1 ? 's' : ''}` },
     playlists: { icon: 'menu', color: '#bf5af2', label: 'Playlists', count: `${playlists.length} playlist${playlists.length > 1 ? 's' : ''}` },
-    yt: { icon: 'play', color: '#ff3b30', label: 'Mon YouTube', count: web ? acc?.name || 'Connecté' : 'Se connecter', face: web ? acc?.avatar : '' },
-    tk: { icon: 'music', color: '#25f4ee', label: 'Mon TikTok', count: tk ? tk.name : 'Se connecter', face: tk?.avatar },
+    yt: { icon: 'play', color: '#ff3b30', label: 'Mon YouTube', count: web ? acc?.name || 'Connecté' : '', face: web ? acc?.avatar : '' },
+    tk: { icon: 'music', color: '#25f4ee', label: 'Mon TikTok', count: tk?.name ?? '', face: tk?.avatar },
     mine: { icon: 'user', color: '#64d2ff', label: 'Ma chaîne', count: myChannel ? myChannel.title : 'Ajouter', face: myChannel?.thumbnail },
   }
   const asked = params.get('tab') ?? ''
   // Compte connecté : sa chaîne et son YouTube sont au même endroit.
   const open = web && asked === 'mine' ? 'yt' : asked in tiles ? (asked as Tab) : null
   const order = lz.keys.filter((k): k is Tab => k in tiles && !(web && k === 'mine'))
-  order.unshift('yt', 'tk')
   const nq = norm(q.trim())
   const match = (v: { title: string; channelTitle?: string }) => !nq || norm(`${v.title} ${v.channelTitle ?? ''}`).includes(nq)
 

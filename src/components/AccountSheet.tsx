@@ -4,6 +4,8 @@ import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { addProfile, COLORS, editProfile, removeProfile, switchProfile, useProfiles, type Profile } from '../lib/profiles'
 import { useAccount } from '../lib/google'
+import { useSettings } from '../lib/storage'
+import { useTikTok } from '../lib/tiktok'
 import { toast } from '../lib/toast'
 
 /** Pastille d'un compte : photo de la chaîne reliée, sinon initiale sur sa couleur. */
@@ -35,6 +37,8 @@ export function AccountButton() {
 function AccountSheet({ onClose }: { onClose: () => void }) {
   const { cur, list } = useProfiles()
   const acc = useAccount()
+  const tk = useTikTok()
+  const { discreet } = useSettings()
   const nav = useNavigate()
   const [edit, setEdit] = useState<Profile | 'new' | null>(null)
   const [name, setName] = useState('')
@@ -118,13 +122,21 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <div className="acc-links">
-        <button onClick={() => go('/library?tab=yt')}>
-          <Icon name="play" size={20} /> Mon YouTube
-          <small>{acc ? 'Ma chaîne, recommandations, historique' : 'Se connecter'}</small>
-        </button>
-        <button onClick={() => go('/library?tab=tk')}>
-          <Icon name="music" size={20} /> Mon TikTok
-          <small>{list.find((p) => p.id === cur)?.tk?.name ?? 'Se connecter'}</small>
+        {acc?.mode === 'web' && (
+          <button onClick={() => go('/library?tab=yt')}>
+            <Icon name="play" size={20} /> Mon YouTube
+            <small>Ma chaîne, recommandations, historique</small>
+          </button>
+        )}
+        {tk && discreet?.net !== 'tiktok' && (
+          <button onClick={() => go('/library?tab=tk')}>
+            <Icon name="music" size={20} /> Mon TikTok
+            <small>{tk.name}</small>
+          </button>
+        )}
+        <button onClick={() => go('/settings?pane=google')}>
+          <Icon name="user" size={20} /> Comptes et connexions
+          <small>YouTube, réseaux, Spotify</small>
         </button>
         <button onClick={() => go('/settings?pane=interests')}>
           <Icon name="like" size={20} /> Mes goûts
