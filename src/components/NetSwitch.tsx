@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useZone } from '../lib/layout'
 import { NETS, type Net } from '../lib/social'
@@ -23,10 +23,17 @@ export function NetSwitch({ at, onEdit }: { at: Net | 'youtube'; onEdit?: () => 
   const [edit, setEdit] = useState(false)
   const nav = useNavigate()
   const { keys } = useZone('nets')
+  // Beaucoup de réseaux : la barre défile, et celui qu'on regarde reste visible.
+  const bar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = bar.current
+    const on = el?.querySelector<HTMLElement>('[aria-selected=true]')
+    if (el && on) el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2
+  }, [at, keys.length])
   if (at === 'youtube' && !keys.length && !edit) return null
   const all: [Net | 'youtube', string, string, string][] = [['youtube', 'YouTube', '#ff0033', YT], ...(keys as Net[]).map((k): [Net, string, string, string] => [k, NETS[k].name, NETS[k].color, NETS[k].path])]
   return (
-    <div className="net-switch" role="tablist" aria-label="Réseaux">
+    <div ref={bar} className="net-switch" role="tablist" aria-label="Réseaux">
       {all.map(([k, name, color, path]) => (
         <button
           key={k}

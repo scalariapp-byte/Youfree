@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     for w in [390,320,1120]:
         p.set_viewport_size({'width':w,'height':844})
         p.goto(url)
-        p.wait_for_selector('.discovery')
+        p.wait_for_selector('.page.home')
         for path in routes:
             p.goto(url+'#/'+path)
             p.wait_for_timeout(450)

@@ -13,7 +13,9 @@ import { MusicBar } from './MusicBar'
 import { TeleSheet } from './TeleSheet'
 import { canTele } from '../lib/tele'
 import { ShareSheet } from './ShareSheet'
-import { suggest } from '../lib/youtube'
+import { isAvailable, suggest } from '../lib/youtube'
+import { useZone } from '../lib/layout'
+import { NetPicker, NetSwitch } from './NetSwitch'
 
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
@@ -199,6 +201,22 @@ export function Layout({ children }: { children: ReactNode }) {
   const { tabs } = useSettings()
   const nav = [NAV[0], ...[...new Set(tabs)].map((t) => NAV.find((n) => n.to === t)).filter((n): n is (typeof NAV)[number] => !!n && n.to !== '/')].filter((n) => showShorts || n.to !== '/shorts')
 
+  // Accueil : le choix du réseau prend la place exacte qu'il a dans TikTok et les autres ; la recherche passe dessous.
+  const { keys: nets } = useZone('nets')
+  const [pickNets, setPickNets] = useState(false)
+  const switcher = pathname === '/' && isAvailable() && nets.length > 0
+  const fakeSearch = (
+    <button className="search-fake mobile-only" onClick={() => setSearching(true)} aria-label="Rechercher">
+      <Icon name="search" size={17} />
+      <span className={asked ? 'asked' : ''}>{asked || 'Rechercher'}</span>
+    </button>
+  )
+  const wideSearch = (
+    <div className="search-desktop">
+      <SearchBar />
+    </div>
+  )
+
   useEffect(() => setSearching(false), [pathname])
   // Onglet choisi au démarrage.
   const navigate = useNavigate()
@@ -211,7 +229,7 @@ export function Layout({ children }: { children: ReactNode }) {
   // Réglages : pas de barre du haut (recherche vidéo, bouton Réglages) ; la page a sa propre recherche.
   return (
     <div className={`app ${immersive ? 'immersive' : ''} ${pathname === '/settings' ? 'no-topbar' : ''} ${pathname.startsWith('/social') ? 'social' : ''}`}>
-      <header className={`topbar ${searching ? 'searching' : ''}`}>
+      <header className={`topbar ${searching ? 'searching' : switcher ? 'with-nets' : ''}`}>
         {searching ? (
           <>
             <button className="icon-btn" onClick={() => setSearching(false)} aria-label="Retour">
@@ -222,13 +240,7 @@ export function Layout({ children }: { children: ReactNode }) {
         ) : (
           <>
             <Logo />
-            <button className="search-fake mobile-only" onClick={() => setSearching(true)} aria-label="Rechercher">
-              <Icon name="search" size={17} />
-              <span className={asked ? 'asked' : ''}>{asked || 'Rechercher'}</span>
-            </button>
-            <div className="search-desktop">
-              <SearchBar />
-            </div>
+            {switcher ? <NetSwitch at="youtube" onEdit={() => setPickNets(true)} /> : <>{fakeSearch}{wideSearch}</>}
             <div className="topbar-actions">
               <AccountButton />
             </div>
@@ -262,12 +274,14 @@ export function Layout({ children }: { children: ReactNode }) {
       </nav>
 
       <main className="content">
+        {switcher && <div className="home-search">{fakeSearch}{wideSearch}</div>}
         {children}
       </main>
 
       <div className="update-float">
         <UpdateBanner />
       </div>
+      <NetPicker open={pickNets} onClose={() => setPickNets(false)} />
       <MiniVideo />
       <RotateHelper />
       <MusicBar />
