@@ -1,5 +1,6 @@
 // Point d'entrée des données : tout passe par le téléphone (InnerTube via youtubei.js),
 // sans clé ni quota. Le module lourd est chargé une seule fois, dès le démarrage.
+import { ANIME_THEMES, isAnime } from './anime'
 import { isAI, isClickbait, isHateful, isKids, isPolitical } from './quality'
 import { getBlocked, getSettings, type LocalChannel } from './storage'
 import { channelOfTopic, isTopic, norm, noteHit, topicRegex, namesArtist } from './topics'
@@ -90,7 +91,7 @@ export function applyFilters(videos: Video[]): Video[] {
 
 /** Centres d'intérêt à charger : ceux pour enfants sont laissés de côté quand ces vidéos sont masquées. */
 export const wantedInterests = (keys: string[]) =>
-  getSettings().hideKids ? keys.filter((k) => !isKids({ title: `${themeQuery('fr', k)} ${themeQuery('en', k)}`, channelTitle: '', description: '' }, k === 'g_roblox')) : keys
+  getSettings().animeOnly ? [...ANIME_THEMES] : getSettings().hideKids ? keys.filter((k) => !isKids({ title: `${themeQuery('fr', k)} ${themeQuery('en', k)}`, channelTitle: '', description: '' }, k === 'g_roblox')) : keys
 
 export const isShortVideo = (v: Video) =>
   !!v.isShort || (!v.live && v.durationSec > 0 && v.durationSec <= 60) || /#shorts?\b/i.test(v.title)
@@ -117,7 +118,14 @@ export const getVideos = async (ids: string[]) => {
   const l = await local()
   return Promise.all(ids.map((id) => l.video(id)))
 }
-export const getTrending = async (cat?: string, token?: string) => filtered((await local()).trending(cat, token))
+/** Thème Animés ou Mangas : rien d'autre, y compris dans la suite de la liste. */
+const strict = async (cat: string | undefined, p: Promise<{ videos: Video[]; next?: string }>) => {
+  const r = await p
+  return cat && ANIME_THEMES.includes(cat) ? { ...r, videos: r.videos.filter(isAnime) } : r
+}
+/** Réglage « Seulement des animés » : s'applique à ce que l'appli propose, jamais aux recherches ni aux abonnements. */
+export const tasteOnly = (l: Video[]) => (getSettings().animeOnly ? l.filter(isAnime) : l)
+export const getTrending = async (cat?: string, token?: string) => strict(cat, filtered((await local()).trending(cat, token)))
 export const search = async (q: string, token?: string, filter: SearchFilter = '') =>
   filtered(filter === 'shorts' ? (await local()).shorts(q, token) : (await local()).search(q, token, filter))
 /**
@@ -222,7 +230,7 @@ export const getPlaylistFull = async (id: string) => (await local()).playlistFul
 export const getCommentPage = async (id: string, sort?: 'TOP_COMMENTS' | 'NEWEST_FIRST', token?: string) => (await local()).commentPage(id, sort, token)
 export const getReplies = async (cid: string) => (await local()).commentReplies(cid)
 export const getComments = async (id: string) => (await local()).comments(id)
-export const getShorts = async (cat?: string, token?: string) => filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token))
+export const getShorts = async (cat?: string, token?: string) => strict(cat, filtered((await local()).shorts(themeQuery(getSettings().lang, cat, true), token)))
 export const getOtherChannels = async (id: string) => (await local()).otherChannels(id)
 export const findChannels = async (q: string) => (await local()).searchChannels(q)
 /** Contenu du compte YouTube connecté, filtré comme le reste. */

@@ -50,6 +50,8 @@ export interface Settings {
   saveSearches?: boolean
   /** Masquer les vidéos pour enfants (histoires Minecraft pour petits, brainrot, jouets, comptines…). */
   hideKids?: boolean
+  /** Accueil et Shorts : seulement des animés et des mangas, sans toucher aux goûts choisis. */
+  animeOnly?: boolean
   /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */
   layout?: Record<string, { order?: string[]; hidden?: string[] }>
   accent: string
@@ -186,7 +188,7 @@ function write<T>(key: string, value: T) {
     // Stockage plein : on libère le cache des pages, puis on réessaie (réglages et historique passent avant).
     try {
       Object.keys(localStorage)
-        .filter((k) => k.startsWith('youfree:cache:') || k === 'youfree:homeLast' || k === 'youfree:trc')
+        .filter((k) => k.startsWith('youfree:cache:') || k === 'youfree:homeLast' || k === 'youfree:homeLast2' || k === 'youfree:trc')
         .forEach((k) => localStorage.removeItem(k))
       localStorage.setItem('youfree:' + key, raw)
     } catch {

@@ -280,7 +280,7 @@ export function Settings() {
     [
       'Mes contenus',
       [
-        ['interests', 'music', 'Ce que j’aime regarder', `${s.interests.length} thèmes choisis`],
+        ['interests', 'music', 'Ce que j’aime regarder', s.animeOnly ? 'Seulement des animés' : `${s.interests.length} thèmes choisis`],
         ['content', 'search', 'Langue, sujets exclus et chaînes cachées', `${LANGS.find((l) => l.code === s.lang)?.label ?? ''} · ${blocked.length} masquée(s)`],
         ['shorts', 'shorts', 'Shorts', s.showShorts ? 'Activés · boutons et côté' : 'Désactivés'],
         ['notifs', 'bell', 'Notifications', s.notificationsOn ? `${s.notifyChannels.length} chaîne(s)` : 'Désactivées'],
@@ -329,6 +329,7 @@ export function Settings() {
     ['block', '#ff2d55', 'Masquer les putaclics', !!s.hideClickbait, (v) => saveSettings({ hideClickbait: v }), 'Titres en MAJUSCULES, « vous n’allez pas croire »…'],
     ['block', '#af52de', 'Masquer humiliation et haine', !!s.hideHate, (v) => saveSettings({ hideHate: v }), 'Moqueries, insultes, harcèlement, racisme, sexisme…'],
     ['block', '#8e8e93', 'Masquer la politique', !!s.hidePolitics, (v) => saveSettings({ hidePolitics: v }), 'Élections, partis, propagande, complots, chaînes d’info'],
+    ['like', '#ff2d55', 'Seulement des animés', !!s.animeOnly, (v) => saveSettings({ animeOnly: v }), 'Accueil et Shorts : que des animés et des mangas'],
     ['block', '#ffcc00', 'Masquer les vidéos pour enfants', !!s.hideKids, (v) => saveSettings({ hideKids: v }), 'Histoires Minecraft pour petits, brainrot, jouets, comptines…'],
     [
       'bell',
@@ -471,7 +472,12 @@ export function Settings() {
           {pane === 'notifs' && <NotifPanel />}
           {pane === 'google' && <AccountsPane />}
 
-          {pane === 'interests' && <InterestPicker value={s.interests} onChange={(v) => saveSettings({ interests: v })} />}
+          {pane === 'interests' && (
+            <>
+              <Toggle on={!!s.animeOnly} set={(v) => saveSettings({ animeOnly: v })} label="Seulement des animés" hint="L’accueil et les Shorts ne proposent que des animés et des mangas. Tes goûts restent gardés pour plus tard." />
+              {!s.animeOnly && <InterestPicker value={s.interests} onChange={(v) => saveSettings({ interests: v })} />}
+            </>
+          )}
 
           {pane === 'content' && (
             <>

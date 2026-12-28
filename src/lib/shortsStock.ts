@@ -13,7 +13,7 @@ const OLD = 3 * 86400_000
 /** Goûts ou langue changés : la réserve ne correspond plus. */
 const taste = () => {
   const s = getSettings()
-  return `${s.lang}:${s.region}:${s.interests.join('.')}`
+  return `${s.lang}:${s.region}:${s.animeOnly ? 'anime!' : ''}${s.interests.join('.')}`
 }
 const read = <T,>(k: string): T | null => {
   try {

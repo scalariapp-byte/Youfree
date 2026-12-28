@@ -12,9 +12,8 @@ import { Empty, ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
 import { useAllSubs } from '../lib/useSubs'
 import { useHistory, useSettings, useBlocked } from '../lib/storage'
-import { applyFilters, getAccountVideos, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts, wantedInterests } from '../lib/youtube'
+import { applyFilters, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts, tasteOnly, wantedInterests } from '../lib/youtube'
 import type { Video } from '../lib/youtube'
-import { useAccount } from '../lib/google'
 import { INTERESTS } from '../lib/interests'
 import { Icon } from '../components/Icon'
 import { Onboarding } from './Onboarding'
@@ -92,19 +91,6 @@ async function forYou(all: string[]): Promise<{ videos: Video[]; next?: string }
   return { videos: out, next: undefined }
 }
 
-/** Compte YouTube connecté : ses vraies recommandations d'abord, mêlées aux thèmes choisis dans l'appli. */
-async function personal(account: string, interests: string[]) {
-  const themes = interests.length ? forYou(interests) : getTrending()
-  if (!account) return themes
-  const [yt, th] = await Promise.all([getAccountVideos('home').then((r) => r.videos, () => [] as Video[]), themes.catch((e) => ({ videos: [] as Video[], error: e as Error }))])
-  if (!yt.length && 'error' in th) throw th.error
-  const out: Video[] = []
-  for (let i = 0, k = 0; i < yt.length || k < th.videos.length; ) {
-    out.push(...yt.slice(i, (i += 2)), ...th.videos.slice(k, ++k))
-  }
-  return { videos: out.filter((v, i) => out.findIndex((x) => x.id === v.id) === i), next: undefined }
-}
-
 function PopularFallback({ videos }: { videos: Video[] }) {
   return (
     <section>
@@ -129,16 +115,14 @@ export function Home() {
   const blocked = useBlocked()
   const { all, loading } = useAllSubs()
   const [cat, setCat] = useState<string | undefined>()
-  const acc = useAccount()
-  const mine = acc?.mode === 'web' && !acc.expired ? acc.channelId || 'moi' : ''
   const key = all.map((c) => c.id).join(',')
 
   const feed = useAsync(() => (all.length ? getSubscriptionFeed(all) : Promise.resolve([])), [key, blocked.length], `feed:${key}`)
-  const mix = !cat && settings.interests.length > 0
+  const mix = !cat && (settings.interests.length > 0 || !!settings.animeOnly)
   const [attempt, retry] = useState(0)
-  const homeKey = JSON.stringify([cat ?? '', mine, settings.region, settings.lang, blocked.length, !!settings.hideKids, settings.interests])
-  const popular = useAsync(() => (cat ? getTrending(cat) : back && shownHome?.key === homeKey ? Promise.resolve(shownHome.data) : personal(mine, mix ? settings.interests : [])), [attempt, cat, mine, settings.region, blocked.length, !!settings.hideKids, settings.interests.join('.')], `pop:${settings.lang}:${settings.region}:${mine}:${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
-  const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(wantedInterests(settings.interests), 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, !!settings.hideKids, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
+  const homeKey = JSON.stringify([cat ?? '', settings.region, settings.lang, blocked.length, !!settings.hideKids, !!settings.animeOnly, settings.interests])
+  const popular = useAsync(() => (cat ? getTrending(cat) : back && shownHome?.key === homeKey ? Promise.resolve(shownHome.data) : mix ? forYou(settings.interests) : getTrending()), [attempt, cat, settings.region, blocked.length, !!settings.hideKids, !!settings.animeOnly, settings.interests.join('.')], `pop2:${settings.lang}:${settings.region}::${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
+  const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(wantedInterests(settings.interests), 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, !!settings.hideKids, !!settings.animeOnly, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
 
 
   // Chaîne ou sujet masqué depuis la dernière lecture : jamais montré, même depuis la copie gardée.
@@ -152,10 +136,11 @@ export function Home() {
     for (let i = 0; i < 3; i++) for (const l of lists) if (l[i]) out.push(l[i])
     return out.slice(0, 12)
   })()
+  // (« homeLast » contenait des recommandations du compte YouTube : l'ancienne copie n'est plus lue.)
   // Pendant le chargement du nouveau tirage, on montre le précédent (mélangé) : affichage immédiat.
   const last = (() => {
     try {
-      return JSON.parse(localStorage.getItem('youfree:homeLast') || '[]')
+      return JSON.parse(localStorage.getItem('youfree:homeLast2') || '[]')
     } catch {
       return []
     }
@@ -164,7 +149,7 @@ export function Home() {
   useEffect(() => {
     if (!fresh?.length || cat) return
     try {
-      localStorage.setItem('youfree:homeLast', JSON.stringify(fresh.slice(0, 40)))
+      localStorage.setItem('youfree:homeLast2', JSON.stringify(fresh.slice(0, 40)))
     } catch {
       /* stockage plein : l'accueil fonctionne sans cette copie */
     }
@@ -174,26 +159,29 @@ export function Home() {
   const [tail, setTail] = useState<{ key: string; more: Video[]; used: string[]; next?: string; end?: boolean }>(() => (back && shownHome ? shownHome : { key: '', more: [], used: [] }))
   const mineTail = tail.key === homeKey ? tail : { key: homeKey, more: [], used: usedThemes, next: popular.data?.next, end: false }
   const rest = wantedAll.filter((k) => !mineTail.used.includes(k))
-  const hasMore = !!popular.data?.videos.length && !mineTail.end && (cat ? !!mineTail.next : mix && rest.length > 0)
+  // « Seulement des animés » : deux thèmes en tout, relancés à chaque fois avec d'autres séries.
+  const again = !!settings.animeOnly
+  const hasMore = !!popular.data?.videos.length && !mineTail.end && (cat ? !!mineTail.next : mix && (again || rest.length > 0))
   const loadMore = async () => {
     if (cat) {
       const r = await getTrending(cat, mineTail.next)
       return setTail({ ...mineTail, more: [...mineTail.more, ...r.videos], next: r.next, end: !r.next })
     }
-    const ks = nextThemes(rest, 4)
-    const l = await Promise.all(ks.map((k) => getTrending(k).then((r) => r.videos.slice(0, 12), () => [] as Video[])))
+    const ks = again ? wantedAll : nextThemes(rest, 4)
+    const l = await Promise.all(ks.map((k) => getTrending(k).then((r) => r.videos.slice(0, again ? 40 : 12), () => [] as Video[])))
     if (!l.some((x) => x.length)) throw new Error('hors connexion')
     const out: Video[] = []
-    for (let i = 0; i < 12; i++) for (const x of l) if (x[i]) out.push(x[i])
-    setTail({ ...mineTail, more: [...mineTail.more, ...out], used: [...mineTail.used, ...ks] })
+    const had = new Set([...(popular.data?.videos ?? []), ...mineTail.more].map((v) => v.id))
+    for (let i = 0; i < 40; i++) for (const x of l) if (x[i] && !had.has(x[i].id)) (had.add(x[i].id), out.push(x[i]))
+    setTail({ ...mineTail, more: [...mineTail.more, ...out], used: [...mineTail.used, ...ks], end: again && !out.length })
   }
   useEffect(() => {
     if (popular.data?.videos.length) shownHome = { ...mineTail, key: homeKey, at: Date.now(), data: popular.data }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popular.data, tail])
-  const pop = splitShorts(shuffle(onlyLang(applyFilters(popular.data?.videos ?? (cat ? [] : last)), settings.lang)))
+  const pop = splitShorts(shuffle(onlyLang(applyFilters(popular.data?.videos ?? (cat ? [] : tasteOnly(last))), settings.lang)))
   const tailVideos = onlyLang(splitShorts(mineTail.more).videos, settings.lang).filter((v) => !pop.videos.some((x) => x.id === v.id))
-  const shelf = settings.showShorts ? onlyLang([...subs.shorts, ...pop.shorts, ...applyFilters(shorts.data?.videos ?? [])], settings.lang).filter((v, i, a) => a.findIndex((x) => x.id === v.id) === i) : []
+  const shelf = settings.showShorts ? onlyLang(tasteOnly([...subs.shorts, ...pop.shorts, ...applyFilters(shorts.data?.videos ?? [])]), settings.lang).filter((v, i, a) => a.findIndex((x) => x.id === v.id) === i) : []
 
   const first = pop.videos.slice(0, 4).map((v) => v.id).join(',')
   useEffect(() => {
@@ -222,7 +210,7 @@ export function Home() {
       ),
     popular: (cat || settings.sections.popular) && <section key="p">
         <div className="section-head">
-          <h2 data-spot="title">{cat ? (INTERESTS.find((i) => i.key === cat)?.label ?? 'Ce thème') : mix ? 'Tes recommandations' : 'Populaire en ce moment'}</h2>
+          <h2 data-spot="title">{cat ? (INTERESTS.find((i) => i.key === cat)?.label ?? 'Ce thème') : settings.animeOnly ? 'Animés pour toi' : mix ? 'Tes recommandations' : 'Populaire en ce moment'}</h2>
           <Link to="/trending">Explorer</Link>
         </div>
         {popular.error && !pop.videos.length ? <ErrorBox error={popular.error} onRetry={() => retry((n) => n + 1)} /> : !pop.videos.length ? (popular.loading ? <Skeletons n={8} /> : <Empty>Aucune vidéo avec tes filtres et tes centres d’intérêt.</Empty>) : (
@@ -241,7 +229,7 @@ export function Home() {
   const shown = order.map((k) => blocks[k]).filter(Boolean)
   return (
     <div className="page home">
-      {settings.interests.length > 0 && (
+      {settings.interests.length > 0 && !settings.animeOnly && (
         <div className="chips home-chips">
           <button data-spot="all" aria-pressed={!cat} className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>
             Tout

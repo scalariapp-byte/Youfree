@@ -3,6 +3,7 @@
 // Les réponses sont demandées en français si c'est la langue choisie (titres traduits par les créateurs
 // affichés tels quels), sinon en anglais ; dates et compteurs sont lus dans les deux langues.
 import { INTERESTS } from './interests'
+import { ANIME_THEMES, animeQueries, isAnime } from './anime'
 import { norm, termsOf } from './topics'
 import { Innertube } from 'youtubei.js/web'
 import { localFetch } from './nativeFetch'
@@ -237,8 +238,11 @@ export async function trending(categoryId?: string, pageToken?: string) {
   const near = (o: any) => c.search(q, { type: 'video', ...o }).catch((e: Error) => e) as Promise<any>
   const [hot, month] = await Promise.all([near({ upload_date: 'week', prioritize: 'popularity' }), near({ upload_date: 'month' })])
   if (hot instanceof Error && month instanceof Error) throw hot
-  const about = aboutTheme(categoryId, q)
+  const anime = ANIME_THEMES.includes(categoryId)
+  const about = anime ? isAnime : aboutTheme(categoryId, q)
   const lists: Video[][] = [toVideos(hot.videos).filter(about), toVideos(month.videos)]
+  // Animés : « animé japonais » ramène surtout des vidéos sur le Japon ; de vraies séries complètent la liste.
+  if (anime) lists.push(...(await Promise.all(animeQueries(getSettings().lang === 'fr').map((s) => c.search(s, { type: 'video' }).then((r: any) => toVideos(r.videos), () => [] as Video[])))))
   let base = month
   if (new Set(lists.flat().filter(about).map((v) => v.id)).size < 12) {
     const all = await near({})
