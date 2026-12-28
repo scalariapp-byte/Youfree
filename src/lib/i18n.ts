@@ -52,23 +52,46 @@ export function themeQuery(lang: string, key?: string, shorts = false) {
   return shorts ? (k === 'all' ? 'shorts' : `${w} shorts`) : w
 }
 
-// Détection rapide de langue par mots fréquents : sert à remonter les vidéos dans la langue choisie.
-const STOP: Record<string, RegExp> = {
-  fr: /\b(le|la|les|des|une|est|et|pour|pas|que|qui|dans|sur|avec|je|tu|nous|vous|mon|ce|cette|du|au|aux|c'est|j'ai|quand|comment|pourquoi|vraiment|meilleur|voici)\b|[éèêàçùœ]/gi,
-  en: /\b(the|and|you|is|for|with|this|how|what|why|my|your|best|of|in|to|on)\b/gi,
-  es: /\b(el|los|las|una|es|por|para|con|que|cómo|qué|mejor|del|muy|esto)\b|[ñáíóú¿¡]/gi,
-  de: /\b(der|die|das|und|ist|nicht|mit|ich|du|wie|was|ein|eine|für|auf)\b|[äöüß]/gi,
-  it: /\b(il|lo|gli|una|è|per|con|che|come|perché|della|questo|sono|molto)\b|[àèìòù]/gi,
-  pt: /\b(o|os|as|uma|é|para|com|que|como|por|não|muito|isso|melhor|você)\b|[ãõçáéí]/gi,
-  ar: /[؀-ۿ]/g,
+// Détection rapide de langue par mots fréquents. Toutes les langues sont comparées : « que » et « la »
+// existent aussi en portugais et en espagnol, un mot trouvé ne suffit donc pas à dire « c'est du français ».
+const WORDS: Record<string, Set<string>> = Object.fromEntries(
+  Object.entries({
+    fr: 'le la les des une un est et pour pas que qui dans sur avec je tu il elle on nous vous ils mon ma mes ton son sa ses ce cette ces du de au aux en ne plus mais ou où quand comment pourquoi vraiment meilleur meilleure voici sans chez tout tous toute fait faire être avoir ai suis sont deux trois jour jours premier première nouveau nouvelle contre après avant entre sous très trop bien',
+    en: 'the and you is for with this how what why my your best of in to on i a an it we he she they his her are was be from at by not no but if when who all new first day days vs into out up get got make made most ever',
+    es: 'el la los las un una es y por para con que cómo qué mejor del muy esto en de no mi tu su sus al se lo le pero más como si yo este esta estos hay fue ser hacer día días primer primera nuevo nueva entre sin cuando donde todo todos nunca hoy soy son está jugando escuela contra',
+    de: 'der die das und ist nicht mit ich du wie was ein eine für auf den dem von zu im am sie er es wir ihr mein dein sich auch aber wenn warum mehr beste neue neuer erste tag tage gegen ohne nach vor',
+    it: 'il lo gli la i le un una è per con che come perché della delle degli del di nel nella questo questa sono molto non più mio mia ma da al ho hai abbiamo primo prima giorno giorni nuovo nuova tutti contro quando senza',
+    pt: 'o a os as um uma é para com que como por não muito isso melhor você eu no na nos nas do da dos das em mas meu minha seu sua ele ela acho foi ser ter mais dia dias primeiro primeira novo nova sem quando onde todo todos nunca hoje sou são está jogando contra escola pra ao',
+  }).map(([k, v]) => [k, new Set(v.split(' '))]),
+)
+// Lettres propres à une langue, ou presque.
+const LETTERS: Record<string, RegExp> = { fr: /[èêàçùœûîëï]|é/, es: /[ñáíóú]|é/, de: /[äöüß]/, it: /[àèìòù]/, pt: /[ãõçáíóúâê]|é/ }
+function scores(text: string): Record<string, number> {
+  const t = text.normalize('NFC').toLowerCase()
+  const n: Record<string, number> = { fr: 0, en: 0, es: 0, de: 0, it: 0, pt: 0, ar: (t.match(/[\u0600-\u06ff]/g) ?? []).length }
+  for (const w of t.match(/\p{L}+/gu) ?? []) {
+    for (const k in WORDS) if (WORDS[k].has(w)) n[k]++
+    for (const k in LETTERS) if (LETTERS[k].test(w)) n[k] += /é/.test(w) && k !== 'fr' ? 0.5 : 1
+  }
+  // « j'ai », « l'école », « qu'il » ; « l'uomo », « c'è ».
+  n.fr += (t.match(/(?<!\p{L})(?:[cjdlnsmt]|qu|jusqu)['’]\p{L}/gu) ?? []).length
+  n.it += (t.match(/(?<!\p{L})(?:[cl]|dell|all|nell|un)['’]\p{L}/gu) ?? []).length
+  // « en la » et « en el » n'existent pas en français.
+  n.es += (t.match(/(?<!\p{L})en (?:la|el|los|las)(?!\p{L})/gu) ?? []).length + (/[¿¡]/.test(t) ? 2 : 0)
+  return n
 }
+/** Au-dessus de 0 : le texte est dans cette langue. */
 export function langScore(text: string, lang: string) {
-  const re = STOP[lang]
-  if (!re) return 0
-  const mine = (text.match(re) ?? []).length
-  const other = lang === 'en' ? 0 : (text.match(STOP.en) ?? []).length * 0.6
-  return mine - other
+  const n = scores(text)
+  const mine = n[lang] ?? 0
+  if (!mine) return 0
+  // L'anglais compte moins : beaucoup de titres français contiennent des mots anglais.
+  const other = Math.max(...Object.keys(n).filter((k) => k !== lang).map((k) => (k === 'en' ? n[k] * 0.6 : n[k])))
+  // À égalité, la langue choisie l'emporte.
+  return mine - other + 0.1
 }
+/** Rien n'indique une langue (« Minecraft Hardcore #3 »), et l'alphabet est le nôtre. */
+const neutral = (text: string) => !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text) && Object.values(scores(text)).every((x) => x < 1)
 
 /** Remonte les vidéos dans la langue choisie, sans casser l'ordre de pertinence entre elles. */
 export function prioritize<T extends { title: string; channelTitle?: string }>(list: T[], lang: string): T[] {
@@ -81,6 +104,10 @@ export function prioritize<T extends { title: string; channelTitle?: string }>(l
 /** Accueil : uniquement les vidéos détectées dans la langue choisie (s'il en reste assez). */
 export function onlyLang<T extends { title: string; channelTitle?: string }>(list: T[], lang: string, min = 3): T[] {
   if (!getSettings().strictLang) return prioritize(list, lang)
-  const mine = list.filter((v) => langScore(`${v.title} ${v.channelTitle ?? ''}`, lang) > 0)
-  return mine.length >= min ? mine : prioritize(list, lang)
+  const text = (v: T) => `${v.title} ${v.channelTitle ?? ''}`
+  const mine = list.filter((v) => langScore(text(v), lang) > 0)
+  if (mine.length >= min) return mine
+  // Trop peu : on complète avec les titres sans langue reconnaissable, avant toute autre langue.
+  const near = [...mine, ...list.filter((v) => !mine.includes(v) && lang !== 'ar' && neutral(text(v)))]
+  return near.length ? near : list
 }

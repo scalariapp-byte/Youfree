@@ -10,7 +10,7 @@ import { decode, compact, ago } from '../lib/format'
 import { CommentsSection } from '../components/Comments'
 import { CommentBox } from '../components/GoogleAccount'
 import { recordShort, toggleLike, useLiked, useBlocked, useSettings } from '../lib/storage'
-import { applyFilters, getComments, getShorts, getVideos, searchPlus, type SearchCursor, type Video } from '../lib/youtube'
+import { applyFilters, getComments, getShorts, getVideos, searchPlus, type SearchCursor, type Video, wantedInterests } from '../lib/youtube'
 import { SHORTS_OPTS, type SearchOpts } from '../lib/searchPlus'
 import { FilterButton, FiltersSheet } from '../components/SearchFilters'
 import { Infinite } from '../components/Infinite'
@@ -252,7 +252,8 @@ export function Shorts() {
   const [fsheet, setFsheet] = useState(false)
   const scursor = useRef<SearchCursor | undefined>(undefined)
   const blocked = useBlocked()
-  const { interests, lang } = useSettings()
+  const { interests: chosen, lang } = useSettings()
+  const interests = wantedInterests(chosen)
   // Sans recherche : Shorts tirés de tes centres d'intérêt (4 thèmes au hasard, puis 2 nouveaux à chaque page).
   const load = async (token?: string) => {
     if (q) {

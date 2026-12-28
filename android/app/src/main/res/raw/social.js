@@ -1,5 +1,6 @@
 // Ajouté aux pages de TikTok, Instagram et Facebook ouvertes dans l'appli : mise en page du téléphone,
 // pubs, boutique et LIVE retirés, boutons masqués au choix. Ne lit ni mot de passe, ni cookie, ni message ; n'envoie rien.
+// Les filtres de l'appli (putaclic, IA, haine, politique, enfants, sujets exclus) comparent sur place le texte des publications du fil.
 (function () {
   if (window.__ecrinSet || window.top !== window) return
   var host = location.hostname
@@ -115,12 +116,54 @@
   }
 
   // ---------- Pubs
-  var AD = /^(sponsoris[ée]|sponsored|publicit[ée]|contenu sponsoris[ée]|commandit[ée]|ad|promoted)$/i
+  var AD = /^(sponsoris[ée]|sponsored|publicit[ée]|contenu sponsoris[ée]|commandit[ée]|annonce|ad|promoted|(sponsoris[ée]|sponsored) +(pay[ée]e? par|paid for by|par|by) .*)$/i
   var clean = function (s) { return (s || '').replace(/[^\p{L} ]/gu, '').trim() }
   function hasAd(box) {
+    if (box.querySelector('a[href*="/ads/about"],[aria-label="Sponsorisé"],[aria-label="Sponsored"]')) return true
     var w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), n = 0
     for (var t; (t = w.nextNode()) && n < 40; n++) if (AD.test(clean(t.nodeValue))) return true
     return false
+  }
+
+  // ---------- Filtres de l'appli (les mots viennent de quality.ts et topics.ts)
+  var rules = null
+  function compile(f) {
+    var re = function (s, i) { try { return s ? new RegExp(s, i) : null } catch (e) { return null } }
+    f = f || {}
+    rules = { words: (f.words || []).map(function (s) { return re(s, 'i') }).filter(Boolean), bait: re(f.bait, 'i'), topic: re(f.topic, ''), artist: re(f.artist, ''), names: f.names || [], ai: !!f.ai, lang: f.lang || '' }
+    rules.any = !!(rules.words.length || rules.bait || rules.topic || rules.artist || rules.names.length)
+  }
+  var fold = function (s) { return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() }
+  var norm = function (s) { return fold(s).replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/[^\p{L}\p{N}#+]+/gu, ' ').trim() }
+  function baited(s) {
+    var n = rules.bait.test(fold(s)) ? 2 : 0
+    var w = s.match(/\p{L}{3,}/gu) || [], caps = w.filter(function (x) { return x.length >= 4 && x === x.toUpperCase() && /\p{Lu}/u.test(x) })
+    if (w.length >= 3 && caps.length / w.length >= 0.5) n += 2
+    else if (caps.length >= 2) n += 1
+    if (/[!?]{3,}|!{2,}/.test(s)) n += 1
+    return n + Math.min(2, (s.match(/[😱🤯😳😨🚨\u26A0💀😮\u203C\u2049]/gu) || []).length) >= 3
+  }
+  /** Vrai si un filtre de l'appli écarte ce texte. « who » : le nom du compte. */
+  function unwanted(text, who) {
+    if (!rules.any) return false
+    var all = ' ' + fold(text + ' ' + who) + ' ', n = norm(text + ' ' + who)
+    return rules.words.some(function (r) { return r.test(all) }) || !!(rules.bait && baited(text)) ||
+      !!(rules.topic && rules.topic.test(' ' + n + ' ')) || !!(rules.artist && rules.artist.test(n)) ||
+      (!!who && rules.names.indexOf(norm(who)) >= 0)
+  }
+  /** Fil d'accueil seulement : une page ouverte exprès (profil, publication, messages) n'est jamais filtrée. */
+  var feed = function () { return /^\/(home(\.php)?\/?)?$/.test(location.pathname) }
+  /** Texte d'une publication, sans les petits mots des boutons. */
+  function textOf(box) {
+    var w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), out = ''
+    for (var t; (t = w.nextNode()) && out.length < 600;) if (t.nodeValue.trim().length >= 12 && !/^(STYLE|SCRIPT)$/.test(t.parentNode.nodeName)) out += t.nodeValue.trim() + ' '
+    return out
+  }
+  function refused(box) {
+    if (!rules.any || !feed()) return false
+    var s = textOf(box)
+    if (box.__ecrinText !== s || box.__ecrinRules !== rules) { box.__ecrinText = s; box.__ecrinRules = rules; box.__ecrinNo = !!s && unwanted(s, '') }
+    return box.__ecrinNo
   }
   var OPENAPP = /^(ouvrir l.appli(cation)?|ouvrir (instagram|tiktok|facebook)|utiliser l.appli(cation)?|open app|use the app|t[ée]l[ée]charger l.appli(cation)?|t[ée]l[ée]chargez facebook pour android.*)$/i
   /** « Ouvrir l'appli » : la fenêtre qui le propose est fermée par sa croix, la bande qui le porte part en entier. */
@@ -161,7 +204,7 @@
       l = document.querySelectorAll(net === 'instagram' ? 'article' : '[data-tracking-duration-id]')
       for (i = 0; i < l.length; i++) {
         // Le contenu d'une même case change pendant le défilement.
-        var ad = !!off.ads && hasAd(l[i])
+        var ad = (!!off.ads && hasAd(l[i])) || refused(l[i])
         if (ad) l[i].setAttribute('data-ecrin', 'gone')
         else if (l[i].getAttribute('data-ecrin') === 'gone') l[i].removeAttribute('data-ecrin')
       }
@@ -230,6 +273,20 @@
     if (off.shop && Array.isArray(v.anchors) && v.anchors.some(function (a) { return a && (a.type === 33 || a.type === 35 || /shop\.tiktok|"product_id"|ecom/i.test(JSON.stringify(a))) })) return false
     return true
   }
+  /** Filtres de l'appli sur une vidéo de TikTok, y compris son propre repérage des vidéos faites par IA. */
+  function liked(v) {
+    if (!v || typeof v !== 'object') return true
+    if (rules.ai && (v.aigcLabelType || v.moderationAigcLabelType)) return false
+    var a = v.author || {}
+    return !unwanted(String(v.desc || ''), String(a.nickname || ''))
+  }
+  // Langue annoncée par TikTok ; « un » : inconnue.
+  function mine(v) { return !v || !rules.lang || !v.textLanguage || v.textLanguage === 'un' || v.textLanguage === rules.lang }
+  /** Le fil ne doit jamais être vide : s'il ne reste rien, la langue est relâchée d'abord, puis les filtres ; les pubs en dernier. */
+  function sift(list, anyLang) {
+    var a = list.filter(keep), b = a.filter(liked), c = anyLang ? b : b.filter(mine)
+    return c.length ? c : b.length ? b : a.length ? a : list
+  }
   if (net === 'tiktok' && window.fetch) {
     var real = window.fetch
     window.fetch = function (input) {
@@ -239,8 +296,8 @@
       return p.then(function (r) {
         return r.clone().json().then(function (j) {
           if (!Array.isArray(j.itemList)) return r
-          var left = j.itemList.filter(keep)
-          if (left.length === j.itemList.length || !left.length) return r
+          var left = sift(j.itemList, /\/following\//.test(url))
+          if (left.length === j.itemList.length) return r
           window.__ecrinCut = (window.__ecrinCut || 0) + j.itemList.length - left.length
           j.itemList = left
           var n = new Response(JSON.stringify(j), { status: r.status, statusText: r.statusText, headers: r.headers })
@@ -264,8 +321,8 @@
       for (var k in o) {
         var v = o[k]
         if (k === 'itemList' && Array.isArray(v)) {
-          var left = v.filter(keep)
-          if (left.length && left.length < v.length) { cut += v.length - left.length; o[k] = left }
+          var left = sift(v, false)
+          if (left.length < v.length) { cut += v.length - left.length; o[k] = left }
         } else walk(v, d + 1)
       }
     }
@@ -501,6 +558,7 @@
     off = {}
     ;(conf.off || []).forEach(function (k) { off[k] = 1 })
     picks = (conf.picks || []).filter(safe)
+    compile(conf.filters)
     css()
     if (document.body) sweep()
   }

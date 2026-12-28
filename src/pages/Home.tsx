@@ -11,7 +11,7 @@ import { Empty, ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
 import { useAllSubs } from '../lib/useSubs'
 import { useHistory, useSettings, useBlocked } from '../lib/storage'
-import { applyFilters, getAccountVideos, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts } from '../lib/youtube'
+import { applyFilters, getAccountVideos, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts, wantedInterests } from '../lib/youtube'
 import type { Video } from '../lib/youtube'
 import { useAccount } from '../lib/google'
 import { INTERESTS } from '../lib/interests'
@@ -51,9 +51,11 @@ function pickToday(interests: string[], n: number) {
     .map(([k]) => k)
 }
 const shuffle = <T,>(l: T[]) => l.map((v, i) => [v, rnd(i + 100)] as const).sort((a, b) => a[1] - b[1]).map(([v]) => v)
-async function forYou(interests: string[]) {
+async function forYou(all: string[]) {
+  const wanted = wantedInterests(all)
+  if (!wanted.length) return getTrending()
   let failure: unknown
-  const lists = await Promise.all(pickToday(interests, 6).map((c) => getTrending(c).then((r) => r.videos, (e) => ((failure = e), [] as Video[]))))
+  const lists = await Promise.all(pickToday(wanted, 6).map((c) => getTrending(c).then((r) => r.videos, (e) => ((failure = e), [] as Video[]))))
   // Aucun thème n'a répondu (hors connexion) : on montre l'erreur au lieu de vignettes grises sans fin.
   if (failure && !lists.some((l) => l.length)) throw failure
   const out = []
@@ -103,8 +105,8 @@ export function Home() {
   const feed = useAsync(() => (all.length ? getSubscriptionFeed(all) : Promise.resolve([])), [key, blocked.length], `feed:${key}`)
   const mix = !cat && settings.interests.length > 0
   const [attempt, retry] = useState(0)
-  const popular = useAsync(() => (cat ? getTrending(cat) : personal(mine, mix ? settings.interests : [])), [attempt, cat, mine, settings.region, blocked.length, settings.interests.join('.')], `pop:${settings.lang}:${settings.region}:${mine}:${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
-  const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(settings.interests, 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
+  const popular = useAsync(() => (cat ? getTrending(cat) : personal(mine, mix ? settings.interests : [])), [attempt, cat, mine, settings.region, blocked.length, !!settings.hideKids, settings.interests.join('.')], `pop:${settings.lang}:${settings.region}:${mine}:${cat ?? ''}:${mix ? settings.interests.join('.') : ''}`)
+  const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(wantedInterests(settings.interests), 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, !!settings.hideKids, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(settings.interests, 1)[0] ?? ''}:${settings.showShorts}`)
 
 
   // Chaîne ou sujet masqué depuis la dernière lecture : jamais montré, même depuis la copie gardée.

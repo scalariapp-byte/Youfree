@@ -129,3 +129,26 @@ const textOf = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => fol
 
 export const isHateful = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => HATE.test(textOf(v))
 export const isPolitical = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => POLITICS.test(textOf(v)) || POLITICS_CHANNEL.test(fold(v.channelTitle ?? ''))
+
+/** Jeux et univers des vidéos pour enfants : reconnus aussi dans le début de la description. */
+const KIDS_WORLD = new RegExp(
+  [
+    '\\b(minecraft|roblox|blox ?fruits?|brookhaven|grow a garden|adopt me|toca (boca|life|world)|gacha (life|club)|among us)\\b',
+    '\\b(brain ?rots?|skibidi|tralalero|tung tung|bombardi[rl]o|speakerman|tv ?man|titan (tv|speaker|camera))\\b',
+    '\\b(poppy playtime|huggy wuggy|garten of banban|rainbow friends|digital circus|sprunki|catnap)\\b',
+    '\\b(peppa pig|paw patrol|pat.?patrouille|cocomelon|baby shark|bluey|pyjamasques|pj masks|t.?choupi|masha (et|and)|miraculous ladybug|babybus|pinkfong|blippi|vlad (and|et|y) niki|like nastya|diana and roma|ryan.?s world|swan the voice|kids diana show)\\b',
+  ].join('|'),
+  'i',
+)
+const KIDS = /\b(pour (les )?(enfants?|petits|bebes?|tout.?petits)|for (kids|children|toddlers)|para (ninos|criancas)|per bambini|fur kinder|kids|toddlers?|comptines?|nursery rhymes?|canciones infantiles|jouets|toys|juguetes|brinquedos|poupees?|pate a modeler|play.?doh|squishy|squishies|dessins? animes? (enfants?|pour))\b/i
+export const isKids = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => KIDS_WORLD.test(textOf(v)) || KIDS.test(fold(`${v.title} ${v.channelTitle ?? ''}`))
+
+/** Les mêmes filtres pour les pages de TikTok, Instagram et Facebook (voir social.js) : une seule liste de mots pour toute l'appli. */
+export function filterSources(s: { hideAI?: boolean; hideClickbait?: boolean; hideHate?: boolean; hidePolitics?: boolean; hideKids?: boolean }) {
+  const words: string[] = []
+  if (s.hideAI) words.push(AI.source)
+  if (s.hideHate) words.push(HATE.source)
+  if (s.hidePolitics) words.push(POLITICS.source, POLITICS_CHANNEL.source)
+  if (s.hideKids) words.push(KIDS_WORLD.source, KIDS.source)
+  return { words, bait: s.hideClickbait ? BAIT.source : '', ai: !!s.hideAI }
+}

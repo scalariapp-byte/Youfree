@@ -76,6 +76,13 @@ export function topicRegex(): RegExp | null {
   return cacheRe
 }
 
+/** Sujets, artistes et chaînes exclus, pour les pages des réseaux. */
+export function excludedSources() {
+  const topic = topicRegex()?.source ?? ''
+  namesArtist('')
+  return { topic, artist: artistRe?.source ?? '', names: getBlocked().filter((c) => !isTopic(c) && c.title).map((c) => norm(c.title)) }
+}
+
 let artistKey = ''
 let artistRe: RegExp | null = null
 /** Vrai si l'un des textes (titre, chaîne, artiste) nomme un artiste exclu. */

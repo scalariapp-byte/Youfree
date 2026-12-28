@@ -4,6 +4,8 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import { arrange, MORE_NETS } from './layout'
 import { getSettings, picksOf, saveSettings, type SocialPick } from './storage'
 import { isMac, isNative } from './nativeFetch'
+import { filterSources } from './quality'
+import { excludedSources } from './topics'
 
 /** Réseaux adaptés à l'appli : boutons à retirer, diagnostic. */
 export type Adapted = 'tiktok' | 'instagram' | 'facebook'
@@ -80,7 +82,7 @@ export async function preloadNet() {
 export const confOf = (net: Net): Conf => {
   if (!isAdapted(net)) return { off: [], picks: [] }
   const s = getSettings()
-  return { off: arrange(net, s.layout?.[net]).hidden, picks: picksOf(s.socialPicks?.[net]).map((p) => p.sel) }
+  return { off: arrange(net, s.layout?.[net]).hidden, picks: picksOf(s.socialPicks?.[net]).map((p) => p.sel), filters: { ...filterSources(s), ...excludedSources(), lang: s.strictLang ? s.lang : '' } }
 }
 export function savePicks(net: Adapted, picks: SocialPick[]) {
   const seen = new Set<string>()

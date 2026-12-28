@@ -1,6 +1,6 @@
 // Point d'entrée des données : tout passe par le téléphone (InnerTube via youtubei.js),
 // sans clé ni quota. Le module lourd est chargé une seule fois, dès le démarrage.
-import { isAI, isClickbait, isHateful, isPolitical } from './quality'
+import { isAI, isClickbait, isHateful, isKids, isPolitical } from './quality'
 import { getBlocked, getSettings, type LocalChannel } from './storage'
 import { channelOfTopic, isTopic, norm, noteHit, topicRegex, namesArtist } from './topics'
 import { canUseLocal } from './nativeFetch'
@@ -64,9 +64,9 @@ export const uploadsOf = (channelId: string) => 'UU' + channelId.slice(2)
 
 /** Retire les chaînes masquées, les sujets exclus et les chaînes de ces sujets. */
 export function applyFilters(videos: Video[]): Video[] {
-  const { hideAI, hideClickbait, hideHate, hidePolitics } = getSettings()
-  if (hideAI || hideClickbait || hideHate || hidePolitics)
-    videos = videos.filter((v) => !(hideAI && isAI(v)) && !(hideClickbait && isClickbait(v)) && !(hideHate && isHateful(v)) && !(hidePolitics && isPolitical(v)))
+  const { hideAI, hideClickbait, hideHate, hidePolitics, hideKids } = getSettings()
+  if (hideAI || hideClickbait || hideHate || hidePolitics || hideKids)
+    videos = videos.filter((v) => !(hideAI && isAI(v)) && !(hideClickbait && isClickbait(v)) && !(hideHate && isHateful(v)) && !(hidePolitics && isPolitical(v)) && !(hideKids && isKids(v)))
   const blocked = getBlocked()
   if (!blocked.length) return videos.filter((v) => v.id)
   const chans = blocked.filter((c) => !isTopic(c))
@@ -86,6 +86,10 @@ export function applyFilters(videos: Video[]): Video[] {
     return true
   })
 }
+
+/** Centres d'intérêt à charger : ceux pour enfants sont laissés de côté quand ces vidéos sont masquées. */
+export const wantedInterests = (keys: string[]) =>
+  getSettings().hideKids ? keys.filter((k) => !isKids({ title: `${themeQuery('fr', k)} ${themeQuery('en', k)}`, channelTitle: '', description: '' })) : keys
 
 export const isShortVideo = (v: Video) =>
   !!v.isShort || (!v.live && v.durationSec > 0 && v.durationSec <= 60) || /#shorts?\b/i.test(v.title)

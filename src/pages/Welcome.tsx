@@ -179,6 +179,7 @@ export function Welcome() {
               <Sw on={!!s.hideClickbait} set={(v) => saveSettings({ hideClickbait: v })} label="Putaclics" />
               <Sw on={!!s.hideHate} set={(v) => saveSettings({ hideHate: v })} label="Humiliation et haine" />
               <Sw on={!!s.hidePolitics} set={(v) => saveSettings({ hidePolitics: v })} label="Politique et propagande" />
+              <Sw on={!!s.hideKids} set={(v) => saveSettings({ hideKids: v })} label="Vidéos pour enfants" />
               <Sw on={s.strictLang} set={(v) => saveSettings({ strictLang: v })} label="Seulement dans ma langue" />
             </div>
           </>
