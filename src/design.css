@@ -675,3 +675,8 @@ p.show-genres { margin: 0 0 6px; }
 .episodes h3 a { color: inherit; text-decoration: none; }
 .episodes .queue-list { max-height: 230px; margin-top: 10px; }
 .next-ep { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+/* Recherche vide : champ à ouvrir et recherches récentes. */
+.search-start { display: flex; flex-direction: column; gap: 4px; max-width: 640px; }
+.search-start .btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
+.search-start .recent { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 6px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.search-start .recent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

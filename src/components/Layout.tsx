@@ -63,7 +63,7 @@ export function useTheme() {
 }
 
 const RECENT = 'youfree:recentSearches'
-const getRecent = (): string[] => {
+export const getRecent = (): string[] => {
   try {
     const entries = JSON.parse(localStorage.getItem(RECENT) || '[]')
     return Array.isArray(entries) ? entries.filter((v): v is string => typeof v === 'string' && !!v.trim() && !v.includes('\uFFFD')).slice(0, 12) : []
@@ -94,7 +94,8 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   const pq = params.get('q')
   useEffect(() => {
     if (pq !== null) setQ(pq)
-  }, [pq])
+    else if (pathname === '/search') setQ('')
+  }, [pq, pathname])
   useEffect(() => {
     if (autoFocus) ref.current?.focus()
   }, [autoFocus])
@@ -122,9 +123,8 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
     if (!short && !m) addRecent(v)
     setQ(v)
     setOpen(false)
-    // Déjà dans « Films »… : la recherche tapée y reste.
-    const cat = pathname === '/search' ? params.get('cat') : ''
-    nav(short ? `/shorts?v=${short[1]}` : m ? `/watch/${m[1]}` : `/search?q=${encodeURIComponent(v)}${cat ? `&cat=${cat}` : ''}`)
+    // Toujours dans tout YouTube, même tapée depuis « Films »… : la catégorie se choisit ensuite dans les filtres.
+    nav(short ? `/shorts?v=${short[1]}` : m ? `/watch/${m[1]}` : `/search?q=${encodeURIComponent(v)}`)
     ref.current?.blur()
     onDone?.()
   }
@@ -268,6 +268,16 @@ export function Layout({ children }: { children: ReactNode }) {
   )
 
   useEffect(() => setSearching(false), [pathname])
+  // « Rechercher une vidéo » demandé par une page : le champ s'ouvre, prêt à écrire.
+  useEffect(() => {
+    const on = () => {
+      const wide = document.querySelector<HTMLInputElement>('.search-desktop input')
+      if (wide?.offsetParent) wide.focus()
+      else setSearching(true)
+    }
+    window.addEventListener('youfree:find', on)
+    return () => window.removeEventListener('youfree:find', on)
+  }, [])
   // Onglet choisi au démarrage.
   const navigate = useNavigate()
   const { startTab } = useSettings()

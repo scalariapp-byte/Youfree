@@ -1,3 +1,4 @@
+import { getRecent } from '../components/Layout'
 import { useZone } from '../lib/layout'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -27,6 +28,7 @@ const TRI = [
 /** Un tri n'a de sens que sur une liste bien remplie : ces pages sont chargées d'office. */
 const TRI_PAGES = 8
 
+const find = () => void window.dispatchEvent(new Event('youfree:find'))
 const KEY = 'youfree:searchOpts'
 const saved = (): SearchOpts => {
   try {
@@ -257,7 +259,7 @@ export function Search() {
         <div className="chips" aria-label="Raccourcis">
         {aired ? (
           <>
-            <Pick label={AIRED.find(([k]) => k === aired)![1]} on act={() => setCat('')} />
+            <Pick label={AIRED.find(([k]) => k === aired)![1]} on act={() => (setCat(''), !q && find())} />
             {genres.length > 0 && <Pick label={genres.find(([k]) => k === genre)?.[1] ?? 'Thème'} on={!!genre} act={() => (genre ? setCat(aired) : setSheet(true))} />}
             {grouped && <Pick label={VOICES.find(([k]) => k === ver)?.[1] ?? 'Version'} on={!!ver} act={() => (ver ? setCat(aired, genre, tri, '') : setSheet(true))} />}
             <Pick label={TRI.find(([k]) => k === tri)?.[1] ?? 'Trier'} on={tri !== 'relevance'} act={() => (tri !== 'relevance' ? setCat(aired, genre, 'relevance') : setSheet(true))} />
@@ -345,9 +347,21 @@ export function Search() {
               ))}
             </VideoGrid>
           )}
-          {done && items.length === 0 && shelf.length === 0 && (
+          {!q && !aired && (
+            <div className="search-start">
+              <button className="btn big" onClick={find}>
+                <Icon name="search" size={18} /> Rechercher une vidéo
+              </button>
+              {getRecent().map((r) => (
+                <button key={r} className="recent" onClick={() => setParams({ q: r })}>
+                  <Icon name="history" size={18} /> <span>{r}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {(!!q || !!aired) && done && items.length === 0 && shelf.length === 0 && (
             <p className="muted">
-              {!q && !aired ? 'Choisis une catégorie, ou tape une recherche.' : !q ? 'Rien à montrer pour le moment avec ces filtres.' : aired ? `« ${AIRED.find(([k]) => k === aired)?.[1]} » : rien trouvé pour « ${q} » sur les chaînes retenues.` : 'Aucun résultat avec ces filtres.'}{' '}
+              {!q ? 'Rien à montrer pour le moment avec ces filtres.' : aired ? `« ${AIRED.find(([k]) => k === aired)?.[1]} » : rien trouvé pour « ${q} » sur les chaînes retenues.` : 'Aucun résultat avec ces filtres.'}{' '}
               {opts.exact && (
                 <button className="link" onClick={() => apply({ ...opts, exact: false })}>
                   Voir aussi les vidéos proches
