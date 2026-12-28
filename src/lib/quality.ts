@@ -16,6 +16,9 @@ const AI = new RegExp(
     '\\b(but|mais) (it.?s|c.?est) (ai|ia)\\b',
     '\\bif .* (were|was) (a|an) .* \\(ai\\)',
     '\\bdeep ?fake\\b',
+    // Faux morceaux et fausses bandes-annonces : presque toujours faits par IA.
+    '\\bfan.?made\\b|\\bfaite? par (un|des) fans?\\b|\\b(concept|fake) (trailer|song)\\b',
+    '\\b(ai|ia) (generated|genere|cover|version|remix|fan)|\\b(cover|reprise|version|voix|remix) (par |by )?(ia|ai)\\b',
     '\\b(text|texte) (to|en) (video|speech)\\b',
   ].join('|'),
   'i',

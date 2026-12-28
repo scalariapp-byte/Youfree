@@ -457,7 +457,7 @@ export function Settings() {
 
           {pane === 'content' && (
             <>
-              <Toggle on={!!s.hideAI} set={(v) => saveSettings({ hideAI: v })} label="Masquer les vidéos IA" hint="Titres, descriptions ou chaînes qui indiquent une vidéo générée par IA (Sora, Veo, Midjourney, « vidéo IA »…)" />
+              <Toggle on={!!s.hideAI} set={(v) => saveSettings({ hideAI: v })} label="Masquer les vidéos IA" hint="Vidéos et musiques qui indiquent être faites par IA (Sora, Suno, « vidéo IA »…), et les « fan made »" />
               <Toggle on={!!s.hideClickbait} set={(v) => saveSettings({ hideClickbait: v })} label="Masquer les putaclics" hint="MAJUSCULES, !!!, 😱, « vous n’allez pas croire », « à 3h du matin »…" />
               <Toggle on={!!s.hideHate} set={(v) => saveSettings({ hideHate: v })} label="Masquer humiliation et haine" hint="Vidéos qui rabaissent ou humilient quelqu’un, moqueries, insultes, « clashs », harcèlement, racisme, sexisme, homophobie…" />
               <Toggle on={!!s.hidePolitics} set={(v) => saveSettings({ hidePolitics: v })} label="Masquer la politique et la propagande" hint="Élections, partis, personnalités politiques, propagande, complots, guerres, chaînes d’info en continu" />
@@ -642,6 +642,15 @@ export function Settings() {
 
           {pane === 'data' && (
             <div className="row-btns">
+              <Toggle
+                on={s.saveSearches !== false}
+                set={(v) => {
+                  if (!v) localStorage.removeItem('youfree:recentSearches')
+                  saveSettings({ saveSearches: v })
+                }}
+                label="Garder mes recherches"
+                hint="Désactivé : rien n’est enregistré, et la liste des recherches récentes est effacée"
+              />
               <label>Sauvegarde automatique</label>
               <Choice value={s.autoBackup} set={(v) => saveSettings({ autoBackup: v })} options={[['off', 'Non'], ['daily', 'Chaque jour'], ['weekly', 'Chaque semaine']]} />
               <p className="muted small-hint">

@@ -24,7 +24,7 @@ import { tapDiagOn, tapEntries } from '../lib/tapdiag'
 import { MusicFinder } from '../components/MusicFinder'
 import { toStored, Tr } from '../components/VideoCard'
 import { Player } from '../components/Player'
-import { getStreams } from '../lib/stream'
+import { keepShorts, readyShorts, shortsStock } from '../lib/shortsStock'
 import { canUseLocal } from '../lib/nativeFetch'
 
 function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: boolean }) {
@@ -215,7 +215,6 @@ function shortsFullscreen(on: boolean) {
 
 export function Shorts() {
   const [params] = useSearchParams()
-  const nav = useNavigate()
   const { state } = useLocation() as { state?: { list?: Video[] } }
   const startId = params.get('v')
   const cat: string | undefined = undefined
@@ -255,7 +254,7 @@ export function Shorts() {
   const { interests: chosen, lang } = useSettings()
   const interests = wantedInterests(chosen)
   // Sans recherche : Shorts tirés de tes centres d'intérêt (4 thèmes au hasard, puis 2 nouveaux à chaque page).
-  const load = async (token?: string) => {
+  const load = async (token?: string, early?: (l: Video[]) => void) => {
     if (q) {
       // Recherche : uniquement des Shorts, filtres appliqués, résultats sans fin.
       const generation = gen.current
@@ -268,7 +267,7 @@ export function Shorts() {
     const pool = [...interests].sort(() => Math.random() - 0.5)
     const keys = pool.slice(0, token ? 2 : 4)
     let failure: unknown
-    const lists = await Promise.all(keys.map((k) => getShorts(k).then((r) => r.videos, (e) => ((failure = e), [] as Video[]))))
+    const lists = await Promise.all(keys.map((k) => getShorts(k).then((r) => (early?.(r.videos), r.videos), (e) => ((failure = e), [] as Video[]))))
     if (failure && !lists.some((l) => l.length)) throw failure
     const out: Video[] = []
     for (let i = 0; i < 20; i++) for (const l of lists) if (l[i]) out.push(l[i])
@@ -312,17 +311,34 @@ export function Shorts() {
           if (!first.length) first = [{ id: startId, title: '', description: '', channelId: '', channelTitle: '', publishedAt: '', thumbnail: `https://i.ytimg.com/vi/${startId}/hqdefault.jpg`, durationSec: 0, views: 0, likes: 0, categoryId: '', live: false, isShort: true }]
         }
         if (!alive) return
-        const r = await load()
+        // Rien n'attend la fin du chargement : le Short demandé, la réserve, ou le premier thème qui répond.
+        const begin = (l: Video[]) => {
+          if (!alive || first.length || !l.length) return
+          first = l
+          setItems(l)
+          setActive(l[0].id)
+          setBusy(false)
+        }
+        if (first.length) {
+          const l = first
+          first = []
+          begin(l)
+        } else if (!q) begin(shortsStock())
+        const old = seenShorts()
+        const r = await load(undefined, (l) => begin(onlyLang(applyFilters(l).filter((v) => !old.has(v.id)), lang)))
         if (!alive) return
         const seen = new Set(first.map((x) => x.id))
         const list = [...first, ...r.videos.filter((x) => !seen.has(x.id))]
         setItems([...new Map(list.map((v) => [v.id, v])).values()])
         setNext(r.next)
-        setActive(list[0]?.id ?? null)
-        feed.current?.scrollTo({ top: 0 })
+        // On a peut-être déjà fait défiler : la position ne bouge pas.
+        if (!first.length) {
+          setActive(list[0]?.id ?? null)
+          feed.current?.scrollTo({ top: 0 })
+        }
       } catch (e) {
         // Le Short demandé est là : il se lit, même si la suite n'a pas pu être chargée.
-        if (alive && first.length) (setItems(first), setNext('more'), setActive(first[0].id))
+        if (alive && first.length) setNext('more')
         else if (alive) setError(e as Error)
       } finally {
         if (alive) setBusy(false)
@@ -381,17 +397,17 @@ export function Shorts() {
     const rec = cur && window.setTimeout(() => recordShort({ id: cur.id, title: cur.title, channelId: cur.channelId, channelTitle: cur.channelTitle, thumbnail: cur.thumbnail, views: cur.views }), 2000)
     const i = items.findIndex((x) => x.id === active)
     if (i >= items.length - 4) loadMore().catch(() => {}) // réessayé au Short suivant
-    // Précharge les flux des deux Shorts suivants : le défilement est instantané.
-    if (canUseLocal() && !isSlow()) items.slice(i + 1, i + 3).forEach((x) => getStreams(x.id).catch(() => {}))
+    // Précharge les flux des trois Shorts suivants, ceux qui seront vraiment montrés : le défilement est instantané.
+    const shown = applyFilters(items)
+    const at = shown.findIndex((x) => x.id === active)
+    if (canUseLocal() && !isSlow()) readyShorts(shown.slice(at + 1, at + 4))
+    if (!q && !startId && at >= 0) keepShorts(shown.slice(at + 1))
     return () => clearTimeout(rec || undefined)
   }, [active, items, loadMore, grid, busy, error])
 
   return (
     <div className="shorts-page">
       <div className="shorts-top">
-        <button className="icon-btn" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} aria-label="Retour">
-          <Icon name="back" />
-        </button>
         <form className="shorts-search" onSubmit={(e) => {
             e.preventDefault()
             const v = (e.currentTarget.elements[0] as HTMLInputElement).value.trim()

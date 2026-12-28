@@ -5,7 +5,7 @@ import { listen, voiceAvailable } from '../lib/voice'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAllSubs } from '../lib/useSubs'
-import { useSettings } from '../lib/storage'
+import { getSettings, saveSettings, useSettings } from '../lib/storage'
 import { Icon } from './Icon'
 import { AccountButton } from './AccountSheet'
 import { UpdateBanner } from './UpdateBanner'
@@ -63,12 +63,14 @@ const RECENT = 'youfree:recentSearches'
 const getRecent = (): string[] => {
   try {
     const entries = JSON.parse(localStorage.getItem(RECENT) || '[]')
-    return Array.isArray(entries) ? entries.filter((v): v is string => typeof v === 'string' && !!v.trim()).slice(0, 12) : []
+    return Array.isArray(entries) ? entries.filter((v): v is string => typeof v === 'string' && !!v.trim() && !v.includes('\uFFFD')).slice(0, 12) : []
   } catch {
     return []
   }
 }
+const clearRecent = () => localStorage.removeItem(RECENT)
 const addRecent = (q: string) => {
+  if (getSettings().saveSearches === false) return
   try {
     localStorage.setItem(RECENT, JSON.stringify([q, ...getRecent().filter((x) => x !== q)].slice(0, 12)))
   } catch {
@@ -105,6 +107,8 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   }, [q])
 
   const [listening, setListening] = useState(false)
+  const listenRef = useRef(false)
+  const [, redraw] = useState(0)
   const go = (v: string) => {
     v = v.trim()
     if (!v) return
@@ -131,7 +135,12 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
         value={q}
         onChange={(e) => (setQ(e.target.value), setOpen(true))}
         onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onBlur={() => setTimeout(() => {
+          // La croix rend la main au champ : la recherche reste ouverte.
+          if (document.activeElement === ref.current) return
+          setOpen(false)
+          if (autoFocus && !listenRef.current) onDone?.()
+        }, 150)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') (e.preventDefault(), setSel((i) => Math.min(i + 1, list.length - 1)))
           if (e.key === 'ArrowUp') (e.preventDefault(), setSel((i) => Math.max(i - 1, -1)))
@@ -153,14 +162,14 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
           className={`icon-btn small mic-btn ${listening ? 'on' : ''}`}
           aria-label="Recherche vocale"
           onClick={async () => {
-            setListening(true)
+            setListening((listenRef.current = true))
             try {
               const t = await listen()
               if (t) go(t)
             } catch (e) {
               window.dispatchEvent(new CustomEvent('youfree:toast', { detail: (e as Error).message }))
             } finally {
-              setListening(false)
+              setListening((listenRef.current = false))
             }
           }}
         >
@@ -175,6 +184,21 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
               <span>{x}</span>
             </li>
           ))}
+          {!q.trim() && (
+            <li className="suggest-tools" onMouseDown={(e) => e.preventDefault()}>
+              <button type="button" onClick={() => (clearRecent(), redraw((n) => n + 1))}>Effacer</button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearRecent()
+                  saveSettings({ saveSearches: false })
+                  window.dispatchEvent(new CustomEvent('youfree:toast', { detail: 'Recherches plus enregistrées. Pour changer : Réglages › Mes données' }))
+                }}
+              >
+                Ne plus enregistrer
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </form>
@@ -232,9 +256,6 @@ export function Layout({ children }: { children: ReactNode }) {
       <header className={`topbar ${searching ? 'searching' : switcher ? 'with-nets' : ''}`}>
         {searching ? (
           <>
-            <button className="icon-btn" onClick={() => setSearching(false)} aria-label="Retour">
-              <Icon name="back" />
-            </button>
             <SearchBar autoFocus onDone={() => setSearching(false)} />
           </>
         ) : (

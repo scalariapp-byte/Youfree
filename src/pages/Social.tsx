@@ -6,7 +6,7 @@ import { Sheet } from '../components/Sheet'
 import { ZoneEditor } from '../components/ZoneEditor'
 import { useZone } from '../lib/layout'
 import { isNative } from '../lib/nativeFetch'
-import { confOf, darkNow, isAdapted, isNet, NETS, noteNet, pageOf, savePicks, Social as Pane, type Net } from '../lib/social'
+import { confOf, darkNow, guestPage, isAdapted, isNet, NETS, noteNet, pageOf, savePicks, Social as Pane, type Net } from '../lib/social'
 import { diagnose, reportText, type Look } from '../lib/netscan'
 import { useSettings, type SocialPick } from '../lib/storage'
 import { connectTikTok, disconnectTikTok, useTikTok } from '../lib/tiktok'
@@ -34,6 +34,7 @@ function Site({ net }: { net: Net }) {
   const [failed, setFailed] = useState(false)
   const [logged, setLogged] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [guest, setGuest] = useState(() => localStorage.getItem('youfree:guest') ?? '')
   const [sure, setSure] = useState(false)
   const [diag, setDiag] = useState('')
   const [found, setFound] = useState<Look[] | null>(null)
@@ -56,7 +57,7 @@ function Site({ net }: { net: Net }) {
     // Une page précise n'est ouverte qu'une fois : ensuite on retrouve le site là où on l'a laissé.
     const open = !!asked && opened.current !== where
     opened.current = where
-    await Pane.show({ ...rect(), net, url: asked || (yes ? NETS[net].home : NETS[net].login), open, dark, conf: confOf(net) })
+    await Pane.show({ ...rect(), net, url: asked || (yes ? NETS[net].home : guestPage(net)), open, dark, conf: confOf(net) })
     // Quitté pendant l'ouverture.
     if (!box.current) await Pane.hide()
   }, [net, asked, where, dark])
@@ -132,6 +133,7 @@ function Site({ net }: { net: Net }) {
     else nav('/', { replace: true })
   }
   const login = async () => {
+    if (net !== 'tiktok') return void Pane.go({ net, what: '', url: NETS[net].login }).catch((e: Error) => toast(e.message))
     setBusy(true)
     await connectTikTok().catch((e: Error) => toast(e.message))
     await Pane.go({ net, what: '', url: NETS.tiktok.home }).catch(() => {})
@@ -185,10 +187,15 @@ function Site({ net }: { net: Net }) {
           </>
         )}
       </div>
-      {native && net === 'tiktok' && !logged && !picking && !diag && (
-        <button className="so-login" onClick={() => void login()}>
-          Se connecter à TikTok pour aimer, suivre et commenter
-        </button>
+      {native && (net === 'tiktok' || net === 'instagram') && !logged && !guest.includes(net) && !picking && !diag && (
+        <div className="so-guest">
+          <button className="so-login" onClick={() => void login()}>
+            Se connecter à {NETS[net].name} pour aimer, suivre et commenter
+          </button>
+          <button className="so-login" onClick={() => (localStorage.setItem('youfree:guest', `${guest} ${net}`), setGuest(`${guest} ${net}`))}>
+            Sans compte
+          </button>
+        </div>
       )}
       <div className="so-box" ref={box}>
         {!native ? (
@@ -250,6 +257,11 @@ function Site({ net }: { net: Net }) {
         {adapted && <ZoneEditor zone={net} />}
         {net === 'tiktok' && <ZoneEditor zone="tiktokBar" />}
         <ZoneEditor zone="nets" />
+        {native && (net === 'tiktok' || net === 'instagram') && !logged && (
+          <button className="btn big ghost" onClick={() => (setTune(false), void login())}>
+            Se connecter à {NETS[net].name}
+          </button>
+        )}
         {logged && (
           <button className="link danger" onClick={() => void logout()}>
             {sure ? 'Confirmer la déconnexion' : `Déconnecter ${NETS[net].name}`}

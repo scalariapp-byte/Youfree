@@ -44,6 +44,8 @@ export interface Settings {
   hideHate?: boolean
   /** Masquer la politique, la propagande et le complotisme. */
   hidePolitics?: boolean
+  /** Garder mes recherches récentes (oui si absent). */
+  saveSearches?: boolean
   /** Masquer les vidéos pour enfants (Minecraft, Roblox, jouets, comptines…). */
   hideKids?: boolean
   /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */

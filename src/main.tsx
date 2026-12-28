@@ -30,6 +30,8 @@ import('./lib/google')
   .then((m) => m.syncIfDue())
   .catch(() => {})
 import('./lib/ahead').then((a) => a.startAhead())
+// L'accueil passe d'abord ; les Shorts se préparent juste après.
+setTimeout(() => void import('./lib/shortsStock').then((m) => m.warmShorts()).catch(() => {}), 2500)
 import('./lib/notify').then((n) => n.startNotifications())
 // Musique restée en route après la fermeture de la fenêtre : on la reprend ici.
 import('./lib/background').then((b) => b.resumeFromClosed())
@@ -55,6 +57,9 @@ import('@capacitor/app').then(({ App: CapApp }) =>
     // TikTok, Instagram, Facebook : « retour » recule d'abord dans leur page.
     const so = document.querySelector<HTMLElement>('.so-back')
     if (so) return so.click()
+    // Recherche ouverte : elle se ferme.
+    const typing = document.querySelector<HTMLElement>('.topbar.searching input')
+    if (typing) return typing.blur()
     const np = document.querySelector<HTMLElement>('.np-close')
     if (np) return np.click()
     // Écran de bienvenue : étape précédente.

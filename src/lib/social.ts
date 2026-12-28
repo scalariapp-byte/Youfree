@@ -55,6 +55,8 @@ interface SocialPlugin {
 }
 export const Social = registerPlugin<SocialPlugin>('Social')
 
+/** Première page sans compte : les Reels d'Instagram sont publics, le reste d'Instagram et Facebook demandent une connexion. */
+export const guestPage = (net: Net) => (net === 'instagram' ? 'https://www.instagram.com/reels/' : NETS[net].login)
 /** Les sites suivent le thème de l'appli. */
 export const darkNow = (theme: string) => (theme === 'light' ? false : theme === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : true)
 const LAST = 'youfree:lastNet'

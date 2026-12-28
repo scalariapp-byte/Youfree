@@ -517,3 +517,13 @@ button.short-card { padding: 0; border: 0; text-align: left; color: #fff; font: 
   .ms-side .ms-tile:hover, .lib-tiles .lib-tile:hover { background: var(--surface-3); }
 }
 :root[data-radius='square'] :is(.ms-side .ms-tile,.grid > .card .thumb,.net-switch,.net-switch button) { border-radius: 4px; }
+
+/* Recherche ouverte : elle tient dans l'écran, sans second cadre autour du texte. */
+.search { min-width: 0; }
+.topbar.searching .search { width: auto; }
+.search input:focus-visible, .shorts-search input:focus-visible { outline: none; }
+.suggest .suggest-tools { display: flex; justify-content: space-between; gap: 8px; min-height: 0; padding: 6px 4px 0; background: none; cursor: default; }
+.suggest-tools button { min-height: 40px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: var(--muted); font-size: .86rem; }
+.so-guest { display: flex; flex: none; }
+.so-guest > :first-child { flex: 1; min-width: 0; }
+.so-guest > :last-child { flex: none; width: auto; font-weight: 700; }

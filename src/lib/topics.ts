@@ -3,7 +3,8 @@
 // Une chaîne dont au moins 2 vidéos tombent dans un sujet exclu est masquée entièrement :
 // c'est « toutes les chaînes du même type ».
 import { INTERESTS, type Interest } from './interests'
-import { getBlocked, toggleBlock, type LocalChannel } from './storage'
+import { getBlocked, getSettings, toggleBlock, type LocalChannel } from './storage'
+import { isAI } from './quality'
 
 export const TOPIC = 'topic:'
 export const isTopic = (c: LocalChannel) => c.id.startsWith(TOPIC)
@@ -102,7 +103,9 @@ export function namesArtist(...texts: string[]): boolean {
 export function filterTracks<T extends { title: string; artist: string; artistId?: string }>(tracks: T[]): T[] {
   const chans = getBlocked().filter((c) => !isTopic(c))
   const re = topicRegex()
+  const { hideAI } = getSettings()
   return tracks.filter((t) => {
+    if (hideAI && isAI({ title: t.title, channelTitle: t.artist, description: '' })) return false
     const text = `${t.title} ${t.artist}`
     return !chans.some((c) => (!!c.id && c.id === t.artistId) || (!!c.title && c.title === t.artist)) && !re?.test(` ${norm(text)} `) && !namesArtist(t.title, t.artist)
   })

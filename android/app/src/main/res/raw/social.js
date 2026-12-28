@@ -110,7 +110,7 @@
     })
     // Une règle par choix : une adresse devenue fausse n'annule pas les autres.
     picks.forEach(function (p) { out += '\n' + p + '{display:none!important}' })
-    out += '\n[data-ecrin="gone"]{display:none!important}'
+    out += '\n[data-ecrin="gone"]{display:none!important}[data-ecrin="blank"]{visibility:hidden!important}[data-ecrin="blank"] *{visibility:hidden!important}'
     if (sheet.textContent !== out) sheet.textContent = out
     if (!sheet.isConnected && document.documentElement) (document.head || document.documentElement).appendChild(sheet)
   }
@@ -153,14 +153,53 @@
   }
   /** Fil d'accueil seulement : une page ouverte exprès (profil, publication, messages) n'est jamais filtrée. */
   var feed = function () { return /^\/(home(\.php)?\/?)?$/.test(location.pathname) }
+  /** Reels : chaque vidéo est une case de la liste qui défile. Une case déjà à l'écran n'est pas retirée sous les yeux. */
+  function reels() {
+    if (!/^\/reels?\//.test(location.pathname)) return
+    document.querySelectorAll('video').forEach(function (v) {
+      var e = v
+      while (e.parentElement && e.parentElement !== document.body && e.parentElement.clientHeight < innerHeight * 1.6 && e.parentElement.scrollHeight < innerHeight * 1.6) e = e.parentElement
+      var r = e.getBoundingClientRect()
+      if (e === v || e.getAttribute('data-ecrin') === 'blank' || r.top < innerHeight * 0.5 || e.querySelectorAll('video').length > 1) return
+      if ((off.ads && hasAd(e)) || refused(e, true)) { e.setAttribute('data-ecrin', 'blank'); window.__ecrinCut = (window.__ecrinCut || 0) + 1 }
+    })
+  }
+  // Instagram fixe la place de chaque Reel : la case retirée reste vide, on passe donc aussitôt à la suivante, dans le même sens.
+  var rolls = new WeakMap(), settle = 0
+  if (net === 'instagram') {
+    window.addEventListener('scroll', function (ev) {
+      var l = ev.target === document ? document.scrollingElement : ev.target
+      if (!l || !/^\/reels?\//.test(location.pathname)) return
+      var was = rolls.get(l), now = l.scrollTop
+      if (!was) rolls.set(l, (was = { top: now, dir: 1 }))
+      if (Math.abs(now - was.top) > 2) { was.dir = now > was.top ? 1 : -1; was.top = now }
+      clearTimeout(settle)
+      settle = setTimeout(function () {
+        var b = document.querySelectorAll('[data-ecrin="blank"]')
+        for (var i = 0; i < b.length; i++) {
+          var r = b[i].getBoundingClientRect()
+          if (r.height && Math.abs(r.top + r.height / 2 - innerHeight / 2) < r.height * 0.4) return l.scrollBy({ top: was.dir * r.height, behavior: 'smooth' })
+        }
+      }, 90)
+    }, true)
+    window.addEventListener('play', function (e) { if (e.target.closest && e.target.closest('[data-ecrin="blank"]')) e.target.pause() }, true)
+  }
   /** Texte d'une publication, sans les petits mots des boutons. */
   function textOf(box) {
     var w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), out = ''
     for (var t; (t = w.nextNode()) && out.length < 600;) if (t.nodeValue.trim().length >= 12 && !/^(STYLE|SCRIPT)$/.test(t.parentNode.nodeName)) out += t.nodeValue.trim() + ' '
     return out
   }
-  function refused(box) {
-    if (!rules.any || !feed()) return false
+  /** Étiquette posée par Instagram ou Facebook sur une publication faite avec l'IA. */
+  var AILABEL = /^(infos? (sur l.)?ia|ai info|contenu (g[ée]n[ée]r[ée] par l.)?ia|cr[ée][ée]e? (avec|par) l.ia|fait avec l.ia|made with ai|ai.generated( content)?)$/i
+  function madeByAI(box) {
+    var w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT)
+    for (var t, n = 0; (t = w.nextNode()) && n < 60; n++) if (AILABEL.test(t.nodeValue.trim())) return true
+    return false
+  }
+  function refused(box, reel) {
+    if (!(rules.any || rules.ai) || !(reel || feed())) return false
+    if (rules.ai && madeByAI(box)) return true
     var s = textOf(box)
     if (box.__ecrinText !== s || box.__ecrinRules !== rules) { box.__ecrinText = s; box.__ecrinRules = rules; box.__ecrinNo = !!s && unwanted(s, '') }
     return box.__ecrinNo
@@ -201,6 +240,7 @@
   function sweep() {
     var i, l
     if (net === 'instagram' || net === 'facebook') {
+      reels()
       l = document.querySelectorAll(net === 'instagram' ? 'article' : '[data-tracking-duration-id]')
       for (i = 0; i < l.length; i++) {
         // Le contenu d'une même case change pendant le défilement.
@@ -223,7 +263,27 @@
         else if (hit.getAttribute('data-ecrin') === 'gone') hit.removeAttribute('data-ecrin')
       }
     }
-    if (net === 'tiktok') { rail(); fit() }
+    if (net === 'tiktok') { rail(); fit(); guest() }
+  }
+  // Sans compte, TikTok ouvre sa fenêtre de connexion par-dessus le fil : son propre bouton « Ignorer » est touché.
+  // Elle reste quand on vient de toucher un bouton (J'aime, Suivre…) : c'est alors une vraie demande de connexion.
+  var SKIP = /^(ignorer|passer|plus tard|pas maintenant|skip|not now|continu(er|e) (en tant qu.invit[ée]|as guest))$/i
+  var asked = 0
+  window.addEventListener('click', function (e) { if (e.isTrusted && e.target.closest && e.target.closest('button,a,[role="button"]')) asked = Date.now() }, true)
+  function guest() {
+    var m = document.querySelector('[data-e2e="login-modal"],#login-modal')
+    if (!m) return
+    if (m.__ecrinKeep === undefined) m.__ecrinKeep = Date.now() - asked < 3000
+    // Date de naissance : la réponse appartient à la personne, rien n'est touché.
+    if (/date de naissance|birthday|date of birth/i.test(m.textContent || '')) return
+    if (m.__ecrinKeep || !m.getClientRects().length || (m.__ecrinTries || 0) >= 5) return
+    var box = m.closest('[role="dialog"]') || m.parentElement || m, l = box.querySelectorAll('button,[role="button"],a,div,span,p'), b = null
+    for (var i = 0; !b && i < l.length; i++) if (!l[i].children.length && SKIP.test((l[i].textContent || '').trim())) b = l[i]
+    b = b || box.querySelector('[data-e2e="modal-close-inner-button"]')
+    if (!b) return
+    m.__ecrinTries = (m.__ecrinTries || 0) + 1
+    ;(b.closest('button,[role="button"],a') || b).click()
+    setTimeout(guest, 800)
   }
   /** Colonne J'aime, commentaires… plus loin que le bord : ramenée dans l'écran, quelle que soit la présentation. */
   function fit() {
@@ -384,6 +444,7 @@
     var e = document.querySelector('[data-e2e="nav-' + what + '"]')
     e = e && (e.closest('a') || e.querySelector('a') || e)
     if (!e || studio()) return false
+    asked = Date.now()
     e.click()
     return true
   }

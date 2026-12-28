@@ -51,7 +51,9 @@ export async function sidAuth(cookie: string) {
 }
 
 export const localFetch: typeof fetch = async (input, init) => {
-  const req = new Request(input as RequestInfo, init)
+  let req = new Request(input as RequestInfo, init)
+  // Suggestions de recherche : sans cette demande, Google répond dans un autre alphabet informatique et « Capéo » devient « Cap\uFFFDo ».
+  if (/^https:\/\/suggestqueries/.test(req.url) && !/[?&]oe=/.test(req.url)) req = new Request(`${req.url}&ie=utf-8&oe=utf-8`, req)
   if (!isNative()) {
     // Dev : réécriture vers le proxy Vite, qui relaie vers youtube.com.
     const url = new URL(req.url)
