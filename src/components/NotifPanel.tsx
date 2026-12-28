@@ -25,6 +25,20 @@ export function NotifPanel() {
       </div>
       {all && (
         <>
+          <div className="pref">
+            <span>
+              <strong>Nouveaux épisodes de Ma liste</strong>
+              <small>Séries et animés gardés avec le cœur. Vérifié quand l’appli est ouverte ou en arrière-plan.</small>
+            </span>
+            <button
+              className={`switch ${s.notifyShows !== false ? 'on' : ''}`}
+              aria-label="Nouveaux épisodes de Ma liste"
+              onClick={async () => {
+                if (s.notifyShows === false) await askPermission()
+                saveSettings({ notifyShows: s.notifyShows === false })
+              }}
+            />
+          </div>
           <p className="muted">Choisis les chaînes qui te préviennent quand elles publient une vidéo.</p>
           {subs.length === 0 && <p className="muted">Abonne-toi d’abord à des chaînes.</p>}
           {subs.map((c) => {

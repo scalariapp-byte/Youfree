@@ -2,6 +2,8 @@ import { VideoExtras } from '../components/VideoExtras'
 import { getMini, setMini } from '../components/MiniVideo'
 import { dislikes, seekTo } from '../lib/extras'
 import { useZone } from '../lib/layout'
+import { EpisodePanel, useEpisode } from '../components/Shows'
+import { lengthOf, track } from '../lib/episodes'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Player } from '../components/Player'
@@ -134,6 +136,16 @@ export function Watch() {
     }
   }, [id])
 
+  // Épisode d'une série : la suite est l'épisode d'après, pas une autre vidéo de la chaîne.
+  const ep = useEpisode(v)
+  const quit = useRef(() => {})
+  quit.current = () => {
+    const l = live.current
+    const long = v?.durationSec || lengthOf(id)
+    if (v && ep.series && long > 0 && l.t > long * 0.92) track(v, true)
+  }
+  useEffect(() => () => quit.current(), [id])
+
   const descTr = useTr(v?.description ?? '')
   if (video.error) return <div className="page"><ErrorBox error={video.error} /></div>
 
@@ -144,16 +156,24 @@ export function Watch() {
   const seenIds = new Set(getHistory().map((h) => h.id))
   const next = more.data?.find((x) => !seenIds.has(x.id))
 
+  const ended = () => {
+    if (v && ep.series) track(v, true)
+    if (nextInList) return nav(`/watch/${nextInList.id}?list=${plist!.id}&i=${listPos + 1}`, { replace: true })
+    const then = ep.series ? ep.chain : autoplay ? next : undefined
+    if (then) nav(`/watch/${then.id}`, { replace: true })
+  }
+
   return (
     <div className="watch">
       <div className="watch-main">
-        <Player key={`${id}-${tParam ?? ''}`} id={id} start={start} title={v ? decode(v.title) : ''} artist={v?.channelTitle} onEnded={() => (nextInList ? nav(`/watch/${nextInList.id}?list=${plist!.id}&i=${listPos + 1}`, { replace: true }) : autoplay && next && nav(`/watch/${next.id}`, { replace: true }))} />
+        <Player key={`${id}-${tParam ?? ''}`} id={id} start={start} title={v ? decode(v.title) : ''} artist={v?.channelTitle} onEnded={ended} />
         {v && (
           <>
             <VideoExtras id={id} description={v.description} />
             <h1 className="watch-title">
               <Tr text={decode(v.title)} />
             </h1>
+            {!plist && <EpisodePanel v={v} {...ep} />}
             <div className="watch-bar">
               <Link to={v.channelId ? `/channel/${v.channelId}` : `/watch/${id}`} className="watch-channel">
                 <Avatar src={ch?.thumbnail} name={v.channelTitle} size={40} />

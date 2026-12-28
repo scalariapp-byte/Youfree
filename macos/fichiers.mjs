@@ -98,11 +98,16 @@ async function fetchParts(urls, dest, step) {
   }
 }
 
+const stopped = new Set()
+export const cancel = ({ job }) => (stopped.add(job), {})
 export async function download({ video, audio, videoParts = [], audioParts = [], title, ext, job, folder }, tell) {
   const e = ext === 'webm' ? 'webm' : 'mp4'
   const id = randomUUID()
   const [v, a, out] = ['v', 'a', 'o'].map((x) => temp(id + x))
-  const say = (percent, step) => tell({ job, percent: Math.round(percent), step })
+  const say = (percent, step) => {
+    if (percent < 100 && stopped.delete(job)) throw new Error('arrêté')
+    tell({ job, percent: Math.round(percent), step })
+  }
   try {
     const cut = videoParts.length > 0
     const image = (p) => say(p * 80, 'Téléchargement')

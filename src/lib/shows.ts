@@ -76,6 +76,20 @@ export function showOf(v: V): string {
   return name === name.toUpperCase() && name.length > 5 ? nice(name.toLowerCase()) : name
 }
 const nice = (s: string) => s.replace(/(^|\s)(\p{L})/gu, (m, a, c, i) => (i === 0 || !/^(de|des|du|et|la|le|les|en|à|un|une)(?!\p{L})/u.test(s.slice(i + a.length)) ? a + c.toUpperCase() : m))
+/** Chaînes qui publient aussi en version originale, ou sans le dire : le titre seul fait foi. */
+const UNSURE = /crunchyroll|animation digital|anime manga official|it's anime|tms|hidive|marodi/i
+export type Voice = 'vf' | 'vost'
+/** Versions annoncées par le titre (les deux si on peut choisir). Sans indice, une chaîne française diffuse en français. */
+export function voices(v: V): Voice[] {
+  const t = v.title.replace(/sous[- ]?titr\p{L}*(?: en)? fran\p{L}*/giu, 'vostfr')
+  const vf = /(?<!\p{L})(?:vf|french dub|version fran\p{L}*|en fran[cç]\p{L}*|doubl\p{L}* (?:en )?fran\p{L}*)(?!\p{L})/iu.test(t)
+  const vost = /vost|sous[- ]?titr/i.test(t)
+  if (vf || vost) return [...(vf ? ['vf' as const] : []), ...(vost ? ['vost' as const] : [])]
+  return UNSURE.test(v.channelTitle ?? '') || /english|anglais/i.test(t) ? [] : ['vf']
+}
+export const VOICES: [Voice, string][] = [['vf', 'VF'], ['vost', 'VOSTFR']]
+/** Versions à proposer : seulement si le choix change quelque chose. */
+export const voiceChoices = (l: V[]) => VOICES.filter(([k]) => l.some((v) => voices(v).includes(k)) && l.some((v) => !voices(v).includes(k)))
 export const showKey = (name: string) => plain(name).replace(/^(le|la|les|l|the) /, '')
 
 export interface Show {
@@ -110,5 +124,29 @@ export function sortShows(l: Show[], order: Order): Show[] {
 /** Films et dessins animés : chaque vidéo compte pour elle-même. */
 export const sortVideos = (l: Video[], order: Order) =>
   order === 'relevance' ? l : sortShows(l.map((v) => ({ key: v.id, name: order === 'az' ? showOf(v) : '', videos: [v] })), order).map((s) => s.videos[0])
+/** Place d'un épisode dans la série (0 : sans numéro). Pas de saison dans le titre : la première. */
+export const slotOf = (v: V) => (episodeOf(v) ? (seasonOf(v) || 1) * 1e4 + episodeOf(v) : 0)
+/** Épisode d'après, dans la même version si possible. */
+export function nextEpisode<T extends Video>(list: T[], cur: V & { id: string }): T | undefined {
+  const l = inOrder(list) as T[]
+  const here = slotOf(cur)
+  if (!here) return l[l.findIndex((v) => v.id === cur.id) + 1 || l.length]
+  const at = Math.min(...l.map(slotOf).filter((s) => s > here))
+  const same = l.filter((v) => slotOf(v) === at)
+  const mine = voices(cur)
+  return same.find((v) => voices(v).some((x) => mine.includes(x))) ?? same[0]
+}
+/** Vrai si c'est bien la suite directe (rien ne manque entre les deux). */
+export const follows = (a: V, b: V) => {
+  const [x, y] = [slotOf(a), slotOf(b)]
+  return !x || !y || y === x + 1 || (Math.floor(y / 1e4) === Math.floor(x / 1e4) + 1 && y % 1e4 === 1)
+}
+/** Un seul fichier par épisode (une version), dans l'ordre. */
+export function onePerEpisode<T extends Video>(list: T[]): T[] {
+  const seen = new Set<number>()
+  return (inOrder(list) as T[]).filter((v) => !slotOf(v) || (!seen.has(slotOf(v)) && seen.add(slotOf(v))))
+}
+/** « S2 · Ép. 4 », « Épisode 4 », ou rien. */
+export const epLabel = (v: V) => (episodeOf(v) ? (seasonOf(v) > 1 ? `S${seasonOf(v)} · Ép. ${episodeOf(v)}` : `Épisode ${episodeOf(v)}`) : '')
 export const inOrder = (l: Video[]) =>
   [...l].sort((a, b) => (seasonOf(a) || 1) - (seasonOf(b) || 1) || (episodeOf(a) || 1e6) - (episodeOf(b) || 1e6) || version(a) - version(b) || a.title.localeCompare(b.title, 'fr', { numeric: true }))

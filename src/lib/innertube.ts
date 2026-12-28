@@ -101,6 +101,9 @@ function findChannelId(node: any): string {
   return s
 }
 
+/** Vidéo publiée par plusieurs chaînes : la première de la fenêtre « Collaborateurs ». */
+const together = (author: any): string => author?.endpoint?.command?.inline_content?.custom_content?.items?.map((i: any) => i?.renderer_context?.command_context?.on_tap?.payload?.browseId).find((x: unknown) => typeof x === 'string' && /^UC[\w-]{22}$/.test(x)) ?? ''
+
 const thumbFor = (id: string) => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
 const bestThumb = (arr: any): string => {
   if (!Array.isArray(arr) || !arr.length) return ''
@@ -168,7 +171,7 @@ function toVideo(n: any, fallbackChannel?: { id: string; title: string }): Video
     id,
     title: txt(n.title),
     description: txt(n.description_snippet) || (typeof n.description === 'string' ? n.description : ''),
-    channelId: n.author?.id && n.author.id !== 'N/A' ? n.author.id : fallbackChannel?.id ?? '',
+    channelId: n.author?.id && n.author.id !== 'N/A' ? n.author.id : fallbackChannel?.id || together(n.author),
     channelTitle: n.author?.name && n.author.name !== 'N/A' ? n.author.name : fallbackChannel?.title ?? '',
     publishedAt: parseRelative(txt(n.published)),
     thumbnail: thumbFor(id),
@@ -378,7 +381,7 @@ export async function video(id: string): Promise<Video> {
     id,
     title: txt(primary.title),
     description: txt(secondary?.description),
-    channelId: owner?.id ?? '',
+    channelId: (owner?.id !== 'N/A' && owner?.id) || together(owner),
     channelTitle: owner?.name ?? '',
     publishedAt: parseRelative(txt(primary.published)) || parseRelative(txt(primary.relative_date)),
     thumbnail: thumbFor(id),

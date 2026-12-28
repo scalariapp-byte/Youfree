@@ -38,6 +38,7 @@ import('./lib/background').then((b) => b.resumeFromClosed())
 import('./lib/importer').then((i) => i.startImports())
 // Téléchargements interrompus par la fermeture de l'appli.
 import('./lib/offline').then((o) => o.startQueue())
+import('./lib/videoQueue').then((q) => q.startVideoQueue())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

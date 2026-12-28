@@ -16,7 +16,7 @@ import { DEFAULT_OPTS, type SearchOpts } from '../lib/searchPlus'
 import { AIRED, airedKinds, isAiredKey } from '../lib/aired'
 import { getSettings } from '../lib/storage'
 import { genresOf, genreText } from '../lib/genres'
-import { sortVideos } from '../lib/shows'
+import { sortVideos, VOICES } from '../lib/shows'
 
 /** Tri dans une catégorie. */
 const TRI = [
@@ -190,12 +190,13 @@ export function Search() {
   const genres = genresOf(aired)
   const genre = genres.some(([k]) => k === params.get('genre')) ? params.get('genre')! : ''
   const tri = TRI.find(([k]) => k === params.get('tri'))?.[0] ?? 'relevance'
-  const [base, setBase] = useState<SearchOpts>(saved)
-  const opts: SearchOpts = aired ? { ...base, aired, genre, sort: tri, kind: 'videos', duration: 'all' } : { ...base, aired: '', genre: '' }
-  const setCat = (k: SearchOpts['aired'], g = '', t: SearchOpts['sort'] = tri) => setParams({ ...(q && { q }), ...(k && { cat: k }), ...(g && { genre: g }), ...(k && t !== 'relevance' && { tri: t }) }, { replace: true })
-  const [sheet, setSheet] = useState(false)
   // Séries et animés : une carte par série, ses épisodes au toucher.
   const grouped = aired === 'serie_yt' || aired === 'anime_yt'
+  const ver = grouped ? (VOICES.find(([k]) => k === params.get('ver'))?.[0] ?? '') : ''
+  const [base, setBase] = useState<SearchOpts>(saved)
+  const opts: SearchOpts = aired ? { ...base, aired, genre, voice: ver, sort: tri, kind: 'videos', duration: 'all' } : { ...base, aired: '', genre: '', voice: '' }
+  const setCat = (k: SearchOpts['aired'], g = '', t: SearchOpts['sort'] = tri, w: SearchOpts['voice'] = ver) => setParams({ ...(q && { q }), ...(k && { cat: k }), ...(g && { genre: g }), ...(k && t !== 'relevance' && { tri: t }), ...((k === 'serie_yt' || k === 'anime_yt') && w && { ver: w }) }, { replace: true })
+  const [sheet, setSheet] = useState(false)
   const show = grouped ? (params.get('show') ?? '') : ''
   const main = useStream(q, opts)
   // « Tout » : recherche de Shorts en parallèle. « Vidéos » : aucun Short.
@@ -204,9 +205,9 @@ export function Search() {
   const { items, done, error, more } = main
   const apply = (o: SearchOpts) => {
     // Dans une catégorie, « Vidéos » et la durée sont imposés : le choix habituel est gardé.
-    const next: SearchOpts = { ...o, aired: '', genre: '', ...(aired && o.kind === 'videos' && { kind: base.kind }), ...(aired && o.duration === 'all' && { duration: base.duration }), ...((aired || o.aired) && { sort: base.sort }) }
+    const next: SearchOpts = { ...o, aired: '', genre: '', voice: '', ...(aired && o.kind === 'videos' && { kind: base.kind }), ...(aired && o.duration === 'all' && { duration: base.duration }), ...((aired || o.aired) && { sort: base.sort }) }
     setBase(next)
-    if (o.aired !== aired || (aired && (o.kind !== 'videos' || o.sort !== tri || o.genre !== genre))) setCat(o.kind === 'videos' ? o.aired : '', o.genre, o.sort)
+    if (o.aired !== aired || (aired && (o.kind !== 'videos' || o.sort !== tri || o.genre !== genre || o.voice !== ver))) setCat(o.kind === 'videos' ? o.aired : '', o.genre, o.sort, o.voice)
     try {
       localStorage.setItem(KEY, JSON.stringify(next))
     } catch {
@@ -258,6 +259,7 @@ export function Search() {
           <>
             <Pick label={AIRED.find(([k]) => k === aired)![1]} on act={() => setCat('')} />
             {genres.length > 0 && <Pick label={genres.find(([k]) => k === genre)?.[1] ?? 'Thème'} on={!!genre} act={() => (genre ? setCat(aired) : setSheet(true))} />}
+            {grouped && <Pick label={VOICES.find(([k]) => k === ver)?.[1] ?? 'Version'} on={!!ver} act={() => (ver ? setCat(aired, genre, tri, '') : setSheet(true))} />}
             <Pick label={TRI.find(([k]) => k === tri)?.[1] ?? 'Trier'} on={tri !== 'relevance'} act={() => (tri !== 'relevance' ? setCat(aired, genre, 'relevance') : setSheet(true))} />
           </>
         ) : (
@@ -332,13 +334,13 @@ export function Search() {
             <ShortsShelf list={shelf} done={shorts.done} more={shorts.more} />
           )}
           {filling && <p className="muted" role="status">Je complète la liste pour bien la trier…</p>}
-          {grouped && split.videos.length > 0 && <ShowGrid videos={split.videos} kind={aired} order={tri} open={(name) => setParams({ ...(q && { q }), cat: aired, ...(genre && { genre }), ...(tri !== 'relevance' && { tri }), show: name })} />}
+          {grouped && split.videos.length > 0 && <ShowGrid videos={split.videos} kind={aired} order={tri} open={(name) => setParams({ ...(q && { q }), cat: aired, ...(genre && { genre }), ...(tri !== 'relevance' && { tri }), ...(ver && { ver }), show: name })} />}
           {!grouped && split.videos.length > 0 && (
             <VideoGrid>
               {(aired ? sortVideos(split.videos, tri) : split.videos).map((v, i) => (
                 <Fragment key={v.id}>
                   {strict && !aired && nearFrom(split.videos) === i && <Near q={q} />}
-                  <VideoCard video={v} note={aired ? genreText(aired, [v]) : undefined} />
+                  <VideoCard video={v} note={aired ? genreText(aired, [v]) : undefined} film={aired === 'film_yt'} />
                 </Fragment>
               ))}
             </VideoGrid>

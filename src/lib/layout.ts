@@ -19,7 +19,7 @@ export const ZONES = {
     fixed: true,
   },
   channelTabs: { label: 'Onglets d’une chaîne', items: [['videos', 'Vidéos'], ['shorts', 'Shorts'], ['channels', 'Chaînes']] },
-  library: { label: 'Onglets de la Bibliothèque', items: [['mine', 'Ma chaîne'], ['history', 'Historique'], ['playlists', 'Playlists'], ['shorts', 'Shorts vus'], ['later', 'Plus tard'], ['liked', 'J’aime'], ['saved', 'Enregistrés (réseaux)']] },
+  library: { label: 'Onglets de la Bibliothèque', items: [['mylist', 'Ma liste'], ['mine', 'Ma chaîne'], ['history', 'Historique'], ['playlists', 'Playlists'], ['shorts', 'Shorts vus'], ['later', 'Plus tard'], ['liked', 'J’aime'], ['saved', 'Enregistrés (réseaux)']] },
   music: { label: 'Page Musique', items: [['playlists', 'Mes playlists'], ['offline', 'Hors ligne'], ['discover', 'Découvertes']] },
   quick: {
     label: 'Réglages › L’essentiel',

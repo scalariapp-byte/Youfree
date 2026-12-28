@@ -9,6 +9,7 @@ import { log } from './log'
 
 interface DownloaderPlugin {
   download(o: { video: string; audio: string; videoParts?: string[]; audioParts?: string[]; title: string; ext: string; job: string; folder?: string }): Promise<{ path: string }>
+  cancel(o: { job: string }): Promise<void>
   addListener(e: 'progress', f: (p: { job?: string; percent: number; step: string }) => void): Promise<{ remove: () => void }>
 }
 const Downloader = registerPlugin<DownloaderPlugin>('YoutmusicDownloader')
@@ -54,15 +55,28 @@ export async function listQualities(id: string): Promise<Quality[]> {
   return list
 }
 
+let current: { job: string; stop: boolean } | null = null
+/** Arrête le téléchargement en cours : la promesse échoue avec « Arrêté ». */
+export function stopDownload() {
+  if (!current) return
+  current.stop = true
+  if (current.job) void Downloader.cancel({ job: current.job }).catch(() => {})
+  current = null
+}
+
 export async function download(id: string, title: string, q: Quality, onProgress: (p: number, step: string) => void) {
   let last: unknown
+  const me = (current = { job: '', stop: false })
   for (const [n, s] of q.sources.entries()) {
-    const job = `${id}-${Date.now()}-${n}`
+    const job = (me.job = `${id}-${Date.now()}-${n}`)
     const sub = await Downloader.addListener('progress', (p) => p.job === job && onProgress(p.percent, n ? `${p.step} (autre serveur)` : p.step))
     try {
-      return await Downloader.download({ ...(await s.get()), title: `${title} (${q.height}p)`, ext: s.ext, job, folder: getSettings().folderUri || undefined })
+      const urls = await s.get()
+      if (me.stop) break
+      return await Downloader.download({ ...urls, title: `${title} (${q.height}p)`, ext: s.ext, job, folder: getSettings().folderUri || undefined })
     } catch (e) {
       last = e
+      if (me.stop) break
       log('téléchargement', `${id} ${q.height}p ${s.how} : ${(e as Error).message}`)
       // Plus de place ou dossier fermé : un autre serveur n'y changera rien.
       if (/ENOSPC|No space|dossier/i.test((e as Error).message)) break
@@ -70,5 +84,6 @@ export async function download(id: string, title: string, q: Quality, onProgress
       sub.remove()
     }
   }
+  if (me.stop) throw new Error('Arrêté')
   throw last instanceof Error ? last : new Error('Téléchargement impossible')
 }

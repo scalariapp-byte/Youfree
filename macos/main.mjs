@@ -102,6 +102,7 @@ const plugins = {
   ShareTargets: { list: () => ({ apps: [] }) },
   YoutmusicDownloader: {
     download: (o) => fichiers.download(o, (p) => emit('YoutmusicDownloader', 'progress', p)),
+    cancel: fichiers.cancel,
     saveText: fichiers.saveText,
     saveTextAs: (o) => fichiers.saveTextAs(o, win),
     pickFolder: () => fichiers.pickFolder(win),

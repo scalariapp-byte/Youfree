@@ -3,6 +3,7 @@ import { Sheet } from './Sheet'
 import { Icon } from './Icon'
 import { airedKinds } from '../lib/aired'
 import { genresOf } from '../lib/genres'
+import { VOICES } from '../lib/shows'
 import { getSettings } from '../lib/storage'
 import { activeCount, type SearchOpts } from '../lib/searchPlus'
 
@@ -101,11 +102,12 @@ export function FiltersSheet({ open, onClose, value: applied, onChange, base }: 
     <Sheet open={open} onClose={close} title="Filtres">
       <div className="filters">
         {!shorts && (
-          <Row label="Catégorie" items={[['', 'Toutes les vidéos'], ...airedKinds(getSettings().lang)]} value={value.aired} set={(v) => setValue({ ...value, aired: v, genre: '', ...(!v && value.sort === 'az' && { sort: 'relevance' as const }), ...(v && { kind: 'videos' as const, duration: 'all' as const }) })} />
+          <Row label="Catégorie" items={[['', 'Toutes les vidéos'], ...airedKinds(getSettings().lang)]} value={value.aired} set={(v) => setValue({ ...value, aired: v, genre: '', ...(v !== 'serie_yt' && v !== 'anime_yt' && { voice: '' as const }), ...(!v && value.sort === 'az' && { sort: 'relevance' as const }), ...(v && { kind: 'videos' as const, duration: 'all' as const }) })} />
         )}
         {!shorts && genresOf(value.aired).length > 0 && <Row label="Thème" items={[['', 'Tous les thèmes'], ...genresOf(value.aired).map(([k, l]): [string, string] => [k, l])]} value={value.genre} set={(v) => set('genre', v)} />}
+        {(value.aired === 'serie_yt' || value.aired === 'anime_yt') && <Row label="Version" items={[['', 'Toutes'], ...VOICES] as Opt<SearchOpts['voice']>} value={value.voice} set={(v) => set('voice', v)} />}
         <Row label="Trier par" items={value.aired ? [...SORT, ['az', 'De A à Z']] : SORT} value={value.sort} set={(v) => set('sort', v)} />
-        {base.kind !== 'shorts' && <Row label="Type" items={KIND} value={value.kind} set={(v) => setValue({ ...value, kind: v, ...(v !== 'videos' && value.aired && { aired: '' as const, genre: '', sort: value.sort === 'az' ? ('relevance' as const) : value.sort }) })} />}
+        {base.kind !== 'shorts' && <Row label="Type" items={KIND} value={value.kind} set={(v) => setValue({ ...value, kind: v, ...(v !== 'videos' && value.aired && { aired: '' as const, genre: '', voice: '' as const, sort: value.sort === 'az' ? ('relevance' as const) : value.sort }) })} />}
         <Row label="Date de mise en ligne" items={DATE} value={value.date} set={(v) => set('date', v)} />
         {!shorts && <Row label="Durée" items={DURATION} value={value.duration} set={(v) => set('duration', v)} />}
         <Row label="Vues minimum" items={VIEWS} value={value.minViews} set={(v) => set('minViews', v)} />

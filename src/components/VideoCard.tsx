@@ -1,6 +1,7 @@
 import { ShortThumbnail } from '../components/ShortThumbnail'
 import { Children, memo, useState } from 'react'
-import { VideoMenu } from './VideoActions'
+import { DownloadSheet, VideoMenu } from './VideoActions'
+import { HeartButton } from './MyList'
 import { Link } from 'react-router-dom'
 import { getVideos, type Video } from '../lib/youtube'
 import { prefetch, seedCache } from '../lib/useAsync'
@@ -34,6 +35,10 @@ interface Props {
   progress?: number
   /** Ligne en plus sous la vidéo (thèmes d'un film). */
   note?: string
+  /** Film entier : cœur « Ma liste » et téléchargement sur la carte. */
+  film?: boolean
+  /** Épisode vu jusqu'au bout. */
+  done?: boolean
   subtitle?: string
   onRemove?: () => void
 }
@@ -50,8 +55,9 @@ export function warm(id: string) {
 }
 const cancelWarm = () => clearTimeout(warmTimer)
 
-export const VideoCard = memo(function VideoCard({ video, progress, subtitle, note, onRemove }: Props) {
+export const VideoCard = memo(function VideoCard({ video, progress, subtitle, note, film, done, onRemove }: Props) {
   const [menu, setMenu] = useState(false)
+  const [dl, setDl] = useState(false)
   const { has } = useZone('card')
   const full = 'views' in video ? video : null
   const pct = progress && video.durationSec ? Math.min(100, (progress / video.durationSec) * 100) : 0
@@ -66,12 +72,14 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, no
       <Link to={`/watch/${video.id}${resume ? `?t=${resume}` : ''}`} className="thumb" viewTransition>
         <Thumb id={video.id} fallback={video.thumbnail} />
         {full?.live ? <span className="badge live">EN DIRECT</span> : video.durationSec > 0 && <span className="badge">{duration(video.durationSec)}</span>}
-        {pct > 0 && (
+        {done && <span className="badge seen"><Icon name="check" size={13} /> Vu</span>}
+        {pct > 0 && !done && (
           <span className="progress">
             <span style={{ width: `${pct}%` }} />
           </span>
         )}
       </Link>
+      {film && <HeartButton item={{ id: video.id, kind: 'film_yt', name: decode(video.title), video: toStored(video as Video), channels: [], at: 0 }} />}
       <div className="card-info">
         {has('avatar') && <Link to={video.channelId ? `/channel/${video.channelId}` : `/watch/${video.id}`} className="card-avatar" aria-label={video.channelTitle}>
           <Avatar src={full?.channelAvatar} name={video.channelTitle || '?'} />
@@ -89,6 +97,11 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, no
           {note && has('themes') && <div className="card-meta show-genres">{note}</div>}
         </div>
         <div className="card-actions">
+          {film && (
+            <button className="icon-btn small" aria-label="Télécharger ce film" onClick={() => setDl(true)}>
+              <Icon name="download" size={19} />
+            </button>
+          )}
           <button className="icon-btn small" aria-label="Options" onClick={() => setMenu(true)}>
             <Icon name="dots" size={20} />
           </button>
@@ -98,6 +111,7 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, no
             </button>
           )}
         </div>
+        {film && <DownloadSheet video={toStored(video as Video)} open={dl} onClose={() => setDl(false)} />}
         <VideoMenu video={'views' in video ? toStored(video) : video} open={menu} onClose={() => setMenu(false)} />
       </div>
     </article>

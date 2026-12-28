@@ -661,3 +661,17 @@ p.show-genres { margin: 0 0 6px; }
 .acc-form .filter-opts { justify-content: center; }
 .acc-form label.chip { gap: 6px; cursor: pointer; }
 .ms-account .face img, .mac-settings .ms-account .face img { width: 100%; height: 100%; border-radius: 0; }
+/* Séries : cœur, vus, épisode suivant. */
+.show-card { position: relative; display: block; cursor: default; }
+.show-open { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.card:has(> .heart) { position: relative; }
+.heart { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; cursor: pointer; }
+.heart.on { color: var(--accent); }
+.thumb .badge.seen { right: auto; left: 8px; display: inline-flex; align-items: center; gap: 4px; background: var(--accent); color: var(--accent-text); }
+.show-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 18px; }
+.show-actions .btn { display: inline-flex; align-items: center; gap: 8px; }
+.episodes { margin: 10px 0 16px; }
+.episodes .section-head { margin: 0 0 10px; }
+.episodes h3 a { color: inherit; text-decoration: none; }
+.episodes .queue-list { max-height: 230px; margin-top: 10px; }
+.next-ep { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }

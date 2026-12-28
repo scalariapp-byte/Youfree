@@ -11,7 +11,8 @@ import { VideoCard, VideoGrid, Skeletons, ShortsShelf } from '../components/Vide
 import { Empty, ErrorBox } from '../components/ErrorBox'
 import { useAsync } from '../lib/useAsync'
 import { useAllSubs } from '../lib/useSubs'
-import { useHistory, useSettings, useBlocked } from '../lib/storage'
+import { ContinueSeries } from '../components/Shows'
+import { removeSeries, useHistory, useSeries, useSettings, useBlocked } from '../lib/storage'
 import { applyFilters, getShorts, getSubscriptionFeed, getTrending, isAvailable, splitShorts, tasteOnly, wantedInterests } from '../lib/youtube'
 import type { Video } from '../lib/youtube'
 import { INTERESTS } from '../lib/interests'
@@ -21,7 +22,9 @@ import { onlyLang } from '../lib/i18n'
 
 function ContinueWatching() {
   const history = useHistory()
-  const items = history.filter((h) => h.position > 10 && (!h.durationSec || h.position < h.durationSec * 0.92)).slice(0, 10)
+  // Les épisodes des séries suivies ont leur propre rangée.
+  const series = new Set(useSeries().map((s) => s.last.id))
+  const items = history.filter((h) => !series.has(h.id) && h.position > 10 && (!h.durationSec || h.position < h.durationSec * 0.92)).slice(0, 10)
   if (!items.length) return null
   return (
     <section>
@@ -193,7 +196,7 @@ export function Home() {
   }, [first])
   if (!isAvailable()) return <Onboarding />
   const blocks: Record<string, React.ReactNode> = {
-    continue: !cat && settings.sections.continue && <ContinueWatching key="c" />,
+    continue: !cat && settings.sections.continue && <div key="c"><ContinueSeries onRemove={removeSeries} /><ContinueWatching /></div>,
     shorts: settings.sections.shorts && shelf.length > 0 && <ShortsShelf key="s" shorts={shelf} />,
     subs: !cat && settings.sections.subs && (all.length > 0 || loading) && (
         <section key="n">

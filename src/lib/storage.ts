@@ -58,6 +58,10 @@ export interface Settings {
   density: 'comfort' | 'compact'
   sections: { continue: boolean; shorts: boolean; subs: boolean; popular: boolean }
   autoNext: boolean
+  /** Séries et animés : l'épisode suivant se lance tout seul (oui si absent). */
+  autoEpisode?: boolean
+  /** Prévenir des nouveaux épisodes des séries de « Ma liste » (oui si absent). */
+  notifyShows?: boolean
   textScale: number
   animations: boolean
   radius: 'round' | 'square'
@@ -258,7 +262,44 @@ export function updatePosition(id: string, position: number) {
   write('history', next)
 }
 export const removeFromHistory = (id: string) => write('history', getHistory().filter((h) => h.id !== id))
-export const clearHistory = () => write('history', [])
+export const clearHistory = () => (write('history', []), write('series', []))
+
+// ---- Séries suivies : où j'en suis, et les épisodes vus jusqu'au bout
+export type WorkKind = 'anime_yt' | 'film_yt' | 'serie_yt' | 'cartoon_yt'
+export interface SeriesProgress {
+  /** « genre:nom », voir showId. */
+  id: string
+  kind: WorkKind
+  name: string
+  /** Dernier épisode ouvert, et celui d'après s'il est connu. */
+  last: StoredVideo
+  next?: StoredVideo
+  done: string[]
+  at: number
+}
+export const getSeries = () => read<SeriesProgress[]>('series', [])
+export const useSeries = () => useSyncExternalStore(subscribe, getSeries)
+export const saveSeries = (s: SeriesProgress) => write('series', [{ ...s, done: s.done.slice(-500) }, ...getSeries().filter((x) => x.id !== s.id)].slice(0, 100))
+export const removeSeries = (id: string) => write('series', getSeries().filter((x) => x.id !== id))
+
+// ---- Ma liste : films, séries, animés à garder
+export interface ListItem {
+  /** Série : showId. Film : identifiant de la vidéo. */
+  id: string
+  kind: WorkKind
+  name: string
+  /** Le film, ou un épisode (pour l'image). */
+  video: StoredVideo
+  /** Série : chaînes qui la publient (nouveaux épisodes). */
+  channels: string[]
+  /** Nouvel épisode pas encore ouvert. */
+  fresh?: string
+  at: number
+}
+export const getMyList = () => read<ListItem[]>('mylist', [])
+export const useMyList = () => useSyncExternalStore(subscribe, getMyList)
+export const toggleMyList = (x: ListItem) => write('mylist', getMyList().some((y) => y.id === x.id) ? getMyList().filter((y) => y.id !== x.id) : [x, ...getMyList()].slice(0, 500))
+export const editMyList = (id: string, patch: Partial<ListItem>) => write('mylist', getMyList().map((x) => (x.id === id ? { ...x, ...patch, id } : x)))
 
 // ---- À regarder plus tard
 export const getWatchLater = () => read<StoredVideo[]>('watchLater', [])
@@ -403,7 +444,7 @@ export function toggleBlock(c: LocalChannel) {
 // ---- Export / import complet
 export function exportAll() {
   return JSON.stringify(
-    { version: 1, settings: getSettings(), history: getHistory(), watchLater: getWatchLater(), subs: getLocalSubs(), liked: getLiked(), blocked: getBlocked(), playlists: getPlaylists(), shortsHistory: getShortsHistory() },
+    { version: 1, settings: getSettings(), history: getHistory(), watchLater: getWatchLater(), subs: getLocalSubs(), liked: getLiked(), blocked: getBlocked(), playlists: getPlaylists(), shortsHistory: getShortsHistory(), series: getSeries(), mylist: getMyList() },
     null,
     2,
   )
@@ -480,6 +521,13 @@ export function importAll(json: string) {
   write('liked', union(getLiked(), videosOf(d.liked), byId))
   write('blocked', union(getBlocked(), channelsOf(d.blocked), (c) => c.id || c.title))
   write('playlists', union(getPlaylists(), listOf<LocalPlaylist>(d.playlists).filter((p) => ID.test(str(p.id))).map((p) => ({ id: p.id, name: str(p.name) || 'Playlist', ...(str(p.src) && { src: str(p.src) }), ...(str(p.folder) && { folder: str(p.folder) }), ...(p.pin === true && { pin: true }), tracks: union(listOf<PlaylistTrack>(p.tracks).filter((t) => ID.test(str(t.id))).map((t) => ({ id: t.id, title: str(t.title), artist: str(t.artist), thumbnail: httpsUrl(t.thumbnail), ...(/^UC[\w-]{22}$/.test(str(t.artistId)) && { artistId: str(t.artistId) }), ...(/^[\d:]{3,9}$/.test(str(t.duration)) && { duration: str(t.duration) }) })), [], byId) })), byId))
+  const works = <T extends { id: string; kind: WorkKind; name: string; at: number }>(v: unknown) =>
+    listOf<T>(v)
+      .filter((x) => /^(anime|film|serie|cartoon)_yt$/.test(str(x.kind)) && str(x.name) && str(x.id).length < 200)
+      .map((x) => ({ ...x, id: str(x.id), name: str(x.name), at: Number(x.at) || 0 }))
+  write('mylist', union(getMyList(), works<ListItem>(d.mylist).flatMap((x) => videosOf([x.video]).map((video) => ({ id: x.id, kind: x.kind, name: x.name, at: x.at, video, channels: strings(x.channels) ? x.channels.filter((c) => ID.test(c)) : [] }))), byId))
+  const past = works<SeriesProgress>(d.series).flatMap((x) => videosOf([x.last]).map((last) => ({ id: x.id, kind: x.kind, name: x.name, at: x.at, last, next: videosOf([x.next])[0], done: strings(x.done) ? x.done.filter((i) => ID.test(i)) : [] })))
+  write('series', union([...past, ...getSeries()].sort((a, b) => b.at - a.at), [], byId))
   if (d.settings && typeof d.settings === 'object') {
     // Dossier et date de sauvegarde : propres à chaque téléphone.
     const { folderUri: _u, folderLabel: _l, lastBackup: _b, ...rest } = d.settings

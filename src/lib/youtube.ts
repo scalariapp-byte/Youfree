@@ -157,7 +157,8 @@ export async function searchPlus(q: string, o: import('./searchPlus').SearchOpts
     const names = airedNames(q).map(parseQuery)
     const { genreQueries, hasGenre } = await import('./genres')
     const kind = o.aired
-    const about = (v: Video) => (!o.genre || hasGenre(kind, o.genre, v)) && names.some((w) => isExact(w, relevance(w, v)))
+    const { voices } = await import('./shows')
+    const about = (v: Video) => (!o.voice || voices(v).includes(o.voice)) && (!o.genre || hasGenre(kind, o.genre, v)) && names.some((w) => isExact(w, relevance(w, v)))
     // Le tri final se fait à l'écran. Ici : aller chercher d'abord ce qui est populaire ou récent, puis le reste.
     // Thème de séries ou d'animés : les noms sont connus, une seule passe suffit.
     const f = ytFilters({ ...o, sort: 'relevance' }, 0)

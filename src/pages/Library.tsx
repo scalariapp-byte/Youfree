@@ -8,6 +8,8 @@ import { ago } from '../lib/format'
 import { MyChannelPane } from '../components/MyChannel'
 import { KeptGrid } from '../components/Kept'
 import { useKept } from '../lib/kept'
+import { MyListPane } from '../components/Shows'
+import { VideoDownloads } from '../components/MyList'
 import { MyTikTok } from '../components/MyTikTok'
 import { useTikTok } from '../lib/tiktok'
 import { useMyChannel } from '../lib/myChannel'
@@ -20,9 +22,9 @@ import { SyncJob, Wipe } from '../components/Sync'
 import { useZone } from '../lib/layout'
 import { getPlaylistFull } from '../lib/youtube'
 import { useAccount, ytPlaylists, type YtPlaylist } from '../lib/google'
-import { importPlaylist, usePlaylists, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useShortsHistory, useWatchLater, type HistoryEntry } from '../lib/storage'
+import { importPlaylist, usePlaylists, clearHistory, clearShortsHistory, removeFromHistory, toggleLike, toggleWatchLater, useHistory, useLiked, useMyList, useShortsHistory, useWatchLater, type HistoryEntry } from '../lib/storage'
 
-type Tab = 'mine' | 'tk' | 'yt' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked' | 'saved'
+type Tab = 'mylist' | 'mine' | 'tk' | 'yt' | 'playlists' | 'history' | 'shorts' | 'later' | 'liked' | 'saved'
 
 const DAY = 86400000
 /** Historique rangé par période : Aujourd'hui, Hier, Cette semaine, Ce mois-ci, Plus ancien. */
@@ -53,6 +55,8 @@ export function Library() {
   const [q, setQ] = useState('')
   const [ask, setAsk] = useState<'' | 'history' | 'shorts'>('')
   const lz = useZone('library')
+  const mylist = useMyList()
+  const fresh = mylist.filter((x) => x.fresh).length
   const saved = useKept()
   const acc = useAccount()
   const web = acc?.mode === 'web'
@@ -64,6 +68,7 @@ export function Library() {
   const recent = [...resume, ...history.filter((h) => !resume.includes(h))].slice(0, 15)
 
   const tiles: Record<Tab, { icon: string; color: string; label: string; count: string; face?: string }> = {
+    mylist: { icon: 'heart', color: '#ff9f6b', label: 'Ma liste', count: fresh ? `${fresh} nouveauté${fresh > 1 ? 's' : ''}` : `${mylist.length} titre${mylist.length > 1 ? 's' : ''}` },
     history: { icon: 'history', color: '#0a84ff', label: 'Historique', count: `${history.length} vidéo${history.length > 1 ? 's' : ''}` },
     shorts: { icon: 'shorts', color: '#ff375f', label: 'Shorts vus', count: `${seenShorts.length} Short${seenShorts.length > 1 ? 's' : ''}` },
     later: { icon: 'clock', color: '#ff9f0a', label: 'Plus tard', count: `${later.length} à voir` },
@@ -114,6 +119,7 @@ export function Library() {
           </label>
         )}
         {open === 'saved' && (saved.length ? <KeptGrid list={saved} /> : <p className="muted">Rien pour l’instant. Sans compte, le cœur d’une publication la range ici.</p>)}
+        {open === 'mylist' && <MyListPane open={(x) => nav(`/search?cat=${x.kind}&show=${encodeURIComponent(x.name)}`)} />}
         {open === 'tk' && <MyTikTok />}
         {open === 'mine' && <MyChannelPane />}
         {open === 'playlists' && <Playlists open={params.get('p')} onOpen={(id) => (id ? setParams({ tab: 'playlists', p: id }, { state: { pushed: true } }) : pushed ? nav(-1) : setParams({ tab: 'playlists' }, { replace: true }))} />}
@@ -194,6 +200,7 @@ export function Library() {
           <Icon name="settings" />
         </Link>
       } />
+      <VideoDownloads />
       <div className="lib-tiles">
         {order.map((k) => (
           <button key={k} className="lib-tile" onClick={() => setOpen(k)}>

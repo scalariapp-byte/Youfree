@@ -32,6 +32,15 @@ import java.nio.ByteBuffer;
 @CapacitorPlugin(name = "YoutmusicDownloader")
 public class YoutmusicDownloaderPlugin extends Plugin {
 
+    private final java.util.Set<String> stopped = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Arrête un téléchargement au prochain morceau ; ses fichiers temporaires sont effacés. */
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        stopped.add(call.getString("job", ""));
+        call.resolve();
+    }
+
     @PluginMethod
     public void download(PluginCall call) {
         String video = call.getString("video"), audio = call.getString("audio");
@@ -312,6 +321,7 @@ public class YoutmusicDownloaderPlugin extends Plugin {
     }
 
     private void progress(String job, int p, String step) {
+        if (p < 100 && stopped.remove(job)) throw new IllegalStateException("arrêté");
         JSObject o = new JSObject();
         o.put("job", job);
         o.put("percent", p);

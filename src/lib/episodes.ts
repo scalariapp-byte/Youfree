@@ -1,0 +1,88 @@
+// Épisodes d'une série : cherchés une fois, partagés entre la page de la série, le lecteur et l'accueil.
+import { useEffect, useSyncExternalStore } from 'react'
+import { isAired, type Aired } from './aired'
+import { DEFAULT_OPTS } from './searchPlus'
+import { episodeOf, follows, nextEpisode, showKey, showOf } from './shows'
+import { getSeries, saveSeries, type StoredVideo } from './storage'
+import { searchPlus, type SearchCursor, type Video } from './youtube'
+
+interface State {
+  videos: Video[]
+  full: boolean
+  busy: boolean
+  error: Error | null
+}
+const NONE: State = { videos: [], full: false, busy: false, error: null }
+const known = new Map<string, State>()
+const subs = new Set<() => void>()
+export const showId = (kind: Aired, name: string) => `${kind}:${showKey(name)}`
+
+function set(id: string, patch: Partial<State>) {
+  known.set(id, { ...(known.get(id) ?? NONE), ...patch })
+  if (known.size > 400) known.delete(known.keys().next().value!)
+  subs.forEach((f) => f())
+}
+/** Épisodes rencontrés dans une liste : la page de la série s'ouvre aussitôt. */
+export function learn(id: string, videos: Video[]) {
+  const old = known.get(id)?.videos ?? []
+  const all = new Map(old.map((v) => [v.id, v]))
+  videos.forEach((v) => v.durationSec && lengths.set(v.id, v.durationSec))
+  if (videos.every((v) => all.has(v.id))) return
+  videos.forEach((v) => all.set(v.id, v))
+  set(id, { videos: [...all.values()] })
+}
+export async function loadShow(kind: Aired, name: string) {
+  const id = showId(kind, name)
+  const now = known.get(id)
+  if (now?.full || now?.busy) return
+  set(id, { busy: true, error: null })
+  try {
+    let cursor: SearchCursor | undefined
+    for (let i = 0; i < 5; i++) {
+      const r = await searchPlus(name, { ...DEFAULT_OPTS, aired: kind }, cursor)
+      learn(id, r.videos.filter((v) => showKey(showOf(v)) === showKey(name)))
+      if (!(cursor = r.cursor)) break
+    }
+    set(id, { busy: false, full: true })
+  } catch (e) {
+    set(id, { busy: false, error: e as Error })
+  }
+}
+export function useShow(kind: Aired | undefined, name: string) {
+  const id = kind ? showId(kind, name) : ''
+  const s = useSyncExternalStore(
+    (f) => (subs.add(f), () => subs.delete(f)),
+    () => known.get(id) ?? NONE,
+  )
+  useEffect(() => {
+    if (kind && name) void loadShow(kind, name)
+  }, [id])
+  return s
+}
+
+/** Durée déjà rencontrée dans une liste d'épisodes. */
+const lengths = new Map<string, number>()
+export const lengthOf = (id: string) => lengths.get(id) ?? getSeries().flatMap((s) => [s.last, s.next]).find((x) => x?.id === id)?.durationSec ?? 0
+
+/** Série à laquelle appartient une vidéo (épisode entier d'une chaîne retenue). */
+export function seriesOf(v: Video | StoredVideo | undefined): { kind: Aired; name: string; id: string } | null {
+  if (!v) return null
+  // La fiche d'une vidéo arrive souvent sans durée : celle vue dans la liste, sinon un vrai numéro d'épisode suffit.
+  const sec = v.durationSec || lengthOf(v.id) || (episodeOf(v) ? 1200 : 0)
+  const kind = (['anime_yt', 'serie_yt'] as const).find((k) => isAired({ ...v, durationSec: sec }, k))
+  if (!kind) return null
+  const name = showOf(v)
+  return { kind, name, id: showId(kind, name) }
+}
+const store = ({ id, title, channelId, channelTitle, thumbnail, durationSec }: StoredVideo): StoredVideo => ({ id, title, channelId, channelTitle, thumbnail, durationSec: durationSec || lengthOf(id) })
+/** Retient où j'en suis. `done` : épisode regardé jusqu'au bout. */
+export function track(v: Video | StoredVideo, done = false) {
+  const s = seriesOf(v)
+  if (!s) return
+  const old = getSeries().find((x) => x.id === s.id)
+  const next = nextEpisode(known.get(s.id)?.videos ?? [], v) ?? (old?.last.id === v.id ? old.next : undefined)
+  saveSeries({ ...s, last: store(v), next: next && store(next), done: done ? [...new Set([...(old?.done ?? []), v.id])] : (old?.done ?? []), at: Date.now() })
+}
+/** L'épisode à lancer pour continuer : le dernier s'il n'est pas fini, sinon le suivant. */
+export const toWatch = (s: { last: StoredVideo; next?: StoredVideo; done: string[] }) => (!s.done.includes(s.last.id) ? s.last : s.next && !s.done.includes(s.next.id) ? s.next : undefined)
+export { follows, nextEpisode }
