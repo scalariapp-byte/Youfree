@@ -80,6 +80,7 @@ export function Watch() {
   const [showDesc, setShowDesc] = useState(false)
   const wz = useZone('watch')
   const pz = useZone('watchPage')
+  const card = useZone('card')
   const autoplay = useSettings().autoNext
   const setAutoplay = (b: boolean) => saveSettings({ autoNext: b })
   const liked = useLiked()
@@ -247,7 +248,7 @@ export function Watch() {
                 <div key={k} className="desc-wrap">
             <div className={`desc ${showDesc ? 'open' : ''}`} onClick={() => setShowDesc(true)}>
               <strong>
-                {[`${compact(v.views)} vues`, ago(v.publishedAt)].filter(Boolean).join(' · ')}
+                {[card.has('views') && `${compact(v.views)} vues`, card.has('date') && ago(v.publishedAt)].filter(Boolean).join(' · ')}
               </strong>
               <p>
                 <Linkified text={descTr} />

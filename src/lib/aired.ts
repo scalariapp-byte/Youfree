@@ -117,10 +117,10 @@ export const isWhole = (v: V) => (Object.keys(KINDS) as Aired[]).some((k) => isA
 
 /** Boutons de la recherche. */
 export const AIRED: [Aired, string][] = [
-  ['film_yt', 'Films entiers'],
-  ['serie_yt', 'Séries entières'],
-  ['cartoon_yt', 'Dessins animés entiers'],
-  ['anime_yt', 'Animés entiers'],
+  ['film_yt', 'Films'],
+  ['serie_yt', 'Séries'],
+  ['cartoon_yt', 'Dessins animés'],
+  ['anime_yt', 'Animés'],
 ]
 /** Les chaînes de films, séries et dessins animés retenues sont en français. */
 export const airedKinds = (lang: string) => (lang === 'fr' ? AIRED : AIRED.filter(([k]) => k === 'anime_yt'))

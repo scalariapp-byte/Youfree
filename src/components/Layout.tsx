@@ -122,7 +122,7 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
     if (!short && !m) addRecent(v)
     setQ(v)
     setOpen(false)
-    // Déjà dans « Films entiers »… : la recherche tapée y reste.
+    // Déjà dans « Films »… : la recherche tapée y reste.
     const cat = pathname === '/search' ? params.get('cat') : ''
     nav(short ? `/shorts?v=${short[1]}` : m ? `/watch/${m[1]}` : `/search?q=${encodeURIComponent(v)}${cat ? `&cat=${cat}` : ''}`)
     ref.current?.blur()

@@ -6,6 +6,7 @@ export const MORE_NETS = [['x', 'X (Twitter)'], ['threads', 'Threads'], ['snapch
 
 /** Zones personnalisables : chaque élément peut être déplacé (ordre) ou retiré (masqué). */
 export const ZONES = {
+  card: { label: 'Infos sous les vidéos', items: [['avatar', 'Photo de la chaîne'], ['channel', 'Nom de la chaîne'], ['views', 'Nombre de vues'], ['date', 'Date de sortie'], ['themes', 'Thèmes (films, séries, animés)']], fixed: true },
   shorts: { label: 'Boutons des Shorts', items: [['like', 'J’aime'], ['desc', 'Description (Infos)'], ['comments', 'Commentaires (Avis)'], ['more', 'Plus (⋮)']] },
   watch: {
     label: 'Boutons sous une vidéo',
@@ -52,6 +53,8 @@ export interface ZoneState {
 }
 
 const legacyHidden = (zone: Zone): string[] => {
+  // Vues et date : cachées tant qu'on ne les demande pas.
+  if (zone === 'card') return ['views', 'date']
   // Pubs, boutique et directs : retirés d'office sur les réseaux.
   if (zone === 'tiktok' || zone === 'instagram' || zone === 'facebook') return ZONES[zone].items.map((i) => i[0] as string).filter((k) => ['ads', 'shop', 'live', 'drama', 'app'].includes(k))
   if (zone !== 'shorts') return []

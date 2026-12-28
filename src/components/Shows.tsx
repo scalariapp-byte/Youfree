@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Aired } from '../lib/aired'
 import { ago, compact } from '../lib/format'
+import { useZone } from '../lib/layout'
 import { genreText } from '../lib/genres'
 import { DEFAULT_OPTS } from '../lib/searchPlus'
 import { episodeOf, groupShows, inOrder, newest, seasonOf, showKey, showOf, sortShows, topViews, type Order } from '../lib/shows'
@@ -21,8 +22,9 @@ function learn(id: string, videos: Video[], full = false) {
 
 /** Une carte par série. */
 export function ShowGrid({ videos, kind, order, open }: { videos: Video[]; kind: Aired; order: Order; open: (name: string) => void }) {
+  const { has } = useZone('card')
   const shows = sortShows(groupShows(videos), order)
-  const why = (l: Video[]) => (order === 'popularity' && topViews(l) ? `${compact(topViews(l))} vues` : order === 'recent' && newest(l) ? ago(newest(l)) : 'Voir les épisodes')
+  const why = (l: Video[]) => (order === 'popularity' && has('views') && topViews(l) ? `${compact(topViews(l))} vues` : order === 'recent' && has('date') && newest(l) ? ago(newest(l)) : 'Voir les épisodes')
   useEffect(() => shows.forEach((s) => learn(idOf(kind, s.name), s.videos)))
   return (
     <div className="grid">
@@ -33,8 +35,8 @@ export function ShowGrid({ videos, kind, order, open }: { videos: Video[]; kind:
             {s.videos.length > 1 && <span className="badge">{s.videos.length} vidéos</span>}
           </span>
           <span className="card-title">{s.name}</span>
-          <span className="card-meta">{s.videos[0].channelTitle} · {why(s.videos)}</span>
-          {genreText(kind, s.videos) && <span className="card-meta show-genres">{genreText(kind, s.videos)}</span>}
+          <span className="card-meta">{has('channel') && `${s.videos[0].channelTitle} · `}{why(s.videos)}</span>
+          {has('themes') && genreText(kind, s.videos) && <span className="card-meta show-genres">{genreText(kind, s.videos)}</span>}
         </button>
       ))}
     </div>

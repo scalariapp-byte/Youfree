@@ -658,3 +658,6 @@ p.show-genres { margin: 0 0 6px; }
 .filter-icon { position: relative; flex: none; display: grid; place-items: center; width: 60px; height: 44px; padding: 0; border: 1px solid var(--hair); border-radius: 999px; background: var(--surface-2); color: var(--text); cursor: pointer; }
 .filter-icon span { position: absolute; top: -5px; right: -3px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--accent); color: var(--accent-text); font-size: .74rem; font-weight: 700; line-height: 20px; text-align: center; }
 .chip.pick { gap: 7px; }
+.acc-form .filter-opts { justify-content: center; }
+.acc-form label.chip { gap: 6px; cursor: pointer; }
+.ms-account .face img, .mac-settings .ms-account .face img { width: 100%; height: 100%; border-radius: 0; }

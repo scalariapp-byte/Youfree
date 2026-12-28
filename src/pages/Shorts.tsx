@@ -35,6 +35,7 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
   const likes = v.likes ? Math.max(0, v.likes + Number(liked) - Number(v.liked ?? false)) : 0
   const { shortsSide } = useSettings()
   const zone = useZone('shorts')
+  const card = useZone('card')
   const [sheet, setSheet] = useState<'' | 'info' | 'comments' | 'menu' | 'music'>('')
   const need = sheet === 'info' || sheet === 'comments'
   const info = useAsync(() => (need ? Promise.all([getVideos([v.id]).then((r) => r[0]), getComments(v.id)]) : Promise.resolve(undefined)), [need, v.id])
@@ -98,15 +99,17 @@ function ShortSlide({ v, active, near }: { v: Video; active: boolean; near: bool
           <div className="info-sheet">
             <h4 className="info-title">{decode(info.data[0]?.title || v.title)}</h4>
             <div className="info-stats">
-              <span>
-                <strong>{compact(info.data[0]?.views || v.views)}</strong> vues
-              </span>
+              {card.has('views') && (
+                <span>
+                  <strong>{compact(info.data[0]?.views || v.views)}</strong> vues
+                </span>
+              )}
               {!!info.data[0]?.likes && (
                 <span>
                   <strong>{compact(info.data[0].likes)}</strong> j’aime
                 </span>
               )}
-              {info.data[0]?.publishedAt && <span>{ago(info.data[0].publishedAt)}</span>}
+              {card.has('date') && info.data[0]?.publishedAt && <span>{ago(info.data[0].publishedAt)}</span>}
               {(info.data[0]?.channelTitle || v.channelTitle) && <span>@{info.data[0]?.channelTitle || v.channelTitle}</span>}
             </div>
             <PlayQuality id={v.id} />
@@ -215,6 +218,7 @@ function shortsFullscreen(on: boolean) {
 }
 
 export function Shorts() {
+  const card = useZone('card')
   const [params] = useSearchParams()
   const { state } = useLocation() as { state?: { list?: Video[] } }
   const startId = params.get('v')
@@ -475,7 +479,7 @@ export function Shorts() {
                   <span className="short-title">
                     <Tr text={decode(v.title)} />
                   </span>
-                  {v.views > 0 && <small>{compact(v.views)} {v.views === 1 ? "vue" : "vues"}</small>}
+                  {v.views > 0 && card.has('views') && <small>{compact(v.views)} {v.views === 1 ? "vue" : "vues"}</small>}
                 </span>
               </button>
             ))}

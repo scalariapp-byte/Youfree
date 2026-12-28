@@ -12,6 +12,7 @@ import type { StoredVideo } from '../lib/storage'
 import { Empty } from './ErrorBox'
 import { useTr } from '../lib/titleTr'
 import { Avatar } from './Layout'
+import { useZone } from '../lib/layout'
 import { Icon } from './Icon'
 
 /** Titre traduit automatiquement si besoin. */
@@ -51,13 +52,14 @@ const cancelWarm = () => clearTimeout(warmTimer)
 
 export const VideoCard = memo(function VideoCard({ video, progress, subtitle, note, onRemove }: Props) {
   const [menu, setMenu] = useState(false)
+  const { has } = useZone('card')
   const full = 'views' in video ? video : null
   const pct = progress && video.durationSec ? Math.min(100, (progress / video.durationSec) * 100) : 0
   // Vidéo finie : on la rouvre au début.
   const resume = progress && pct < 97 ? Math.floor(progress) : 0
   const meta =
     subtitle ??
-    [full && full.views ? `${compact(full.views)} vues` : '', full?.publishedAt ? ago(full.publishedAt) : ''].filter(Boolean).join(' · ')
+    [full && full.views && has('views') ? `${compact(full.views)} vues` : '', full?.publishedAt && has('date') ? ago(full.publishedAt) : ''].filter(Boolean).join(' · ')
 
   return (
     <article className="card" onPointerDown={() => (full && !full.isShort && seedCache(`v:${video.id}`, full), warm(video.id))} onPointerMove={cancelWarm} onPointerCancel={cancelWarm}>
@@ -71,18 +73,18 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, no
         )}
       </Link>
       <div className="card-info">
-        <Link to={video.channelId ? `/channel/${video.channelId}` : `/watch/${video.id}`} className="card-avatar" aria-label={video.channelTitle}>
+        {has('avatar') && <Link to={video.channelId ? `/channel/${video.channelId}` : `/watch/${video.id}`} className="card-avatar" aria-label={video.channelTitle}>
           <Avatar src={full?.channelAvatar} name={video.channelTitle || '?'} />
-        </Link>
+        </Link>}
         <div className="card-body">
           <Link to={`/watch/${video.id}`} className="card-title" title={decode(video.title)}>
             <Tr text={decode(video.title)} />
           </Link>
           <div className="card-meta">
-            {video.channelId ? <Link to={`/channel/${video.channelId}`}>{video.channelTitle}</Link> : <span>{video.channelTitle}</span>}
-            {meta && <span> · {meta}</span>}
+            {has('channel') && (video.channelId ? <Link to={`/channel/${video.channelId}`}>{video.channelTitle}</Link> : <span>{video.channelTitle}</span>)}
+            {meta && <span>{has('channel') && ' · '}{meta}</span>}
           </div>
-          {note && <div className="card-meta show-genres">{note}</div>}
+          {note && has('themes') && <div className="card-meta show-genres">{note}</div>}
         </div>
         <div className="card-actions">
           <button className="icon-btn small" aria-label="Options" onClick={() => setMenu(true)}>
@@ -148,6 +150,7 @@ export function Skeletons({ n = 12 }: { n?: number }) {
 
 /** Carte verticale 9:16 pour un Short. */
 export function ShortCard({ video, list }: { video: Video; list?: Video[] }) {
+  const { has } = useZone('card')
   return (
     <Link to={`/shorts?v=${video.id}`} state={{ list }} className="short-card">
       <ShortThumbnail id={video.id} thumbnail={video.thumbnail} />
@@ -155,7 +158,7 @@ export function ShortCard({ video, list }: { video: Video; list?: Video[] }) {
         <span className="short-title">
           <Tr text={decode(video.title)} />
         </span>
-        {video.views > 0 && <small>{compact(video.views)} vues</small>}
+        {video.views > 0 && has('views') && <small>{compact(video.views)} vues</small>}
       </span>
     </Link>
   )

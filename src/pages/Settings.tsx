@@ -19,6 +19,8 @@ import { useTikTok } from '../lib/tiktok'
 import { AccountsPane } from '../components/Accounts'
 import { useAccount } from '../lib/google'
 import { DragList } from '../components/DragList'
+import { Face } from '../components/AccountSheet'
+import { useProfiles } from '../lib/profiles'
 import { ZoneEditor } from '../components/ZoneEditor'
 import { DiscreetSheet, useHold } from '../components/Discreet'
 import { SB_CATEGORIES, SB_DEFAULT } from '../lib/extras'
@@ -219,7 +221,7 @@ const KEYWORDS: Record<string, string> = {
   shorts: 'shorts boutons cote like details',
   notifs: 'notifications alertes nouvelles videos chaines',
   home: 'personnaliser disposition emplacement deplacer retirer masquer cacher boutons accueil onglets ordre sections dock barre',
-  look: 'theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
+  look: 'infos sous les vidéos nombre de vues date de sortie photo de la chaîne theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
   play: 'plein ecran rotation paysage portrait tourner bouton orientation video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia sponsorblock sponsor sauter intro gestes sous-titres',
   music: 'musique audio qualite robot verification jeton telechargement bloque',
   google: 'comptes connexions connecter deconnecter google gmail youtube tiktok instagram facebook spotify reseaux sociaux ajouter retirer j aime commentaires',
@@ -317,6 +319,8 @@ export function Settings() {
   const title = MENU.find((m) => m[0] === pane)?.[2]
   const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   const nq = norm(q.trim())
+  const { cur, list: people } = useProfiles()
+  const me = people.find((p) => p.id === cur)!
   const match = (k: Pane, ...texts: string[]) => !nq || norm([...texts, KEYWORDS[k as string] ?? ''].join(' ')).includes(nq)
   const qz = useZone('quick')
   const quick: [string, string, string, boolean, (v: boolean) => void, string?][] = [
@@ -368,7 +372,7 @@ export function Settings() {
         </label>
         {!nq && (
           <button className="ms-account" onClick={() => setPane('google')}>
-            {acc?.avatar ? <img src={acc.avatar} alt="" /> : <span className="ms-avatar"><Icon name="user" size={26} /></span>}
+            <Face p={me} size={52} />
             <span className="sm-text">
               <strong>Comptes et réseaux</strong>
               <small>{linked}</small>
@@ -561,6 +565,7 @@ export function Settings() {
 
           {pane === 'look' && (
             <>
+              <ZoneEditor zone="card" />
               <label>Thème</label>
               <p className="muted small-hint">« Noir pur » éteint les pixels des écrans OLED/AMOLED : plus de contraste et moins de batterie.</p>
               <Choice value={s.theme} set={(v) => saveSettings({ theme: v })} options={[['dark', 'Sombre'], ['oled', 'Noir pur (OLED)'], ['light', 'Clair'], ['system', 'Système']]} />

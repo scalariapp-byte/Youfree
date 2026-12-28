@@ -9,6 +9,8 @@ export interface Profile {
   id: string
   name: string
   color: string
+  /** Photo choisie : 'yt', 'tk', 'letter' (initiale) ou une image du téléphone (data:). Absent : photo du compte relié. */
+  photo?: string
   /** Chaîne YouTube reliée, pour la reconnaître dans la liste. */
   yt?: { name: string; avatar: string; id?: string }
   tk?: { name: string; avatar: string }
@@ -16,6 +18,22 @@ export interface Profile {
 interface State {
   cur: string
   list: Profile[]
+}
+export const photoOf = (p: Profile) => {
+  if (p.photo === 'letter') return ''
+  if (p.photo === 'yt') return p.yt?.avatar ?? ''
+  if (p.photo === 'tk') return p.tk?.avatar ?? ''
+  return /^data:image\/(jpeg|png|webp);base64,/.test(p.photo ?? '') ? p.photo! : p.yt?.avatar || p.tk?.avatar || ''
+}
+/** Image du téléphone → carré de 256 px au centre (une vingtaine de Ko, gardée sur l'appareil). */
+export async function squarePhoto(file: File): Promise<string> {
+  const img = await createImageBitmap(file)
+  const side = Math.min(img.width, img.height)
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  c.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256)
+  img.close()
+  return c.toDataURL('image/jpeg', 0.85)
 }
 export const COLORS = ['#0a84ff', '#ff375f', '#30d158', '#ff9f0a', '#bf5af2', '#64d2ff', '#ffd60a', '#ff6961']
 const KEY = 'youfree:profiles'
@@ -125,9 +143,9 @@ function fresh(): Data {
   d['youfree:quickStart'] = '1'
   return d
 }
-export function addProfile(name: string, color: string) {
+export function addProfile(name: string, color: string, photo?: string) {
   const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
-  return open(id, fresh(), [...state.list, { id, name, color }])
+  return open(id, fresh(), [...state.list, { id, name, color, photo }])
 }
 export async function removeProfile(id: string) {
   if (id === state.cur || id === 'main') return

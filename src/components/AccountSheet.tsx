@@ -2,16 +2,16 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
-import { addProfile, COLORS, editProfile, removeProfile, switchProfile, useProfiles, type Profile } from '../lib/profiles'
+import { addProfile, COLORS, editProfile, photoOf, removeProfile, squarePhoto, switchProfile, useProfiles, type Profile } from '../lib/profiles'
 import { useAccount } from '../lib/google'
 import { useSettings } from '../lib/storage'
 import { useTikTok } from '../lib/tiktok'
 import { toast } from '../lib/toast'
 
-/** Pastille d'un compte : photo de la chaîne reliée, sinon initiale sur sa couleur. */
+/** Pastille d'un compte : photo choisie, sinon celle de la chaîne reliée, sinon initiale sur sa couleur. */
 export function Face({ p, size = 32 }: { p: Profile; size?: number }) {
   const [bad, setBad] = useState('')
-  const src = p.yt?.avatar || p.tk?.avatar
+  const src = photoOf(p)
   return (
     <span className="face" style={{ width: size, height: size, background: p.color, fontSize: size * 0.44 }}>
       {src && bad !== src ? <img src={src} alt="" referrerPolicy="no-referrer" onError={() => setBad(src)} /> : ([...p.name.trim()][0] ?? '?').toUpperCase()}
@@ -43,6 +43,7 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
   const [edit, setEdit] = useState<Profile | 'new' | null>(null)
   const [name, setName] = useState('')
   const [color, setColor] = useState(COLORS[0])
+  const [photo, setPhoto] = useState<string | undefined>()
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
   const go = (to: string) => (onClose(), nav(to))
@@ -58,6 +59,7 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
   const start = (p: Profile | 'new') => {
     setEdit(p)
     setSure(false)
+    setPhoto(p === 'new' ? undefined : p.photo)
     setName(p === 'new' ? '' : p.name)
     setColor(p === 'new' ? (COLORS.find((c) => !list.some((x) => x.color === c)) ?? COLORS[0]) : p.color)
   }
@@ -70,12 +72,40 @@ function AccountSheet({ onClose }: { onClose: () => void }) {
             e.preventDefault()
             const n = name.trim().slice(0, 30)
             if (!n || busy) return
-            if (edit === 'new') void run(() => addProfile(n, color))
-            else (editProfile(edit.id, { name: n, color }), setEdit(null))
+            if (edit === 'new') void run(() => addProfile(n, color, photo))
+            else (editProfile(edit.id, { name: n, color, photo }), setEdit(null))
           }}
         >
-          <Face p={{ id: '', name: name || '?', color, yt: edit === 'new' ? undefined : edit.yt }} size={72} />
+          <Face p={{ id: '', name: name || '?', color, photo, yt: edit === 'new' ? undefined : edit.yt, tk: edit === 'new' ? undefined : edit.tk }} size={72} />
           <input autoFocus value={name} maxLength={30} onChange={(e) => setName(e.target.value)} placeholder="Prénom ou thème (Anime, Travail…)" aria-label="Nom du compte" />
+          <div className="filter-opts" aria-label="Photo">
+            <label className="chip">
+              <Icon name="plus" size={16} /> Choisir une photo
+              <input
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (f) squarePhoto(f).then(setPhoto, () => toast('Cette image ne peut pas être lue.'))
+                }}
+              />
+            </label>
+            {edit !== 'new' && edit.yt?.avatar && (
+              <button type="button" className={`chip ${photo === 'yt' ? 'on' : ''}`} onClick={() => setPhoto('yt')}>
+                Photo YouTube
+              </button>
+            )}
+            {edit !== 'new' && edit.tk?.avatar && discreet?.net !== 'tiktok' && (
+              <button type="button" className={`chip ${photo === 'tk' ? 'on' : ''}`} onClick={() => setPhoto('tk')}>
+                Photo TikTok
+              </button>
+            )}
+            <button type="button" className={`chip ${photo === 'letter' ? 'on' : ''}`} onClick={() => setPhoto('letter')}>
+              Initiale
+            </button>
+          </div>
           <div className="swatches">
             {COLORS.map((c) => (
               <button type="button" key={c} className={color === c ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={`Couleur ${c}`} />
