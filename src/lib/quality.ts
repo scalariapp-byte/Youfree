@@ -133,10 +133,24 @@ const textOf = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => fol
 export const isHateful = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => HATE.test(textOf(v))
 export const isPolitical = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => POLITICS.test(textOf(v)) || POLITICS_CHANNEL.test(fold(v.channelTitle ?? ''))
 
+// Minecraft et Roblox : le jeu lui-même (survie, constructions, tutos) n'est pas réservé aux enfants.
+// Seules les petites histoires jouées avec ses personnages le sont : « 1er jour à l'école des monstres », « 100 jours en tant que bébé requin ».
+const GAME = '\\b(minecraft|roblox)\\b'
+const STORY = [
+  '\\b(jours?|days?|dias?) (en tant que|dans la peau d|as an? |como (un|una|uma?) )',
+  '\\b(ecole|creche|maternelle|school|escuela|escola|kindergarten|daycare|preschool)\\b',
+  '\\b(bebes?|baby|babies|maman|papa|mommy|daddy|ma famille|famille de|family|familia|enceinte|pregnant|embarazada|gravida|orphelin|adopted?|adoptee?s?|petite? copine?|girlfriend|boyfriend|novia|amoureu(x|se)|crush|princesses?|sirenes?|mermaids?|licornes?|unicorns?)\\b',
+  '\\b(noobs? (vs|contre)|(riche|rich|rico) (vs|contre|ou|or|o) (pauvre|poor|pobre)|(garcon|boy|fille|girl)s? (vs|contre))\\b',
+  '\\b(transformee?s? en|turned into|convertid[oa] en|je me transforme|monstres? (marins?|mignons?|gentils?)|monster school)\\b',
+].join('|')
+const gameRe = new RegExp(GAME, 'i')
+const storyRe = new RegExp(STORY, 'i')
+const ROBLOX = /\broblox\b/i
+
 /** Jeux et univers des vidéos pour enfants : reconnus aussi dans le début de la description. */
 const KIDS_WORLD = new RegExp(
   [
-    '\\b(minecraft|roblox|blox ?fruits?|brookhaven|grow a garden|adopt me|toca (boca|life|world)|gacha (life|club)|among us)\\b',
+    '\\b(brookhaven|grow a garden|adopt me|toca (boca|life|world)|gacha (life|club)|among us)\\b',
     '\\b(brain ?rots?|skibidi|tralalero|tung tung|bombardi[rl]o|speakerman|tv ?man|titan (tv|speaker|camera))\\b',
     '\\b(poppy playtime|huggy wuggy|garten of banban|rainbow friends|digital circus|sprunki|catnap)\\b',
     '\\b(peppa pig|paw patrol|pat.?patrouille|cocomelon|baby shark|bluey|pyjamasques|pj masks|t.?choupi|masha (et|and)|miraculous ladybug|babybus|pinkfong|blippi|vlad (and|et|y) niki|like nastya|diana and roma|ryan.?s world|swan the voice|kids diana show)\\b',
@@ -144,14 +158,19 @@ const KIDS_WORLD = new RegExp(
   'i',
 )
 const KIDS = /\b(pour (les )?(enfants?|petits|bebes?|tout.?petits)|for (kids|children|toddlers)|para (ninos|criancas)|per bambini|fur kinder|kids|toddlers?|comptines?|nursery rhymes?|canciones infantiles|jouets|toys|juguetes|brinquedos|poupees?|pate a modeler|play.?doh|squishy|squishies|dessins? animes? (enfants?|pour))\b/i
-export const isKids = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>) => KIDS_WORLD.test(textOf(v)) || KIDS.test(fold(`${v.title} ${v.channelTitle ?? ''}`))
+export const isKids = (v: Pick<Video, 'title' | 'channelTitle' | 'description'>, roblox = false) =>
+  KIDS_WORLD.test(textOf(v)) ||
+  (gameRe.test(textOf(v)) && storyRe.test(fold(v.title))) ||
+  // Roblox : gardé seulement s'il est dans les centres d'intérêt.
+  (!roblox && ROBLOX.test(textOf(v))) ||
+  KIDS.test(fold(`${v.title} ${v.channelTitle ?? ''}`))
 
 /** Les mêmes filtres pour les pages de TikTok, Instagram et Facebook (voir social.js) : une seule liste de mots pour toute l'appli. */
-export function filterSources(s: { hideAI?: boolean; hideClickbait?: boolean; hideHate?: boolean; hidePolitics?: boolean; hideKids?: boolean }) {
+export function filterSources(s: { hideAI?: boolean; hideClickbait?: boolean; hideHate?: boolean; hidePolitics?: boolean; hideKids?: boolean; interests?: string[] }) {
   const words: string[] = []
   if (s.hideAI) words.push(AI.source)
   if (s.hideHate) words.push(HATE.source)
   if (s.hidePolitics) words.push(POLITICS.source, POLITICS_CHANNEL.source)
-  if (s.hideKids) words.push(KIDS_WORLD.source, KIDS.source)
+  if (s.hideKids) words.push(KIDS_WORLD.source, KIDS.source, `(?=[\\s\\S]*(?:${GAME}))[\\s\\S]*(?:${STORY})`, ...(s.interests?.includes('g_roblox') ? [] : [ROBLOX.source]))
   return { words, bait: s.hideClickbait ? BAIT.source : '', ai: !!s.hideAI }
 }

@@ -312,7 +312,7 @@ export function Settings() {
     ['block', '#ff2d55', 'Masquer les putaclics', !!s.hideClickbait, (v) => saveSettings({ hideClickbait: v }), 'Titres en MAJUSCULES, « vous n’allez pas croire »…'],
     ['block', '#af52de', 'Masquer humiliation et haine', !!s.hideHate, (v) => saveSettings({ hideHate: v }), 'Moqueries, insultes, harcèlement, racisme, sexisme…'],
     ['block', '#8e8e93', 'Masquer la politique', !!s.hidePolitics, (v) => saveSettings({ hidePolitics: v }), 'Élections, partis, propagande, complots, chaînes d’info'],
-    ['block', '#ffcc00', 'Masquer les vidéos pour enfants', !!s.hideKids, (v) => saveSettings({ hideKids: v }), 'Minecraft, Roblox, brainrot, jouets, comptines…'],
+    ['block', '#ffcc00', 'Masquer les vidéos pour enfants', !!s.hideKids, (v) => saveSettings({ hideKids: v }), 'Histoires Minecraft pour petits, brainrot, jouets, comptines…'],
     [
       'bell',
       '#ff453a',
@@ -461,7 +461,7 @@ export function Settings() {
               <Toggle on={!!s.hideClickbait} set={(v) => saveSettings({ hideClickbait: v })} label="Masquer les putaclics" hint="MAJUSCULES, !!!, 😱, « vous n’allez pas croire », « à 3h du matin »…" />
               <Toggle on={!!s.hideHate} set={(v) => saveSettings({ hideHate: v })} label="Masquer humiliation et haine" hint="Vidéos qui rabaissent ou humilient quelqu’un, moqueries, insultes, « clashs », harcèlement, racisme, sexisme, homophobie…" />
               <Toggle on={!!s.hidePolitics} set={(v) => saveSettings({ hidePolitics: v })} label="Masquer la politique et la propagande" hint="Élections, partis, personnalités politiques, propagande, complots, guerres, chaînes d’info en continu" />
-              <Toggle on={!!s.hideKids} set={(v) => saveSettings({ hideKids: v })} label="Masquer les vidéos pour enfants" hint="Minecraft, Roblox, brainrot, Peppa Pig, jouets, comptines… y compris dans la recherche" />
+              <Toggle on={!!s.hideKids} set={(v) => saveSettings({ hideKids: v })} label="Masquer les vidéos pour enfants" hint="Histoires jouées dans Minecraft (école des monstres, 100 jours en bébé…), brainrot, Peppa Pig, jouets, comptines. Minecraft normal reste ; Roblox reste s’il est dans tes centres d’intérêt." />
               <p className="muted small-hint">Ces filtres s’appliquent aussi au fil de TikTok, Instagram et Facebook.</p>
               <p className="muted small-hint">Si une vidéo passe quand même : ⋮ → « Vidéo IA ou putaclic : masquer la chaîne ».</p>
               <label>Langue des vidéos</label>

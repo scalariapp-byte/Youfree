@@ -64,9 +64,10 @@ export const uploadsOf = (channelId: string) => 'UU' + channelId.slice(2)
 
 /** Retire les chaînes masquées, les sujets exclus et les chaînes de ces sujets. */
 export function applyFilters(videos: Video[]): Video[] {
-  const { hideAI, hideClickbait, hideHate, hidePolitics, hideKids } = getSettings()
+  const { hideAI, hideClickbait, hideHate, hidePolitics, hideKids, interests } = getSettings()
+  const roblox = interests.includes('g_roblox')
   if (hideAI || hideClickbait || hideHate || hidePolitics || hideKids)
-    videos = videos.filter((v) => !(hideAI && isAI(v)) && !(hideClickbait && isClickbait(v)) && !(hideHate && isHateful(v)) && !(hidePolitics && isPolitical(v)) && !(hideKids && isKids(v)))
+    videos = videos.filter((v) => !(hideAI && isAI(v)) && !(hideClickbait && isClickbait(v)) && !(hideHate && isHateful(v)) && !(hidePolitics && isPolitical(v)) && !(hideKids && isKids(v, roblox)))
   const blocked = getBlocked()
   if (!blocked.length) return videos.filter((v) => v.id)
   const chans = blocked.filter((c) => !isTopic(c))
@@ -89,7 +90,7 @@ export function applyFilters(videos: Video[]): Video[] {
 
 /** Centres d'intérêt à charger : ceux pour enfants sont laissés de côté quand ces vidéos sont masquées. */
 export const wantedInterests = (keys: string[]) =>
-  getSettings().hideKids ? keys.filter((k) => !isKids({ title: `${themeQuery('fr', k)} ${themeQuery('en', k)}`, channelTitle: '', description: '' })) : keys
+  getSettings().hideKids ? keys.filter((k) => !isKids({ title: `${themeQuery('fr', k)} ${themeQuery('en', k)}`, channelTitle: '', description: '' }, k === 'g_roblox')) : keys
 
 export const isShortVideo = (v: Video) =>
   !!v.isShort || (!v.live && v.durationSec > 0 && v.durationSec <= 60) || /#shorts?\b/i.test(v.title)

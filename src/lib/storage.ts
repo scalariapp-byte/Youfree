@@ -46,7 +46,7 @@ export interface Settings {
   hidePolitics?: boolean
   /** Garder mes recherches récentes (oui si absent). */
   saveSearches?: boolean
-  /** Masquer les vidéos pour enfants (Minecraft, Roblox, jouets, comptines…). */
+  /** Masquer les vidéos pour enfants (histoires Minecraft pour petits, brainrot, jouets, comptines…). */
   hideKids?: boolean
   /** Personnalisation : ordre et éléments masqués de chaque zone (voir layout.ts). */
   layout?: Record<string, { order?: string[]; hidden?: string[] }>
