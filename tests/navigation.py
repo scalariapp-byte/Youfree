@@ -4,7 +4,7 @@ from shutil import which
 
 url = 'http://localhost:5173/'
 routes = ['library','library?tab=history','library?tab=playlists','music','settings',
-          'subscriptions','trending','films','search?q=voyage','diagnostic','settings?pane=look',
+          'subscriptions','trending','search?q=voyage','diagnostic','settings?pane=look',
           'shorts','channel/test','artist/test','watch/test','']
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=which('chromium'))

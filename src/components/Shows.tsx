@@ -13,7 +13,7 @@ import { Icon } from './Icon'
 import { HeartButton, SeasonDownload, VideoDownloads } from './MyList'
 import { Skeletons, Thumb, toStored, VideoCard, VideoGrid } from './VideoCard'
 
-export const showItem = (kind: Aired, name: string, videos: Video[]): ListItem => ({
+const itemOf = (kind: Aired, name: string, videos: Video[]): ListItem => ({
   id: showId(kind, name),
   kind,
   name,
@@ -76,7 +76,7 @@ export function ShowGrid({ videos, kind, order, episodes, onCounting, open }: { 
       {shows.map((s) => (
         <ShowCard
           key={s.key}
-          item={showItem(kind, s.name, s.videos)}
+          item={itemOf(kind, s.name, s.videos)}
           badge={count(s.name)?.n ? `${count(s.name).n}${count(s.name).more ? '+' : ''} épisode${count(s.name).n > 1 ? 's' : ''}` : ''}
           meta={`${has('channel') ? `${s.videos[0].channelTitle} · ` : ''}${why(s.videos)}`}
           genres={has('themes') ? genreText(kind, s.videos) : ''}
@@ -135,7 +135,7 @@ export function ShowPage({ kind, name }: { kind: Aired; name: string }) {
               {epLabel(resume) && ` · ${epLabel(resume)}`}
             </Link>
           )}
-          <HeartButton wide item={showItem(kind, name, videos)} />
+          <HeartButton wide item={itemOf(kind, name, videos)} />
           <button className="pill" onClick={() => setDl(true)}>
             <Icon name="download" size={18} /> Télécharger
           </button>

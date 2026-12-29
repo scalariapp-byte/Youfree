@@ -3,7 +3,7 @@ import { airedKinds } from '../lib/aired'
 import { RotateHelper } from './RotateHelper'
 import { MiniVideo } from './MiniVideo'
 import { listen, voiceAvailable } from '../lib/voice'
-import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAllSubs } from '../lib/useSubs'
 import { getSettings, saveSettings, useSettings } from '../lib/storage'
@@ -322,17 +322,9 @@ export function Layout({ children }: { children: ReactNode }) {
 
       <nav aria-label="Navigation principale" className="sidebar">
         {nav.map((n) => (
-          <Fragment key={n.to}>
-            <NavLink aria-label={n.label} to={n.to} end={n.end} viewTransition>
-              <Icon name={n.icon} /> <span>{n.label}</span>
-            </NavLink>
-            {n.to === '/' && (
-              // Reste allumé dans une catégorie ouverte depuis l'onglet.
-              <NavLink to="/films" className={({ isActive }) => (isActive || (pathname === '/search' && new URLSearchParams(search).has('cat')) ? 'active' : '')} viewTransition>
-                <Icon name="tv" /> <span>Films et séries</span>
-              </NavLink>
-            )}
-          </Fragment>
+          <NavLink aria-label={n.label} key={n.to} to={n.to} end={n.end} viewTransition>
+            <Icon name={n.icon} /> <span>{n.label}</span>
+          </NavLink>
         ))}
         <NavLink to="/settings">
           <Icon name="settings" /> <span>Réglages</span>
