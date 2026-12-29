@@ -2,6 +2,7 @@
 // sans clé ni quota. Le module lourd est chargé une seule fois, dès le démarrage.
 import { ANIME_THEMES, isAnime } from './anime'
 import { isWhole } from './aired'
+import { isLabelledAI } from './aiLabels'
 import { isAI, isClickbait, isHateful, isKids, isPolitical } from './quality'
 import { getBlocked, getSettings, type LocalChannel } from './storage'
 import { channelOfTopic, isTopic, norm, noteHit, topicRegex, namesArtist } from './topics'
@@ -69,7 +70,7 @@ export function applyFilters(videos: Video[]): Video[] {
   const { hideAI, hideClickbait, hideHate, hidePolitics, hideKids, interests } = getSettings()
   const roblox = interests.includes('g_roblox')
   if (hideAI || hideClickbait || hideHate || hidePolitics || hideKids)
-    videos = videos.filter((v) => !(hideAI && isAI(v)) && !(hideClickbait && isClickbait(v) && !isWhole(v)) && !(hideHate && isHateful(v)) && !(hidePolitics && isPolitical(v)) && !(hideKids && isKids(v, roblox)))
+    videos = videos.filter((v) => !(hideAI && (isAI(v) || isLabelledAI(v.id))) && !(hideClickbait && isClickbait(v) && !isWhole(v)) && !(hideHate && isHateful(v)) && !(hidePolitics && isPolitical(v)) && !(hideKids && isKids(v, roblox)))
   const blocked = getBlocked()
   if (!blocked.length) return videos.filter((v) => v.id)
   const chans = blocked.filter((c) => !isTopic(c))

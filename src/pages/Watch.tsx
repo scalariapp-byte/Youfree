@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Player } from '../components/Player'
 import { VideoCard, toStored, Tr } from '../components/VideoCard'
+import { useAILabel } from '../lib/aiLabels'
 import { useTr } from '../lib/titleTr'
 import { shareVideo } from '../lib/share'
 import { ErrorBox } from '../components/ErrorBox'
@@ -63,6 +64,7 @@ function Linkified({ text }: { text: string }) {
 
 export function Watch() {
   const { id = '' } = useParams()
+  const ai = useAILabel(id)
   const [params] = useSearchParams()
   const nav = useNavigate()
   const tParam = params.get('t')
@@ -170,6 +172,7 @@ export function Watch() {
         {v && (
           <>
             <VideoExtras id={id} description={v.description} />
+            {ai && <span className="ai-pill" title="Indication donnée par YouTube">Fait avec l’IA, selon YouTube</span>}
             <h1 className="watch-title">
               <Tr text={decode(v.title)} />
             </h1>

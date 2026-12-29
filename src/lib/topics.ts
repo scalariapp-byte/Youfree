@@ -5,6 +5,7 @@
 import { INTERESTS, type Interest } from './interests'
 import { getBlocked, getSettings, toggleBlock, type LocalChannel } from './storage'
 import { isAI } from './quality'
+import { onlyLang, themeQuery } from './i18n'
 
 export const TOPIC = 'topic:'
 export const isTopic = (c: LocalChannel) => c.id.startsWith(TOPIC)
@@ -43,6 +44,31 @@ export function termsOf(it: Interest): string[] {
   // « Football » : le mot seul suffit ; « Football américain » garde l'expression entière.
   if (!t.size) t.add(norm(it.label))
   return [...t]
+}
+
+const single = (w: string) => w.replace(/[sx]$/, '')
+/** Le titre ou la chaîne parle-t-il du thème ? Plus large que `termsOf` : « Vin & œnologie » reconnaît « vin ». */
+export function aboutTheme(key: string) {
+  const it = INTERESTS.find((i) => i.key === key)
+  const q = themeQuery(getSettings().lang, key)
+  const parts = (it?.label ?? '').split(/&|,|\/| et /).map(core).filter((w) => w.length >= 3)
+  const terms = [...new Set([...(it ? termsOf(it) : []), ...parts, norm(q)])].filter(Boolean)
+  const words = core(q).split(' ').filter(Boolean).map(single)
+  return (v: { title: string; channelTitle?: string }) => {
+    const t = ` ${norm(`${v.title} ${v.channelTitle ?? ''}`)} `
+    if (terms.some((w) => t.includes(` ${w} `) || t.includes(` ${w}s `) || t.includes(` #${w.replace(/ /g, '')} `))) return true
+    // Tous les mots de la recherche, dans n'importe quel ordre, au singulier ou au pluriel.
+    return words.length > 1 && words.every((w) => t.includes(` ${w}`))
+  }
+}
+export const isMusicTheme = (key?: string) => INTERESTS.find((i) => i.key === key)?.group === 'Musique'
+/** Vidéos d'un thème dans la langue choisie. Musique : une samba est chantée en portugais, les titres étrangers complètent donc la liste. */
+export function inMyLang<T extends { title: string; channelTitle?: string }>(list: T[], lang: string, key?: string): T[] {
+  if (!key || !isMusicTheme(key)) return onlyLang(list, lang)
+  const mine = onlyLang(list, lang, 12)
+  if (mine.length >= 12) return mine
+  const about = aboutTheme(key)
+  return [...mine, ...list.filter((v) => !mine.includes(v) && about(v))].slice(0, Math.max(24, mine.length))
 }
 
 /** Artistes exclus (id « topic:a:… ») : leurs titres et vidéos sont masqués, jamais les chaînes qui les citent. */

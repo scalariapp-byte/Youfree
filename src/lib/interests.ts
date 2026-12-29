@@ -2,10 +2,10 @@
 const RAW = `
 Musique|music_pop|Pop|pop clip officiel|pop music video
 Musique|music_rap|Rap français|rap français clip|rap music video
-Musique|music_hiphop|Hip-hop US|hip hop us clip|hip hop music video
+Musique|music_hiphop|Hip-hop US|rap américain clip officiel|hip hop music video
 Musique|music_rnb|R&B|rnb clip|rnb music video
-Musique|music_rock|Rock|rock live|rock music
-Musique|music_metal|Metal|metal live|metal music
+Musique|music_rock|Rock|groupe de rock concert|rock music
+Musique|music_metal|Metal|groupe metal concert|metal music
 Musique|music_electro|Électro|musique électronique mix|electronic music mix
 Musique|music_house|House & techno|house techno set|house techno set
 Musique|music_jazz|Jazz|jazz concert|jazz live
@@ -14,7 +14,7 @@ Musique|music_afro|Afro|afrobeat clip|afrobeats music video
 Musique|music_latino|Latino|reggaeton clip|reggaeton music video
 Musique|music_kpop|K-pop|kpop mv|kpop mv
 Musique|music_variete|Variété française|chanson française|french songs
-Musique|music_lofi|Lo-fi & chill|lofi chill|lofi chill beats
+Musique|music_lofi|Lo-fi & chill|musique lofi détente|lofi chill beats
 Musique|music_live|Concerts|concert live complet|full live concert
 Musique|music_cover|Reprises|reprise chanson cover|song cover
 Musique|music_instru|Instruments & tutos|tuto guitare piano|guitar piano tutorial
@@ -47,7 +47,7 @@ Divertissement|fun_challenge|Défis|défi challenge|challenge
 Divertissement|fun_reaction|Réactions|réaction vidéo|reaction video
 Divertissement|fun_asmr|ASMR|asmr|asmr
 Divertissement|podcast|Podcasts|podcast|podcast
-Divertissement|fun_interview|Interviews|interview|interview
+Divertissement|fun_interview|Interviews|interview exclusive français|interview
 Divertissement|fun_reality|Télé-réalité|télé réalité|reality tv
 Cinéma & séries|movies|Films & séries|film bande annonce|movie trailer
 Cinéma & séries|cine_review|Critiques ciné|critique film|movie review
@@ -58,7 +58,7 @@ Cinéma & séries|cine_cartoon|Animation|film d'animation|animation
 Cinéma & séries|cine_short|Courts-métrages|court métrage|short film
 Cinéma & séries|cine_horror|Horreur|horreur|horror
 Savoir|science|Science & tech|science technologie|science technology
-Savoir|edu|Éducation|documentaire éducatif|education documentary
+Savoir|edu|Éducation|apprendre culture générale|education documentary
 Savoir|history|Histoire|histoire|history
 Savoir|know_space|Espace & astronomie|espace astronomie|space astronomy
 Savoir|know_physics|Physique|physique expliquée|physics explained
@@ -84,7 +84,7 @@ Vie pratique|beauty|Mode & beauté|mode beauté|fashion beauty
 Vie pratique|life_makeup|Maquillage|maquillage tuto|makeup tutorial
 Vie pratique|life_parent|Parentalité|parentalité|parenting
 Vie pratique|life_money|Finances perso|finances personnelles|personal finance
-Vie pratique|business|Business & finance|business finance|business finance
+Vie pratique|business|Business & finance|créer son entreprise business|business finance
 Vie pratique|life_health|Bien-être|bien être santé|wellness
 Voyage & nature|travel|Voyage|voyage vlog|travel vlog
 Voyage & nature|animals|Animaux|animaux|animals
@@ -104,26 +104,26 @@ Info|info_politics|Politique|politique débat|politics debate
 Info|info_eco|Économie|économie|economy
 Info|info_world|International|actualité internationale|world news
 Enfants|kids|Enfants|dessin animé enfants|kids cartoons
-Musique|m_reggae|Reggae|reggae|reggae
+Musique|m_reggae|Reggae|musique reggae|reggae
 Musique|m_dancehall|Dancehall|dancehall|dancehall
 Musique|m_drill|Drill|drill clip|drill music video
 Musique|m_trap|Trap|trap clip|trap music
 Musique|m_zouk|Zouk & kompa|zouk kompa|zouk kompa
-Musique|m_rai|Raï|raï clip|rai music
-Musique|m_arab|Musique arabe|musique arabe|arabic music
+Musique|m_rai|Raï|raï algérien clip|rai music
+Musique|m_arab|Musique arabe|chanson arabe clip|arabic music
 Musique|m_bollywood|Bollywood|chanson bollywood|bollywood songs
-Musique|m_country|Country|country|country music
-Musique|m_blues|Blues|blues|blues music
+Musique|m_country|Country|musique country|country music
+Musique|m_blues|Blues|musique blues guitare|blues music
 Musique|m_soul|Soul & funk|soul funk|soul funk
 Musique|m_gospel|Gospel|gospel|gospel
-Musique|m_opera|Opéra|opéra|opera
+Musique|m_opera|Opéra|opéra chant lyrique|opera
 Musique|m_film|Musiques de films|musique de film|film score
 Musique|m_gamemusic|Musiques de jeux|musique jeu vidéo|video game music
 Musique|m_punk|Punk|punk rock|punk rock
 Musique|m_indie|Indé|musique indépendante|indie music
-Musique|m_folk|Folk|folk|folk music
-Musique|m_dubstep|Dubstep|dubstep|dubstep
-Musique|m_trance|Trance|trance|trance music
+Musique|m_folk|Folk|musique folk|folk music
+Musique|m_dubstep|Dubstep|dubstep mix|dubstep
+Musique|m_trance|Trance|musique trance mix|trance music
 Musique|m_dnb|Drum & bass|drum and bass|drum and bass
 Musique|m_jpop|J-pop|jpop|jpop
 Musique|m_flamenco|Flamenco|flamenco|flamenco
@@ -139,7 +139,7 @@ Sport|s_volley|Volley|volley|volleyball
 Sport|s_golf|Golf|golf|golf
 Sport|s_nfl|Football américain|nfl|nfl highlights
 Sport|s_baseball|Baseball|baseball|baseball
-Sport|s_hockey|Hockey|hockey nhl|nhl hockey
+Sport|s_hockey|Hockey|hockey sur glace|nhl hockey
 Sport|s_motogp|MotoGP|motogp|motogp
 Sport|s_rally|Rallye|rallye|rally
 Sport|s_swim|Natation|natation|swimming
@@ -176,7 +176,7 @@ Jeux|g_xbox|Xbox|xbox|xbox
 Jeux|g_mobile|Jeux mobiles|jeux mobile|mobile games
 Jeux|g_speedrun|Speedrun|speedrun|speedrun
 Jeux|g_indie|Jeux indés|jeu indépendant|indie games
-Jeux|g_rpg|RPG|rpg|rpg
+Jeux|g_rpg|RPG|jeu rpg|rpg
 Jeux|g_horror|Jeux d'horreur|jeu d'horreur|horror games
 Jeux|g_simracing|Simulation auto|simulation automobile|sim racing
 Jeux|g_fc|EA FC|ea fc|ea fc
@@ -301,17 +301,17 @@ Voyage & nature|v_asia|Asie|voyage asie|asia travel
 Voyage & nature|v_france|France|voyage france|france travel
 Voyage & nature|v_city|Villes du monde|visite ville|city tour
 Voyage & nature|v_hiking|Randonnée|randonnée|hiking
-Voyage & nature|v_mountain|Montagne|montagne|mountains
+Voyage & nature|v_mountain|Montagne|montagne alpes|mountains
 Voyage & nature|v_birds|Oiseaux|oiseaux|birds
 Voyage & nature|v_insects|Insectes|insectes|insects
 Voyage & nature|v_reptiles|Reptiles|reptiles|reptiles
 Voyage & nature|v_sharks|Requins|requins|sharks
 Voyage & nature|v_farm|Ferme & agriculture|agriculture ferme|farming
-Voyage & nature|v_trains|Trains|train|trains
+Voyage & nature|v_trains|Trains|trains sncf|trains
 Voyage & nature|v_boats|Bateaux|bateau|boats
 Voyage & nature|v_trucks|Camions & engins|camion engin chantier|trucks heavy machinery
 Voyage & nature|v_supercars|Supercars|supercar|supercars
-Voyage & nature|v_tuning|Tuning|tuning|car tuning
+Voyage & nature|v_tuning|Tuning|tuning voiture|car tuning
 Voyage & nature|v_luxury|Luxe|luxe|luxury
 Voyage & nature|v_food_travel|Voyage gastronomique|voyage culinaire|food travel
 Art & création|a_paint|Peinture|peinture|painting
@@ -343,18 +343,18 @@ Enfants|e_learn|Apprendre en s'amusant|apprendre enfants|kids learning
 Enfants|e_toys|Jouets|jouets|toys
 Enfants|e_crafts|Bricolage enfants|bricolage enfant|kids crafts
 Enfants|e_stories|Histoires|histoire pour enfants|kids stories
-Enfants|e_teen|Ados|ado|teens
+Enfants|e_teen|Ados|vie d'ado|teens
 Musique|m2_amapiano|Amapiano|amapiano|amapiano
 Musique|m2_kompa|Afro-trap|afro trap|afro trap
 Musique|m2_coupe|Coupé-décalé|coupé décalé|coupe decale
 Musique|m2_bachata|Bachata|bachata|bachata
-Musique|m2_tango|Tango|tango|tango
+Musique|m2_tango|Tango|tango argentin|tango
 Musique|m2_samba|Samba & bossa|samba bossa nova|samba bossa nova
 Musique|m2_chanson|Chanson à texte|chanson française à texte|french chanson
 Musique|m2_acoustic|Acoustique|session acoustique|acoustic session
 Musique|m2_piano|Piano relaxant|piano relaxant|relaxing piano
 Musique|m2_sleep|Musique pour dormir|musique pour dormir|sleep music
-Musique|m2_focus|Musique pour travailler|musique concentration|focus music
+Musique|m2_focus|Musique pour travailler|musique pour se concentrer|focus music
 Musique|m2_workout|Musique de sport|musique sport motivation|workout music
 Musique|m2_80s|Années 80|tubes années 80|80s hits
 Musique|m2_90s|Années 90|tubes années 90|90s hits
@@ -390,7 +390,7 @@ Sport|s2_boxing|Boxe anglaise|boxe anglaise|boxing
 Sport|s2_kick|Kickboxing|kickboxing|kickboxing
 Sport|s2_bodybuilding|Bodybuilding|bodybuilding|bodybuilding
 Sport|s2_powerlifting|Force athlétique|powerlifting|powerlifting
-Sport|s2_parkour|Parkour|parkour|parkour
+Sport|s2_parkour|Parkour|parkour freerun|parkour
 Sport|s2_freestylefoot|Foot freestyle|football freestyle|football freestyle
 Sport|s2_skills|Gestes techniques|gestes techniques football|football skills
 Sport|s2_goals|Plus beaux buts|plus beaux buts|best goals
@@ -414,7 +414,7 @@ Sport|x_sp_wrestling|Lutte|lutte olympique|wrestling
 Sport|x_sp_sumo|Sumo|sumo|sumo
 Sport|x_sp_skydiving|Parachutisme & base jump|parachutisme|skydiving
 Sport|x_sp_diving|Plongée sous-marine|plongée sous-marine|scuba diving
-Sport|x_sp_rollers|Roller|roller|inline skating
+Sport|x_sp_rollers|Roller|roller patin|inline skating
 Sport|x_sp_icehockey|Patinage artistique|patinage artistique|figure skating
 Sport|x_sp_biathlon|Biathlon|biathlon|biathlon
 Sport|x_sp_paralympic|Handisport|handisport|paralympic sports
@@ -452,10 +452,10 @@ Divertissement|f2_animals_funny|Animaux drôles|animaux drôles|funny animals
 Divertissement|f2_babies|Bébés|bébés drôles|funny babies
 Divertissement|f2_dance_trends|Danses tendance|danse tendance|dance trends
 Divertissement|f2_lifehacks|Astuces de vie|astuces|life hacks
-Divertissement|f2_experiments|Expériences|expérience|experiments
+Divertissement|f2_experiments|Expériences|expérience scientifique insolite|experiments
 Divertissement|f2_build|Constructions|construction impressionnante|amazing builds
 Divertissement|f2_records|Records du monde|record du monde|world records
-Divertissement|f2_survival|Survie|survie|survival
+Divertissement|f2_survival|Survie|survie en forêt|survival
 Divertissement|f2_social|Expériences sociales|expérience sociale|social experiment
 Divertissement|f2_dating|Rencards|rencard|dating
 Divertissement|f2_family|Vlogs famille|vlog famille|family vlog
@@ -470,7 +470,7 @@ Divertissement|f2_karting|Karting|karting|karting
 Divertissement|f2_escape|Escape game|escape game|escape room
 Divertissement|x_fu_ventriloque|Ventriloquie|ventriloque|ventriloquist
 Divertissement|x_fu_circus|Cirque & acrobaties|cirque acrobate|circus acrobatics
-Divertissement|x_fu_dominos|Dominos|dominos|domino toppling
+Divertissement|x_fu_dominos|Dominos|chute de dominos|domino toppling
 Divertissement|x_fu_rubegoldberg|Machines en chaîne|machine rube goldberg|rube goldberg machine
 Divertissement|x_fu_crime|Affaires criminelles|affaire criminelle|true crime
 Divertissement|x_fu_lostplaces|Lieux abandonnés|urbex lieu abandonné|abandoned places urbex
@@ -497,7 +497,7 @@ Cinéma & séries|c2_casting|Castings & acteurs|acteur interview|actor interview
 Cinéma & séries|c2_shortanim|Animations courtes|court métrage animation|animated short
 Cinéma & séries|c2_trailers|Bandes-annonces|bande annonce|trailer
 Cinéma & séries|x_ci_western|Westerns|western film|western movies
-Cinéma & séries|x_ci_noir|Polars|polar film|crime films
+Cinéma & séries|x_ci_noir|Polars|film policier thriller|crime films
 Cinéma & séries|x_ci_war|Films de guerre|film de guerre|war movies
 Cinéma & séries|x_ci_musical|Comédies musicales|comédie musicale|musicals
 Cinéma & séries|x_ci_telenovela|Télénovelas|télénovela|telenovela
@@ -511,8 +511,8 @@ Savoir|k2_brain|Mémoire & cerveau|mémoire cerveau|memory brain
 Savoir|k2_sleep|Science du sommeil|science sommeil|sleep science
 Savoir|k2_ancient_egypt|Égypte ancienne|egypte ancienne|ancient egypt
 Savoir|k2_rome|Rome antique|rome antique|ancient rome
-Savoir|k2_vikings|Vikings|vikings|vikings
-Savoir|k2_napoleon|Napoléon|napoléon|napoleon
+Savoir|k2_vikings|Vikings|vikings histoire|vikings
+Savoir|k2_napoleon|Napoléon|napoléon bonaparte histoire|napoleon
 Savoir|k2_ww1|Première Guerre mondiale|première guerre mondiale|world war 1
 Savoir|k2_coldwar|Guerre froide|guerre froide|cold war
 Savoir|k2_geopolitics|Géopolitique|géopolitique|geopolitics
@@ -523,7 +523,7 @@ Savoir|k2_flags|Drapeaux & pays|pays du monde|countries of the world
 Savoir|k2_maps|Cartes|cartographie|maps
 Savoir|k2_inventions|Inventions|inventions|inventions
 Savoir|k2_disasters|Catastrophes|catastrophe naturelle|natural disasters
-Savoir|k2_aliens|Vie extraterrestre|extraterrestre|alien life
+Savoir|k2_aliens|Vie extraterrestre|extraterrestres ovni|alien life
 Savoir|x_sa_astro|Astrophysique|astrophysique|astrophysics
 Savoir|x_sa_genetics|Génétique|génétique|genetics
 Savoir|x_sa_evolution|Évolution|évolution espèces|evolution
@@ -539,10 +539,10 @@ Savoir|x_sa_crafts|Métiers anciens|métier ancien artisan|traditional crafts
 Tech|t2_iphone|iPhone|iphone|iphone
 Tech|t2_samsung|Samsung|samsung|samsung
 Tech|t2_xiaomi|Xiaomi|xiaomi|xiaomi
-Tech|t2_tablet|Tablettes|tablette|tablet
+Tech|t2_tablet|Tablettes|tablette tactile test|tablet
 Tech|t2_laptop|Ordinateurs portables|ordinateur portable|laptop
 Tech|t2_gamingpc|PC gaming|pc gaming|gaming pc
-Tech|t2_console|Consoles|console|console
+Tech|t2_console|Consoles|console de jeu|console
 Tech|t2_watch|Montres connectées|montre connectée|smartwatch
 Tech|t2_tv|TV & home cinéma|télévision home cinéma|tv home theater
 Tech|t2_smarthome|Maison connectée|maison connectée|smart home
@@ -552,7 +552,7 @@ Tech|t2_apps|Applications|application mobile|mobile apps
 Tech|t2_tips|Astuces téléphone|astuces téléphone|phone tips
 Tech|t2_privacy|Vie privée en ligne|vie privée internet|online privacy
 Tech|t2_internet|Histoire d'internet|histoire internet|internet history
-Tech|t2_retro|Rétro tech|vieille technologie|retro tech
+Tech|t2_retro|Rétro tech|vieux pc rétro informatique|retro tech
 Tech|t2_teardown|Démontages|démontage|teardown
 Tech|t2_software|Logiciels|logiciel tutoriel|software tutorial
 Tech|t2_excel|Excel & bureautique|excel tutoriel|excel tutorial
@@ -585,7 +585,7 @@ Vie pratique|l2_moving|Déménagement & rangement|rangement maison|home organiza
 Vie pratique|l2_renovation|Rénovation|rénovation maison|home renovation
 Vie pratique|l2_plumbing|Plomberie & électricité|plomberie électricité|plumbing electrical
 Vie pratique|x_vp_sourdough|Levain & boulangerie|pain au levain|sourdough bread
-Vie pratique|x_vp_tea|Thé|thé dégustation|tea
+Vie pratique|x_vp_tea|Thé|thé vert dégustation|tea
 Vie pratique|x_vp_chocolate|Chocolat|chocolat|chocolate making
 Vie pratique|x_vp_cheese|Fromages|fromage|cheese
 Vie pratique|x_vp_beer|Bière artisanale|bière artisanale|craft beer
@@ -605,24 +605,24 @@ Vie pratique|x_vp_antilles|Cuisine antillaise|cuisine antillaise recette|caribbe
 Voyage & nature|v2_spain|Espagne|voyage espagne|spain travel
 Voyage & nature|v2_italy|Italie|voyage italie|italy travel
 Voyage & nature|v2_morocco|Maroc|voyage maroc|morocco travel
-Voyage & nature|v2_dubai|Dubaï|dubaï|dubai
+Voyage & nature|v2_dubai|Dubaï|voyage dubaï|dubai
 Voyage & nature|v2_thailand|Thaïlande|voyage thaïlande|thailand travel
 Voyage & nature|v2_canada|Canada|voyage canada|canada travel
 Voyage & nature|v2_islands|Îles paradisiaques|île paradisiaque|tropical islands
 Voyage & nature|v2_roadtrip|Road trip|road trip|road trip
 Voyage & nature|v2_backpack|Sac à dos|voyage sac à dos|backpacking
 Voyage & nature|v2_cheaptravel|Voyager pas cher|voyager pas cher|budget travel
-Voyage & nature|v2_cats|Chats|chat|cats
+Voyage & nature|v2_cats|Chats|chat chaton|cats
 Voyage & nature|v2_dogs|Chiens|chien|dogs
 Voyage & nature|v2_horses|Chevaux|chevaux|horses
 Voyage & nature|v2_wildlife_africa|Safari|safari|safari
-Voyage & nature|v2_jungle|Jungle|jungle|jungle
+Voyage & nature|v2_jungle|Jungle|jungle amazonie|jungle
 Voyage & nature|v2_desert|Déserts|désert|desert
 Voyage & nature|v2_polar|Pôles & glaciers|pôle glacier|polar glaciers
 Voyage & nature|v2_storms|Orages & tempêtes|orage tempête|storms
 Voyage & nature|v2_space_views|Terre vue de l'espace|terre vue de l'espace|earth from space
 Voyage & nature|v2_relax_nature|Sons de la nature|sons de la nature|nature sounds
-Voyage & nature|x_vn_caves|Grottes|grotte|caves exploration
+Voyage & nature|x_vn_caves|Grottes|spéléologie exploration grotte|caves exploration
 Voyage & nature|x_vn_mushrooms|Champignons|champignons cueillette|mushroom foraging
 Voyage & nature|x_vn_aurora|Aurores boréales|aurore boréale|northern lights
 Voyage & nature|x_vn_lighthouse|Îles & phares|phare île|lighthouses islands

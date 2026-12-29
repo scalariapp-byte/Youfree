@@ -17,7 +17,7 @@ const T: [string, string, string][] = [
   ['music', 'Musique', 'musique clip officiel|music official video|música videoclip oficial|musik offizielles video|musica video ufficiale|música clipe oficial|فيديو كليب'],
   ['news', 'Actualités', 'actualités|news|noticias|nachrichten|notizie|notícias|أخبار'],
   ['science', 'Science & tech', 'science technologie|science technology|ciencia tecnología|wissenschaft technik|scienza tecnologia|ciência tecnologia|علوم تكنولوجيا'],
-  ['edu', 'Éducation', 'documentaire éducatif|education documentary|documental educativo|doku bildung|documentario|documentário|وثائقي'],
+  ['edu', 'Éducation', 'apprendre culture générale|education documentary|documental educativo|doku bildung|documentario|documentário|وثائقي'],
   ['sport', 'Sport', 'sport résumé|sports highlights|deportes resumen|sport highlights|sport highlights|esporte melhores momentos|ملخص مباراة'],
   ['football', 'Football', 'football résumé match|soccer highlights|fútbol resumen|fußball highlights|calcio highlights|futebol gols|كرة القدم'],
   ['fun', 'Divertissement', 'divertissement|entertainment|entretenimiento|unterhaltung|intrattenimento|entretenimento|ترفيه'],
@@ -30,7 +30,7 @@ const T: [string, string, string][] = [
   ['fitness', 'Fitness', 'musculation entraînement|workout fitness|entrenamiento fitness|training fitness|allenamento fitness|treino fitness|تمارين رياضية'],
   ['beauty', 'Mode & beauté', 'mode beauté|fashion beauty|moda belleza|mode beauty|moda bellezza|moda beleza|موضة'],
   ['diy', 'Bricolage & DIY', 'bricolage diy|diy how to|bricolaje diy|heimwerken diy|fai da te|faça você mesmo|اصنعها بنفسك'],
-  ['business', 'Business & finance', 'business finance|business finance|negocios finanzas|business finanzen|business finanza|negócios finanças|مال وأعمال'],
+  ['business', 'Business & finance', 'créer son entreprise business|business finance|negocios finanzas|business finanzen|business finanza|negócios finanças|مال وأعمال'],
   ['history', 'Histoire', 'documentaire histoire|history|historia|geschichte|storia|história|تاريخ'],
   ['podcast', 'Podcasts', 'podcast français|podcast|podcast|podcast|podcast|podcast|بودكاست'],
   ['art', 'Art & dessin', 'dessin art|drawing art|dibujo arte|zeichnen kunst|disegno arte|desenho arte|رسم'],
@@ -82,6 +82,7 @@ function scores(text: string): Record<string, number> {
 }
 /** Au-dessus de 0 : le texte est dans cette langue. */
 export function langScore(text: string, lang: string) {
+  if (VIET.test(text.normalize('NFC'))) return 0
   const n = scores(text)
   const mine = n[lang] ?? 0
   if (!mine) return 0
@@ -91,7 +92,9 @@ export function langScore(text: string, lang: string) {
   return mine - other + 0.1
 }
 /** Rien n'indique une langue (« Minecraft Hardcore #3 »), et l'alphabet est le nôtre. */
-const neutral = (text: string) => !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text) && Object.values(scores(text)).every((x) => x < 1)
+/** Lettres du vietnamien : l'alphabet latin seul ne suffit pas à dire « sans langue ». */
+const VIET = /[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i
+const neutral = (text: string) => !VIET.test(text.normalize('NFC')) && !/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/u.test(text) && Object.values(scores(text)).every((x) => x < 1)
 
 /** Remonte les vidéos dans la langue choisie, sans casser l'ordre de pertinence entre elles. */
 export function prioritize<T extends { title: string; channelTitle?: string }>(list: T[], lang: string): T[] {

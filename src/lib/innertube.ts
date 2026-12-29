@@ -2,10 +2,9 @@
 // via youtubei.js). Aucune clé, aucun quota, aucun serveur intermédiaire.
 // Les réponses sont demandées en français si c'est la langue choisie (titres traduits par les créateurs
 // affichés tels quels), sinon en anglais ; dates et compteurs sont lus dans les deux langues.
-import { INTERESTS } from './interests'
 import { animeQueries, isAnime } from './anime'
 import { airedQueries, isAired, type Aired } from './aired'
-import { norm, termsOf } from './topics'
+import { aboutTheme, isMusicTheme } from './topics'
 import { Innertube } from 'youtubei.js/web'
 import { localFetch } from './nativeFetch'
 import { getSettings, type LocalChannel } from './storage'
@@ -220,7 +219,7 @@ async function resume(token: string) {
 
 // « Tendances » n'existe plus côté YouTube : on prend les vidéos les plus populaires
 // de la semaine pour un thème donné.
-import { themeQuery } from './i18n'
+import { langScore, themeQuery } from './i18n'
 
 /** Ouvre la session à l'avance pour que la première requête soit immédiate. */
 export const warm = () => yt()
@@ -280,12 +279,15 @@ export async function trending(categoryId?: string, pageToken?: string) {
   const [hot, month] = await Promise.all([near({ upload_date: 'week', prioritize: 'popularity' }), near({ upload_date: 'month' })])
   if (hot instanceof Error && month instanceof Error) throw hot
   const anime = categoryId === 'anime'
-  const about = anime ? isAnime : aboutTheme(categoryId, q)
+  const about = anime ? isAnime : aboutTheme(categoryId)
   const lists: Video[][] = [toVideos(hot.videos).filter(about), toVideos(month.videos)]
   // Animés : « animé japonais » ramène surtout des vidéos sur le Japon ; de vraies séries complètent la liste.
   if (anime) lists.push(...(await Promise.all(animeQueries(getSettings().lang === 'fr').map((s) => c.search(s, { type: 'video' }).then((r: any) => toVideos(r.videos), () => [] as Video[])))))
   let base = month
-  if (new Set(lists.flat().filter(about).map((v) => v.id)).size < 12) {
+  // Peu de vidéos sur le thème, ou peu dans la langue choisie : on cherche aussi sans limite de date.
+  const { lang, strictLang } = getSettings()
+  const mine = (v: Video) => !strictLang || isMusicTheme(categoryId) || langScore(`${v.title} ${v.channelTitle}`, lang) > 0
+  if (new Set(lists.flat().filter((v) => about(v) && mine(v)).map((v) => v.id)).size < 12) {
     const all = await near({})
     lists.push(toVideos(all.videos))
     if (!(all instanceof Error)) base = all
@@ -296,16 +298,6 @@ export async function trending(categoryId?: string, pageToken?: string) {
   if (out.length < 8) out.push(...toVideos(hot.videos).filter((v) => !seen.has(v.id)))
   const yes = out.filter(about)
   return { videos: [...yes, ...out.filter((v) => !yes.includes(v))], next: base instanceof Error ? undefined : remember(base) }
-}
-
-/** Le titre ou la chaîne parle-t-il du thème ? */
-function aboutTheme(key: string, q: string) {
-  const it = INTERESTS.find((i) => i.key === key)
-  const terms = [...(it ? termsOf(it) : []), norm(q)].filter(Boolean)
-  return (v: Video) => {
-    const t = ` ${norm(`${v.title} ${v.channelTitle}`)} `
-    return terms.some((w) => t.includes(` ${w} `) || t.includes(` ${w}s `) || t.includes(` #${w.replace(/ /g, '')} `))
-  }
 }
 
 export async function suggest(q: string) {

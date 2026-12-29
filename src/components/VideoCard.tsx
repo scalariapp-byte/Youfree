@@ -1,5 +1,6 @@
 import { ShortThumbnail } from '../components/ShortThumbnail'
-import { Children, memo, useState } from 'react'
+import { Children, memo, useRef, useState } from 'react'
+import { useHiddenAI } from '../lib/aiLabels'
 import { DownloadSheet, VideoMenu } from './VideoActions'
 import { Link } from 'react-router-dom'
 import { getVideos, type Video } from '../lib/youtube'
@@ -39,6 +40,8 @@ interface Props {
   done?: boolean
   subtitle?: string
   onRemove?: () => void
+  /** Rangé par la personne ou publié par elle : jamais masqué. */
+  keep?: boolean
 }
 
 /** Au toucher : on précharge les infos et les flux pour une ouverture instantanée. */
@@ -53,7 +56,9 @@ export function warm(id: string) {
 }
 const cancelWarm = () => clearTimeout(warmTimer)
 
-export const VideoCard = memo(function VideoCard({ video, progress, subtitle, film, done, onRemove }: Props) {
+export const VideoCard = memo(function VideoCard({ video, progress, subtitle, film, done, onRemove, keep }: Props) {
+  const ref = useRef<HTMLElement>(null)
+  const ai = useHiddenAI(video.id, ref, !!keep || !!onRemove || !!progress || !('views' in video))
   const [menu, setMenu] = useState(false)
   const [dl, setDl] = useState(false)
   const { has } = useZone('card')
@@ -65,8 +70,9 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, fi
     subtitle ??
     [full && full.views && has('views') ? `${compact(full.views)} vues` : '', full?.publishedAt && has('date') ? ago(full.publishedAt) : ''].filter(Boolean).join(' · ')
 
+  if (ai) return null
   return (
-    <article className="card" onPointerDown={() => (full && !full.isShort && seedCache(`v:${video.id}`, full), warm(video.id))} onPointerMove={cancelWarm} onPointerCancel={cancelWarm}>
+    <article ref={ref} className="card" onPointerDown={() => (full && !full.isShort && seedCache(`v:${video.id}`, full), warm(video.id))} onPointerMove={cancelWarm} onPointerCancel={cancelWarm}>
       <Link to={`/watch/${video.id}${resume ? `?t=${resume}` : ''}`} className="thumb" viewTransition>
         <Thumb id={video.id} fallback={video.thumbnail} />
         {full?.live ? <span className="badge live">EN DIRECT</span> : video.durationSec > 0 && <span className="badge">{duration(video.durationSec)}</span>}
@@ -162,10 +168,13 @@ export function Skeletons({ n = 12 }: { n?: number }) {
 }
 
 /** Carte verticale 9:16 pour un Short. */
-export function ShortCard({ video, list }: { video: Video; list?: Video[] }) {
+export function ShortCard({ video, list, keep }: { video: Video; list?: Video[]; keep?: boolean }) {
+  const ref = useRef<HTMLAnchorElement>(null)
+  const ai = useHiddenAI(video.id, ref, !!keep)
   const { has } = useZone('card')
+  if (ai) return null
   return (
-    <Link to={`/shorts?v=${video.id}`} state={{ list }} className="short-card">
+    <Link ref={ref} to={`/shorts?v=${video.id}`} state={{ list }} className="short-card">
       <ShortThumbnail id={video.id} thumbnail={video.thumbnail} />
       <span className="short-info">
         <span className="short-title">

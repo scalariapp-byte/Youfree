@@ -9,7 +9,8 @@ import { Icon } from '../components/Icon'
 import { decode, compact, ago } from '../lib/format'
 import { CommentsSection } from '../components/Comments'
 import { CommentBox } from '../components/GoogleAccount'
-import { recordShort, toggleLike, useLiked, useBlocked, useSettings } from '../lib/storage'
+import { checkAI, useAIVersion } from '../lib/aiLabels'
+import { getSettings, recordShort, toggleLike, useLiked, useBlocked, useSettings } from '../lib/storage'
 import { applyFilters, getComments, getShorts, getVideos, searchPlus, type SearchCursor, type Video, wantedInterests } from '../lib/youtube'
 import { SHORTS_OPTS, type SearchOpts } from '../lib/searchPlus'
 import { FilterButton, FiltersSheet } from '../components/SearchFilters'
@@ -257,6 +258,7 @@ export function Shorts() {
   const scursor = useRef<SearchCursor | undefined>(undefined)
   const blocked = useBlocked()
   const { interests: chosen, lang } = useSettings()
+  useAIVersion()
   const interests = wantedInterests(chosen)
   // Sans recherche : Shorts tirés de tes centres d'intérêt (4 thèmes au hasard, puis 2 nouveaux à chaque page).
   const load = async (token?: string, early?: (l: Video[]) => void) => {
@@ -406,6 +408,8 @@ export function Shorts() {
     const shown = applyFilters(items)
     const at = shown.findIndex((x) => x.id === active)
     if (canUseLocal() && !isSlow()) readyShorts(shown.slice(at + 1, at + 4))
+    // Les suivants sont vérifiés avant d'arriver à l'écran : l'étiquette « IA » de YouTube n'est pas dans la liste.
+    if (getSettings().hideAI) checkAI(shown.slice(at + 1, at + 9).map((v) => v.id))
     if (!q && !startId && at >= 0) keepShorts(shown.slice(at + 1))
     return () => clearTimeout(rec || undefined)
   }, [active, items, loadMore, grid, busy, error])

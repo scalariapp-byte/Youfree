@@ -175,7 +175,7 @@ export function MyChannelPane() {
           <div className="shorts-grid">
             {shorts.data.videos.map((v) => (
               <div key={v.id} className="own-item">
-                <ShortCard video={v} list={shorts.data!.videos} />
+                <ShortCard keep video={v} list={shorts.data!.videos} />
                 {own && <Edit id={v.id} />}
               </div>
             ))}
@@ -192,7 +192,7 @@ export function MyChannelPane() {
           <VideoGrid>
             {all.map((v) => (
               <div key={v.id} className="own-item">
-                <VideoCard video={{ ...v, channelAvatar: v.channelAvatar ?? c?.thumbnail }} />
+                <VideoCard keep video={{ ...v, channelAvatar: v.channelAvatar ?? c?.thumbnail }} />
                 {own && <Edit id={v.id} />}
               </div>
             ))}

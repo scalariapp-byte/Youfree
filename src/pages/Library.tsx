@@ -131,7 +131,7 @@ export function Library() {
                 <h2>{label}</h2>
                 <VideoGrid>
                   {list.map((h) => (
-                    <VideoCard key={h.id} video={h} progress={h.position} subtitle={`Vu ${ago(h.watchedAt)}`} onRemove={() => removeFromHistory(h.id)} />
+                    <VideoCard keep key={h.id} video={h} progress={h.position} subtitle={`Vu ${ago(h.watchedAt)}`} onRemove={() => removeFromHistory(h.id)} />
                   ))}
                 </VideoGrid>
               </section>
@@ -143,7 +143,7 @@ export function Library() {
           (shortList.length ? (
             <div className="shorts-grid">
               {shortList.filter(match).map((v) => (
-                <ShortCard key={v.id} video={v} list={shortList} />
+                <ShortCard keep key={v.id} video={v} list={shortList} />
               ))}
             </div>
           ) : (
@@ -159,7 +159,7 @@ export function Library() {
           (liked.length ? (
             !!liked.filter(match).length && <VideoGrid>
               {liked.filter(match).map((v) => (
-                <VideoCard key={v.id} video={v} subtitle="" onRemove={() => toggleLike(v)} />
+                <VideoCard keep key={v.id} video={v} subtitle="" onRemove={() => toggleLike(v)} />
               ))}
             </VideoGrid>
           ) : (
@@ -169,7 +169,7 @@ export function Library() {
           (later.length ? (
             !!later.filter(match).length && <VideoGrid>
               {later.filter(match).map((v) => (
-                <VideoCard key={v.id} video={v} subtitle="" onRemove={() => toggleWatchLater(v)} />
+                <VideoCard keep key={v.id} video={v} subtitle="" onRemove={() => toggleWatchLater(v)} />
               ))}
             </VideoGrid>
           ) : (
@@ -251,7 +251,7 @@ export function Library() {
           </div>
           <div className="shorts-row">
             {shortList.slice(0, 12).map((v) => (
-              <ShortCard key={v.id} video={v} list={shortList} />
+              <ShortCard keep key={v.id} video={v} list={shortList} />
             ))}
           </div>
         </section>
@@ -310,7 +310,7 @@ function YtPlaylists() {
         {videos && videos.length > 0 && (
           <VideoGrid>
             {videos.map((v, i) => (
-              <VideoCard key={v.id + i} video={v} subtitle={`N° ${i + 1}`} />
+              <VideoCard keep key={v.id + i} video={v} subtitle={`N° ${i + 1}`} />
             ))}
           </VideoGrid>
         )}

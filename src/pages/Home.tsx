@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getStreams } from '../lib/stream'
 import { canUseLocal } from '../lib/nativeFetch'
 import { isSlow } from '../lib/net'
 // Accueil : thèmes en haut, puis Reprendre, Shorts, Nouveautés des abonnements, Populaire.
 // Pas d'algorithme opaque, pas de jeux.
-import { Link, useNavigationType } from 'react-router-dom'
+import { Link, useLocation, useNavigationType } from 'react-router-dom'
 import { Infinite } from '../components/Infinite'
 import { ago } from '../lib/format'
 import { VideoCard, VideoGrid, Skeletons, ShortsShelf } from '../components/VideoCard'
 import { Empty, ErrorBox } from '../components/ErrorBox'
-import { useAsync } from '../lib/useAsync'
+import { ScrollRow } from '../components/ScrollRow'
+import { useAIVersion } from '../lib/aiLabels'
+import { aboutTheme, inMyLang } from '../lib/topics'
+import { expire, useAsync } from '../lib/useAsync'
 import { useAllSubs } from '../lib/useSubs'
 import { ContinueSeries } from '../components/Shows'
 import { removeSeries, useHistory, useSeries, useSettings, useBlocked } from '../lib/storage'
@@ -18,7 +21,6 @@ import type { Video } from '../lib/youtube'
 import { INTERESTS } from '../lib/interests'
 import { Icon } from '../components/Icon'
 import { Onboarding } from './Onboarding'
-import { onlyLang } from '../lib/i18n'
 
 function ContinueWatching() {
   const history = useHistory()
@@ -69,7 +71,7 @@ function nextThemes(keys: string[], n: number) {
   return out
 }
 /** Dernier accueil montré : « retour » depuis une vidéo le rend tel quel. */
-let shownHome: { key: string; at: number; data: Awaited<ReturnType<typeof forYou>>; more: Video[]; used: string[]; next?: string; end?: boolean } | undefined
+let shownHome: { cat?: string; key: string; at: number; data: Awaited<ReturnType<typeof forYou>>; more: Video[]; used: string[]; next?: string; end?: boolean } | undefined
 let usedThemes: string[] = []
 
 function pickToday(interests: string[], n: number) {
@@ -79,7 +81,27 @@ function pickToday(interests: string[], n: number) {
     .slice(0, n)
     .map(([k]) => k)
 }
-const shuffle = <T,>(l: T[]) => l.map((v, i) => [v, rnd(i + 100)] as const).sort((a, b) => a[1] - b[1]).map(([v]) => v)
+// Vidéos déjà montrées en haut de l'accueil : elles passent après les autres, pour que chaque visite change vraiment.
+const SEEN = 'youfree:homeSeen'
+const readSeen = () => {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN) || '[]') as string[]
+  } catch {
+    return []
+  }
+}
+let before = new Set<string>()
+/** Nouveau tirage : autre ordre, et ce qui vient d'être vu recule. */
+const redraw = () => {
+  seed = Math.random()
+  before = new Set(readSeen())
+}
+/** Mélange par paquets de `size` (les premières restent les plus proches du thème), jamais vues d'abord. */
+const vary = (l: Video[], size: number) =>
+  l
+    .map((v, i) => ({ v, p: Math.floor(i / size), s: before.has(v.id) ? 1 : 0, r: rnd(i + 100) }))
+    .sort((a, b) => a.p - b.p || a.s - b.s || a.r - b.r)
+    .map((x) => x.v)
 async function forYou(all: string[]): Promise<{ videos: Video[]; next?: string }> {
   const wanted = wantedInterests(all)
   if (!wanted.length) return getTrending()
@@ -90,7 +112,12 @@ async function forYou(all: string[]): Promise<{ videos: Video[]; next?: string }
   // Aucun thème n'a répondu (hors connexion) : on montre l'erreur au lieu de vignettes grises sans fin.
   if (failure && !lists.some((l) => l.length)) throw failure
   const out: Video[] = []
-  for (let i = 0; i < 30; i++) for (const l of lists) if (l[i]) out.push(l[i])
+  // Le hors-sujet d'un thème ne sert que s'il n'y a presque rien d'autre.
+  const near = lists.map((l, i) => {
+    const on = l.filter(aboutTheme(themes[i]))
+    return on.length >= 10 ? on : l
+  })
+  for (let i = 0; i < 30; i++) for (const l of near) if (l[i]) out.push(l[i])
   return { videos: out, next: undefined }
 }
 
@@ -112,19 +139,21 @@ function PopularFallback({ videos }: { videos: Video[] }) {
 export function Home() {
   // Nouveau tirage à chaque arrivée sur l'accueil.
   const type = useNavigationType()
-  const [back] = useState(() => type === 'POP' && !!shownHome && Date.now() - shownHome.at < 30 * 60_000)
-  useState(() => back || (seed = Math.random()))
+  const [back, setBack] = useState(() => type === 'POP' && !!shownHome && Date.now() - shownHome.at < 30 * 60_000)
+  useState(() => back || redraw())
+  useAIVersion()
   const settings = useSettings()
   const blocked = useBlocked()
   const { all, loading } = useAllSubs()
-  const [cat, setCat] = useState<string | undefined>()
+  const [cat, setCat] = useState<string | undefined>(() => (back ? shownHome?.cat : undefined))
   const key = all.map((c) => c.id).join(',')
 
   const feed = useAsync(() => (all.length ? getSubscriptionFeed(all) : Promise.resolve([])), [key, blocked.length], `feed:${key}`)
   const mix = !cat && (settings.interests.length > 0 || !!settings.animeOnly)
   const [attempt, retry] = useState(0)
   const homeKey = JSON.stringify([cat ?? '', settings.region, settings.lang, blocked.length, !!settings.hideKids, !!settings.animeOnly, settings.interests])
-  const popular = useAsync(() => (cat ? getTrending(cat) : back && shownHome?.key === homeKey ? Promise.resolve(shownHome.data) : mix ? forYou(settings.interests) : getTrending()), [attempt, cat, settings.region, blocked.length, !!settings.hideKids, !!settings.animeOnly, settings.interests.join('.')], `pop2:${settings.lang}:${settings.region}::${cat ?? ''}:${settings.animeOnly ? 'anime!' : ''}${mix ? settings.interests.join('.') : ''}`)
+  const popKey = `pop3:${settings.lang}:${settings.region}::${cat ?? ''}:${settings.animeOnly ? 'anime!' : ''}${mix ? settings.interests.join('.') : ''}`
+  const popular = useAsync(() => (back && shownHome?.key === homeKey ? Promise.resolve(shownHome.data) : cat ? getTrending(cat) : mix ? forYou(settings.interests) : getTrending()), [attempt, cat, settings.region, blocked.length, !!settings.hideKids, !!settings.animeOnly, settings.interests.join('.')], popKey)
   const shorts = useAsync(() => (settings.showShorts ? getShorts(cat ?? pickToday(wantedInterests(settings.interests), 1)[0]) : Promise.resolve({ videos: [], next: undefined })), [cat, settings.showShorts, settings.region, !!settings.hideKids, !!settings.animeOnly, settings.interests.join('.')], `sh:${settings.lang}:${settings.region}:${cat ?? pickToday(wantedInterests(settings.interests), 1)[0] ?? ''}:${settings.showShorts}`)
 
 
@@ -158,7 +187,8 @@ export function Home() {
     }
   }, [fresh])
   // Suite de l'accueil : les autres goûts, ou la page suivante du thème ouvert.
-  const chips = (settings.animeOnly ? ['anime', 'cine_manga'] : settings.interests).map((k) => [k, INTERESTS.find((x) => x.key === k)?.label ?? ''])
+  // (Thèmes pour enfants masqués par le réglage : leur bouton ouvrait une page vide.)
+  const chips = (settings.animeOnly ? ['anime', 'cine_manga'] : wantedInterests(settings.interests)).map((k) => [k, INTERESTS.find((x) => x.key === k)?.label ?? ''])
   const wantedAll = wantedInterests(settings.interests)
   const [tail, setTail] = useState<{ key: string; more: Video[]; used: string[]; next?: string; end?: boolean }>(() => (back && shownHome ? shownHome : { key: '', more: [], used: [] }))
   const mineTail = tail.key === homeKey ? tail : { key: homeKey, more: [], used: usedThemes, next: popular.data?.next, end: false }
@@ -181,12 +211,44 @@ export function Home() {
     setTail({ ...mineTail, more: [...mineTail.more, ...out], used: [...mineTail.used, ...ks], end: again && !out.length })
   }
   useEffect(() => {
-    if (popular.data?.videos.length) shownHome = { ...mineTail, key: homeKey, at: Date.now(), data: popular.data }
+    if (popular.data?.videos.length) shownHome = { ...mineTail, cat, key: homeKey, at: Date.now(), data: popular.data }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popular.data, tail])
-  const pop = splitShorts(shuffle(onlyLang(applyFilters(popular.data?.videos ?? (cat ? [] : tasteOnly(last))), settings.lang)))
-  const tailVideos = onlyLang(splitShorts(mineTail.more).videos, settings.lang).filter((v) => !pop.videos.some((x) => x.id === v.id))
-  const shelf = settings.showShorts ? onlyLang(tasteOnly([...subs.shorts, ...pop.shorts, ...applyFilters(shorts.data?.videos ?? [])]), settings.lang).filter((v, i, a) => a.findIndex((x) => x.id === v.id) === i) : []
+  const pop = splitShorts(vary(inMyLang(applyFilters(popular.data?.videos ?? (cat ? [] : tasteOnly(last))), settings.lang, cat), cat ? 16 : 1000))
+  const tailVideos = inMyLang(splitShorts(mineTail.more).videos, settings.lang, cat).filter((v) => !pop.videos.some((x) => x.id === v.id))
+  const shelf = settings.showShorts ? inMyLang(tasteOnly([...(cat ? [] : subs.shorts), ...pop.shorts, ...vary(applyFilters(shorts.data?.videos ?? []), 16)]), settings.lang, cat).filter((v, i, a) => a.findIndex((x) => x.id === v.id) === i) : []
+
+  // Ce qui est en haut de l'écran compte comme vu à la prochaine visite.
+  const top = pop.videos.slice(0, 12).map((v) => v.id).join(',')
+  useEffect(() => {
+    if (!top || !popular.data) return
+    const ids = top.split(',')
+    try {
+      localStorage.setItem(SEEN, JSON.stringify([...readSeen().filter((x) => !ids.includes(x)), ...ids].slice(-400)))
+    } catch {
+      /* stockage plein */
+    }
+  }, [top, popular.data])
+  const choose = (k?: string) => {
+    redraw()
+    setBack(false)
+    if (k === cat) {
+      // Déjà sur « Tout » (ou sur ce thème) : on va chercher autre chose.
+      expire(popKey)
+      if (!cat) setTail({ key: '', more: [], used: [] })
+      retry((n) => n + 1)
+    } else setCat(k)
+    window.scrollTo({ top: 0 })
+  }
+  // Toucher « Accueil » en étant déjà dessus : l'accueil change.
+  const { key: visit } = useLocation()
+  const lastVisit = useRef(visit)
+  useEffect(() => {
+    if (lastVisit.current === visit) return
+    lastVisit.current = visit
+    if (type !== 'POP') choose(undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visit])
 
   const first = pop.videos.slice(0, 4).map((v) => v.id).join(',')
   useEffect(() => {
@@ -235,19 +297,19 @@ export function Home() {
   return (
     <div className="page home">
       {chips.length > 0 && (
-        <div className="chips home-chips">
-          <button data-spot="all" aria-pressed={!cat} className={`chip ${cat ? '' : 'on'}`} onClick={() => setCat(undefined)}>
+        <ScrollRow className="chips home-chips" follow={cat ?? ''}>
+          <button data-spot="all" aria-pressed={!cat} className={`chip ${cat ? '' : 'on'}`} onClick={() => choose(undefined)}>
             Tout
           </button>
           {chips.map(([k, label]) => label && (
-            <button key={k} aria-pressed={cat === k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => setCat(cat === k ? undefined : k)}>
+            <button key={k} aria-pressed={cat === k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => choose(cat === k ? undefined : k)}>
               {label}
             </button>
           ))}
           <Link to="/settings?pane=interests" className="chip" aria-label="Modifier mes goûts">
             <Icon name="plus" size={16} />
           </Link>
-        </div>
+        </ScrollRow>
       )}
       {(popular.old || (popular.error && pop.videos.length > 0)) && (
         <div className="notice error" role="status">
