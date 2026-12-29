@@ -1,7 +1,6 @@
 import { ShortThumbnail } from '../components/ShortThumbnail'
 import { Children, memo, useState } from 'react'
 import { DownloadSheet, VideoMenu } from './VideoActions'
-import { HeartButton } from './MyList'
 import { Link } from 'react-router-dom'
 import { getVideos, type Video } from '../lib/youtube'
 import { prefetch, seedCache } from '../lib/useAsync'
@@ -14,6 +13,7 @@ import { Empty } from './ErrorBox'
 import { useTr } from '../lib/titleTr'
 import { Avatar } from './Layout'
 import { useZone } from '../lib/layout'
+import { HeartButton } from './MyList'
 import { Icon } from './Icon'
 
 /** Titre traduit automatiquement si besoin. */
@@ -33,8 +33,6 @@ export const toStored = (v: Video): StoredVideo => ({
 interface Props {
   video: Video | StoredVideo
   progress?: number
-  /** Ligne en plus sous la vidéo (thèmes d'un film). */
-  note?: string
   /** Film entier : cœur « Ma liste » et téléchargement sur la carte. */
   film?: boolean
   /** Épisode vu jusqu'au bout. */
@@ -55,7 +53,7 @@ export function warm(id: string) {
 }
 const cancelWarm = () => clearTimeout(warmTimer)
 
-export const VideoCard = memo(function VideoCard({ video, progress, subtitle, note, film, done, onRemove }: Props) {
+export const VideoCard = memo(function VideoCard({ video, progress, subtitle, film, done, onRemove }: Props) {
   const [menu, setMenu] = useState(false)
   const [dl, setDl] = useState(false)
   const { has } = useZone('card')
@@ -94,7 +92,6 @@ export const VideoCard = memo(function VideoCard({ video, progress, subtitle, no
               {meta && <span>{has('channel') && ' · '}{meta}</span>}
             </div>
           )}
-          {note && has('themes') && <div className="card-meta show-genres">{note}</div>}
         </div>
         <div className="card-actions">
           {film && (

@@ -1,5 +1,4 @@
 import { prefetchSearch } from '../lib/searchCache'
-import { airedKinds } from '../lib/aired'
 import { RotateHelper } from './RotateHelper'
 import { MiniVideo } from './MiniVideo'
 import { listen, voiceAvailable } from '../lib/voice'
@@ -123,7 +122,7 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
     if (!short && !m) addRecent(v)
     setQ(v)
     setOpen(false)
-    // Toujours dans tout YouTube, même tapée depuis « Films »… : la catégorie se choisit ensuite dans les filtres.
+    // Toujours dans tout YouTube, même tapée depuis la page d'une série.
     nav(short ? `/shorts?v=${short[1]}` : m ? `/watch/${m[1]}` : `/search?q=${encodeURIComponent(v)}`)
     ref.current?.blur()
     onDone?.()
@@ -182,27 +181,8 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
           <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
         </button>
       )}
-      {open && (list.length > 0 || !q.trim()) && (
+      {open && list.length > 0 && (
         <ul className="suggest">
-          {!q.trim() && (
-            <li className="suggest-cats" onMouseDown={(e) => e.preventDefault()}>
-              {airedKinds(getSettings().lang).map(([k, l]) => (
-                <button
-                  type="button"
-                  key={k}
-                  className="chip"
-                  onClick={() => {
-                    setOpen(false)
-                    nav(`/search?cat=${k}`)
-                    ref.current?.blur()
-                    onDone?.()
-                  }}
-                >
-                  {l}
-                </button>
-              ))}
-            </li>
-          )}
           {list.map((x, i) => (
             <li key={x} className={i === sel ? 'sel' : ''} onMouseDown={(e) => (e.preventDefault(), go(x))}>
               <Icon name={getRecent().includes(x) ? 'history' : 'search'} size={16} />

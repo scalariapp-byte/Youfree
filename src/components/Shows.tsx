@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { Aired } from '../lib/aired'
-import { countShow, inRange, learn, loadShow, seriesOf, showId, toWatch, track, useCounts, useShow } from '../lib/episodes'
-import { ago, compact } from '../lib/format'
+import { loadShow, seriesOf, showId, toWatch, track, useShow } from '../lib/episodes'
 import { genreText } from '../lib/genres'
-import { useZone } from '../lib/layout'
-import { episodeOf, epLabel, follows, groupShows, inOrder, newest, nextEpisode, seasonOf, sortShows, topViews, voiceChoices, voices, type Order } from '../lib/shows'
+import { episodeOf, epLabel, follows, inOrder, nextEpisode, seasonOf, voiceChoices, voices } from '../lib/shows'
 import { editMyList, saveSettings, useHistory, useMyList, useSeries, useSettings, type ListItem, type StoredVideo } from '../lib/storage'
 import type { Video } from '../lib/youtube'
 import { ErrorBox } from './ErrorBox'
@@ -23,7 +21,7 @@ const itemOf = (kind: Aired, name: string, videos: Video[]): ListItem => ({
 })
 
 /** Carte d'une série : image, nom, et un cœur. */
-export function ShowCard({ item, badge, meta, genres, open }: { item: ListItem; badge?: string; meta: string; genres?: string; open: () => void }) {
+export function ShowCard({ item, badge, meta, open }: { item: ListItem; badge?: string; meta: string; open: () => void }) {
   return (
     <article className="card show-card">
       <button className="show-open" onClick={open}>
@@ -33,58 +31,9 @@ export function ShowCard({ item, badge, meta, genres, open }: { item: ListItem; 
         </span>
         <span className="card-title">{item.name}</span>
         <span className="card-meta">{meta}</span>
-        {genres && <span className="card-meta show-genres">{genres}</span>}
       </button>
       <HeartButton item={item} />
     </article>
-  )
-}
-
-/** Une carte par série. */
-export function ShowGrid({ videos, kind, order, episodes, onCounting, open }: { videos: Video[]; kind: Aired; order: Order; episodes: string; onCounting: (b: boolean) => void; open: (name: string) => void }) {
-  const { has } = useZone('card')
-  const all = sortShows(groupShows(videos), order)
-  const counts = useCounts()
-  const count = (name: string) => counts[showId(kind, name)]
-  // Filtre par nombre d'épisodes : chaque série est comptée, trois à la fois, et s'affiche dès que c'est fait.
-  const todo = episodes ? all.filter((s) => !count(s.name)).map((s) => s.name) : []
-  const shows = episodes ? all.filter((s) => count(s.name) && inRange(count(s.name).n, episodes)) : all
-  const left = useRef(todo)
-  left.current = todo
-  const counting = todo.length > 0
-  useEffect(() => {
-    onCounting(counting)
-    if (!counting) return
-    let alive = true
-    const taken = new Set<string>()
-    const work = async () => {
-      for (let n; alive && (n = left.current.find((x) => !taken.has(x))); ) (taken.add(n), await countShow(kind, n))
-    }
-    for (let i = 0; i < 3; i++) void work()
-    return () => {
-      alive = false
-    }
-  }, [counting, kind])
-  useEffect(() => () => onCounting(false), [])
-  const why = (l: Video[]) => (order === 'popularity' && has('views') && topViews(l) ? `${compact(topViews(l))} vues` : order === 'recent' && has('date') && newest(l) ? ago(newest(l)) : 'Voir les épisodes')
-  useEffect(() => all.forEach((s) => learn(showId(kind, s.name), s.videos)))
-  return (
-    <>
-    {counting && <p className="muted" role="status">Je compte les épisodes : {all.length - todo.length} série{all.length - todo.length > 1 ? 's' : ''} sur {all.length}…</p>}
-    {!!episodes && !counting && !shows.length && <p className="muted">Aucune série avec ce nombre d’épisodes dans la liste pour le moment.</p>}
-    <div className="grid">
-      {shows.map((s) => (
-        <ShowCard
-          key={s.key}
-          item={itemOf(kind, s.name, s.videos)}
-          badge={count(s.name)?.n ? `${count(s.name).n}${count(s.name).more ? '+' : ''} épisode${count(s.name).n > 1 ? 's' : ''}` : ''}
-          meta={`${has('channel') ? `${s.videos[0].channelTitle} · ` : ''}${why(s.videos)}`}
-          genres={has('themes') ? genreText(kind, s.videos) : ''}
-          open={() => open(s.name)}
-        />
-      ))}
-    </div>
-    </>
   )
 }
 

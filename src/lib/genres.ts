@@ -347,7 +347,6 @@ const SERIE: Genre[] = [
   { key: 'aventure', label: 'Aventure', words: w('aventures?|fantastique|action'), ask: ['aventure', 'action'] },
 ]
 const ALL: Partial<Record<Aired, Genre[]>> = { anime_yt: ANIME, film_yt: FILM, serie_yt: SERIE }
-export const genresOf = (kind: Aired | '') => (kind ? (ALL[kind] ?? []) : []).map(({ key, label }) => [key, label] as const)
 const find = (kind: Aired, key: string) => ALL[kind]?.find((g) => g.key === key)
 
 /** Tous les thèmes d'une vidéo (souvent plusieurs), dans l'ordre des boutons. */

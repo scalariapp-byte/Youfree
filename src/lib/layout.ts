@@ -6,7 +6,7 @@ export const MORE_NETS = [['x', 'X (Twitter)'], ['threads', 'Threads'], ['snapch
 
 /** Zones personnalisables : chaque élément peut être déplacé (ordre) ou retiré (masqué). */
 export const ZONES = {
-  card: { label: 'Infos sous les vidéos', items: [['avatar', 'Photo de la chaîne'], ['channel', 'Nom de la chaîne'], ['views', 'Nombre de vues'], ['date', 'Date de sortie'], ['themes', 'Thèmes (films, séries, animés)']], fixed: true },
+  card: { label: 'Infos sous les vidéos', items: [['avatar', 'Photo de la chaîne'], ['channel', 'Nom de la chaîne'], ['views', 'Nombre de vues'], ['date', 'Date de sortie']], fixed: true },
   shorts: { label: 'Boutons des Shorts', items: [['like', 'J’aime'], ['desc', 'Description (Infos)'], ['comments', 'Commentaires (Avis)'], ['more', 'Plus (⋮)']] },
   watch: {
     label: 'Boutons sous une vidéo',

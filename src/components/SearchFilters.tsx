@@ -1,11 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
 import { Icon } from './Icon'
-import { airedKinds } from '../lib/aired'
-import { genresOf } from '../lib/genres'
-import { EPISODES } from '../lib/episodes'
-import { VOICES } from '../lib/shows'
-import { getSettings } from '../lib/storage'
 import { activeCount, type SearchOpts } from '../lib/searchPlus'
 
 type Opt<T> = [T, string][]
@@ -102,14 +97,8 @@ export function FiltersSheet({ open, onClose, value: applied, onChange, base }: 
   return (
     <Sheet open={open} onClose={close} title="Filtres">
       <div className="filters">
-        {!shorts && (
-          <Row label="Catégorie" items={[['', 'Toutes les vidéos'], ...airedKinds(getSettings().lang)]} value={value.aired} set={(v) => setValue({ ...value, aired: v, genre: '', ...(v !== 'serie_yt' && v !== 'anime_yt' && { voice: '' as const, episodes: '' as const }), ...(!v && value.sort === 'az' && { sort: 'relevance' as const }), ...(v && { kind: 'videos' as const, duration: 'all' as const }) })} />
-        )}
-        {!shorts && genresOf(value.aired).length > 0 && <Row label="Thème" items={[['', 'Tous les thèmes'], ...genresOf(value.aired).map(([k, l]): [string, string] => [k, l])]} value={value.genre} set={(v) => set('genre', v)} />}
-        {(value.aired === 'serie_yt' || value.aired === 'anime_yt') && <Row label="Version" items={[['', 'Toutes'], ...VOICES] as Opt<SearchOpts['voice']>} value={value.voice} set={(v) => set('voice', v)} />}
-        {(value.aired === 'serie_yt' || value.aired === 'anime_yt') && <Row label="Nombre d’épisodes" items={[['', 'Peu importe'], ...EPISODES] as Opt<SearchOpts['episodes']>} value={value.episodes} set={(v) => set('episodes', v)} />}
-        <Row label="Trier par" items={value.aired ? [...SORT, ['az', 'De A à Z']] : SORT} value={value.sort} set={(v) => set('sort', v)} />
-        {base.kind !== 'shorts' && <Row label="Type" items={KIND} value={value.kind} set={(v) => setValue({ ...value, kind: v, ...(v !== 'videos' && value.aired && { aired: '' as const, genre: '', voice: '' as const, episodes: '' as const, sort: value.sort === 'az' ? ('relevance' as const) : value.sort }) })} />}
+        <Row label="Trier par" items={SORT} value={value.sort} set={(v) => set('sort', v)} />
+        {base.kind !== 'shorts' && <Row label="Type" items={KIND} value={value.kind} set={(v) => set('kind', v)} />}
         <Row label="Date de mise en ligne" items={DATE} value={value.date} set={(v) => set('date', v)} />
         {!shorts && <Row label="Durée" items={DURATION} value={value.duration} set={(v) => set('duration', v)} />}
         <Row label="Vues minimum" items={VIEWS} value={value.minViews} set={(v) => set('minViews', v)} />
@@ -141,7 +130,7 @@ export function FiltersSheet({ open, onClose, value: applied, onChange, base }: 
           </div>
         </div>
         <div className="filter-actions">
-          <button className="btn ghost" onClick={() => setValue({ ...base, aired: value.aired })}>
+          <button className="btn ghost" onClick={() => setValue(base)}>
             Réinitialiser
           </button>
           <button className="btn" onClick={close}>

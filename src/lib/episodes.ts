@@ -2,7 +2,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { isAired, type Aired } from './aired'
 import { DEFAULT_OPTS } from './searchPlus'
-import { episodeOf, follows, nextEpisode, onePerEpisode, showKey, showOf } from './shows'
+import { episodeOf, follows, nextEpisode, showKey, showOf } from './shows'
 import { getSeries, saveSeries, type StoredVideo } from './storage'
 import { searchPlus, type SearchCursor, type Video } from './youtube'
 
@@ -62,65 +62,9 @@ export async function loadShow(kind: Aired, name: string) {
       if (!(cursor = r.cursor)) break
     }
     set(id, { busy: false, full: true })
-    keepCount(id, false)
   } catch (e) {
     set(id, { busy: false, error: e as Error })
   }
-}
-
-// ---- Nombre d'épisodes trouvés (filtre) : gardé une semaine
-/** `more` : compte arrêté au-delà de MANY, il y en a peut-être davantage. */
-export interface Count {
-  n: number
-  more: boolean
-  at: number
-}
-const COUNTS = 'youfree:epCounts'
-const MANY = 25
-let counts: Record<string, Count> = (() => {
-  try {
-    const c = JSON.parse(localStorage.getItem(COUNTS) || '{}')
-    return c && typeof c === 'object' && !Array.isArray(c) ? Object.fromEntries(Object.entries(c as Record<string, Count>).filter(([, x]) => x?.n > 0 && Date.now() - x.at < 7 * 864e5)) : {}
-  } catch {
-    return {}
-  }
-})()
-function keepCount(id: string, more: boolean) {
-  const n = onePerEpisode(known.get(id)?.videos ?? []).length
-  // Rien trouvé (réseau coupé…) : on recomptera la prochaine fois, sans bloquer cette fois-ci.
-  counts = { ...counts, [id]: { n, more, at: Date.now() } }
-  try {
-    localStorage.setItem(COUNTS, JSON.stringify(Object.fromEntries(Object.entries(counts).slice(-500))))
-  } catch {
-    /* stockage plein */
-  }
-  subs.forEach((f) => f())
-}
-export const useCounts = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => counts)
-/** Compte les épisodes d'une série, sans tout charger quand il y en a beaucoup. */
-export async function countShow(kind: Aired, name: string) {
-  const id = showId(kind, name)
-  if (counts[id]) return
-  let cursor: SearchCursor | undefined
-  let more = false
-  const source = SOURCE[showKey(name)]
-  try {
-    if (source) more = await readChannel(source, kind, name, () => onePerEpisode(known.get(id)?.videos ?? []).length > MANY)
-    for (let i = 0; !(source && (known.get(id)?.videos.length ?? 0) > 5) && i < 3; i++) {
-      const r = await searchPlus(name, { ...DEFAULT_OPTS, aired: kind }, cursor)
-      learn(id, r.videos.filter((v) => showKey(showOf(v)) === showKey(name)))
-      cursor = r.cursor
-      if (!cursor || onePerEpisode(known.get(id)?.videos ?? []).length > MANY) break
-    }
-  } catch {
-    /* compté avec ce qu'on a déjà */
-  }
-  keepCount(id, more || !!cursor)
-}
-export const EPISODES = [['1-5', '1 à 5'], ['6-12', '6 à 12'], ['13-25', '13 à 25'], ['26', 'Plus de 25']] as const
-export const inRange = (n: number, r: string) => {
-  const [a, b] = r.split('-').map(Number)
-  return n >= a && n <= (b || Infinity)
 }
 
 export function useShow(kind: Aired | undefined, name: string) {

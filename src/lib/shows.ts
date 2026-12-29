@@ -99,38 +99,8 @@ export const VOICES: [Voice, string][] = [['vf', 'VF'], ['vost', 'VOSTFR']]
 export const voiceChoices = (l: V[]) => VOICES.filter(([k]) => l.some((v) => voices(v).includes(k)) && l.some((v) => !voices(v).includes(k)))
 export const showKey = (name: string) => plain(name).replace(/^(le|la|les|l|the) /, '')
 
-export interface Show {
-  key: string
-  name: string
-  videos: Video[]
-}
-/** Une entrée par série, dans l'ordre d'arrivée ; épisodes rangés par saison puis numéro. */
-export function groupShows(list: Video[]): Show[] {
-  const by = new Map<string, Show>()
-  for (const v of list) {
-    const name = showOf(v)
-    const key = showKey(name) || v.id
-    const s = by.get(key)
-    if (!s) by.set(key, { key, name, videos: [v] })
-    else if (!s.videos.some((x) => x.id === v.id)) s.videos.push(v)
-  }
-  for (const s of by.values()) s.videos = inOrder(s.videos)
-  return [...by.values()]
-}
 /** Même épisode en plusieurs versions : français, puis sous-titré, puis anglais. */
 const version = (v: V) => (/\bvf\b|french dub|version fran[çc]aise|doubl[ée]\w* en fran/i.test(v.title) ? 0 : /english|anglais/i.test(v.title) ? 2 : 1)
-/** Tri d'une catégorie : une série vaut son épisode le plus vu ou le plus récent. */
-export type Order = 'relevance' | 'popularity' | 'recent' | 'az'
-export const topViews = (l: Video[]) => Math.max(0, ...l.map((v) => v.views || 0))
-export const newest = (l: Video[]) => l.reduce((m, v) => (v.publishedAt > m ? v.publishedAt : m), '')
-export function sortShows(l: Show[], order: Order): Show[] {
-  if (order === 'relevance') return l
-  const abc = (a: Show, b: Show) => plain(a.name).localeCompare(plain(b.name), 'fr', { numeric: true })
-  return [...l].sort((a, b) => (order === 'popularity' ? topViews(b.videos) - topViews(a.videos) : order === 'recent' ? newest(b.videos).localeCompare(newest(a.videos)) : 0) || abc(a, b))
-}
-/** Films et dessins animés : chaque vidéo compte pour elle-même. */
-export const sortVideos = (l: Video[], order: Order) =>
-  order === 'relevance' ? l : sortShows(l.map((v) => ({ key: v.id, name: order === 'az' ? showOf(v) : '', videos: [v] })), order).map((s) => s.videos[0])
 /** Place d'un épisode dans la série (0 : sans numéro). Pas de saison dans le titre : la première. */
 export const slotOf = (v: V) => (episodeOf(v) ? (seasonOf(v) || 1) * 1e4 + episodeOf(v) : 0)
 /** « Épisodes 25-26 », « Ep.1~12 » : la vidéo va jusqu'au dernier. */
