@@ -51,6 +51,7 @@ try {
   check('compte : aucun cookie au départ', (await js('return (await Capacitor.Plugins.WebLogin.cookies()).cookie')) === '')
   check('adresse interdite refusée', /refusée/.test(await js('return Capacitor.Plugins.WebLogin.request({url:"https://example.com/",headers:{},body:""}).then(()=>"",e=>e.message)')))
   check('erreur transmise telle quelle', (await js('return Capacitor.Plugins.Social.show({net:"x",url:"y"}).then(()=>"",e=>e.message)')) === 'Adresse refusée')
+  check('site ajouté : adresse non sécurisée refusée', (await js('return Capacitor.Plugins.Social.show({net:"site_a1",url:"http://example.com/"}).then(()=>"",e=>e.message)')) === 'Adresse refusée')
   check('fichier hors de l’appli refusé', (await js('return (await fetch("ecrin://app/..%2f..%2fpackage.json")).status')) === 404)
   await tele({ js, check, wait, tv })
   if (process.env.ECRIN_RESEAU) await (await import('./reseau.mjs')).default({ js, cdp, check, wait, port })

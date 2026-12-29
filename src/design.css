@@ -678,3 +678,11 @@ p.show-genres { margin: 0 0 6px; }
 .search-start .btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; }
 .search-start .recent { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 6px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .search-start .recent span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Sites et liens ajoutés */
+.net-letter { display: grid; place-items: center; width: 20px; height: 20px; font: 750 .95rem/1 var(--display); text-transform: uppercase; }
+.site-form { display: grid; gap: 10px; margin-bottom: 12px; }
+.site-form input { width: 100%; }
+.play-page { display: grid; gap: 14px; max-width: 1200px; margin: 0 auto; }
+.play-page video { width: 100%; max-height: calc(100dvh - 220px); background: #000; border-radius: 16px; }
+.play-page h1 { margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; }

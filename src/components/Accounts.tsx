@@ -9,6 +9,7 @@ import { GooglePane } from './GoogleAccount'
 import { Icon } from './Icon'
 import { ImportSheet } from './ImportSheet'
 import { Avatar } from './Layout'
+import { SitesPane } from './Sites'
 import { ZoneEditor } from './ZoneEditor'
 
 /** Réglages › Comptes et réseaux : tout se connecte et se déconnecte ici. */
@@ -53,6 +54,7 @@ export function AccountsPane() {
           <NetRow key={n} net={n} open={open} />
         ))}
       </section>
+      <SitesPane open={open} />
       <section>
         <h3>Spotify</h3>
         <div className="conn">

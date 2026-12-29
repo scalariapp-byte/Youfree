@@ -41,18 +41,19 @@ export interface Conf {
   picks: string[]
 }
 interface SocialPlugin {
-  show(o: Rect & { net: Net; url: string; open: boolean; dark: boolean; conf: Conf }): Promise<void>
+  /** `net` : un réseau, ou `site_…` pour un site ajouté par l'utilisateur. */
+  show(o: Rect & { net: Net | `site_${string}`; url: string; open: boolean; dark: boolean; conf: Conf }): Promise<void>
   preload(o: Rect & { net: Net; url: string; dark: boolean; conf: Conf }): Promise<void>
   bounds(o: Rect): Promise<void>
   config(o: { net: Net; conf: Conf }): Promise<void>
   hide(): Promise<void>
-  go(o: { net: Net; what: string; url: string }): Promise<void>
-  back(o: { net: Net }): Promise<{ done: boolean }>
+  go(o: { net: string; what: string; url: string }): Promise<void>
+  back(o: { net: string }): Promise<{ done: boolean }>
   pick(o: { net: Net; on: boolean }): Promise<{ json: string }>
   scan(o: { net: Net; what?: 'comment' | 'kept' | 'at' }): Promise<{ json: string; light: number }>
   state(o: { net: Net }): Promise<{ logged: boolean }>
-  logout(o: { net: Net }): Promise<void>
-  addListener(e: 'fail', f: (o: { net: Net }) => void): Promise<PluginListenerHandle>
+  logout(o: { net: string }): Promise<void>
+  addListener(e: 'fail', f: (o: { net: string }) => void): Promise<PluginListenerHandle>
 }
 export const Social = registerPlugin<SocialPlugin>('Social')
 

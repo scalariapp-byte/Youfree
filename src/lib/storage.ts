@@ -16,6 +16,8 @@ export interface Settings {
   myChannel?: LocalChannel | null
   /** Boutons retirés au toucher sur TikTok, Instagram et Facebook. */
   socialPicks?: Partial<Record<'tiktok' | 'instagram' | 'facebook', SocialPick[]>>
+  /** Sites et liens vidéo ajoutés par l'utilisateur. */
+  sites?: MySite[]
   /** Masquer les vidéos générées par IA. */
   hideAI?: boolean
   /** Doublage automatique (IA) de YouTube quand il n'existe pas de version humaine dans ma langue. */
@@ -477,6 +479,26 @@ const sameShape = (v: unknown, d: unknown): boolean =>
     : d && typeof d === 'object'
       ? !!v && typeof v === 'object' && Object.entries(d).every(([k, x]) => sameShape((v as Record<string, unknown>)[k], x))
       : typeof v === typeof d && (typeof v !== 'number' || Number.isFinite(v))
+export interface MySite {
+  id: string
+  name: string
+  url: string
+}
+export const MAX_SITES = 20
+/** Adresse sécurisée, sans identifiants, d'un vrai nom de site ; vide sinon. */
+export function siteUrl(v: unknown) {
+  try {
+    const u = new URL(str(v, 2000))
+    return u.protocol === 'https:' && !u.username && !u.password && /^[^.].*\.[a-z0-9-]{2,}$/i.test(u.hostname) ? u.href : ''
+  } catch {
+    return ''
+  }
+}
+const sitesOf = (v: unknown): MySite[] =>
+  listOf<MySite>(v)
+    .map((s) => ({ id: str(s.id, 12), name: str(s.name, 30), url: siteUrl(s.url) }))
+    .filter((s, i, l) => /^[a-z0-9]{1,12}$/.test(s.id) && s.name && s.url && l.findIndex((x) => x.id === s.id) === i)
+    .slice(0, MAX_SITES)
 /** Boutons retirés au toucher : un simple repère de bouton, jamais du style ou du code. */
 export const picksOf = (v: unknown): SocialPick[] =>
   listOf<SocialPick>(v)
@@ -495,6 +517,8 @@ function safeSettings(raw: Record<string, unknown>): Partial<Settings> {
       if (c?.id) out[k] = c
     } else if (k === 'socialPicks') {
       if (v && typeof v === 'object') out[k] = Object.fromEntries(['tiktok', 'instagram', 'facebook'].map((n) => [n, picksOf((v as Record<string, unknown>)[n])]))
+    } else if (k === 'sites') {
+      out[k] = sitesOf(v)
     } else if (k === 'discreet') {
       const d = v as Settings['discreet']
       if (d && ['all', 'title', 'tab'].includes(d.at) && /^[a-z]{1,20}$/.test(str(d.net))) out[k] = { net: d.net, at: d.at }

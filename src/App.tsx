@@ -18,6 +18,8 @@ const Library = lazy(() => import('./pages/Library').then((m) => ({ default: m.L
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 const Music = lazy(() => import('./pages/Music').then((m) => ({ default: m.Music })))
 const Artist = lazy(() => import('./pages/Artist').then((m) => ({ default: m.Artist })))
+const SitePage = lazy(() => import('./pages/Site').then((m) => ({ default: m.SitePage })))
+const Play = lazy(() => import('./pages/Play').then((m) => ({ default: m.Play })))
 const Social = lazy(() => import('./pages/Social').then((m) => ({ default: m.Social })))
 const Diagnostic = lazy(() => import('./pages/Diagnostic').then((m) => ({ default: m.Diagnostic })))
 
@@ -58,6 +60,8 @@ export default function App() {
             <Route path="/music" element={<Music />} />
             <Route path="/artist/:id" element={<ArtistPage />} />
             <Route path="/social/:net" element={<Social />} />
+            <Route path="/social/site/:id" element={<SitePage />} />
+            <Route path="/play" element={<Play />} />
             <Route path="/diagnostic" element={<Diagnostic />} />
             <Route path="*" element={<Home />} />
           </Routes>

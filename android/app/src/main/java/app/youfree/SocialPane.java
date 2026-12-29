@@ -3,6 +3,7 @@ package app.youfree;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Message;
@@ -10,6 +11,7 @@ import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -19,6 +21,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebSettingsCompat;
 import androidx.webkit.WebViewCompat;
@@ -61,6 +66,7 @@ final class SocialPane {
         Uri u = Uri.parse(url);
         String h = u.getHost();
         if (!"https".equals(u.getScheme()) || h == null || u.getUserInfo() != null) return false;
+        if (own(net)) return h.indexOf('.') > 0;
         switch (net) {
             case "tiktok":
                 return h.equals("www.tiktok.com");
@@ -71,6 +77,26 @@ final class SocialPane {
             default:
                 return false;
         }
+    }
+
+    /** Site ajouté par l'utilisateur : affiché tel quel, sans script de l'appli. */
+    static boolean own(String net) {
+        return net != null && net.matches("site_[a-z0-9]{1,12}");
+    }
+
+    /** « m.site.co.uk » et « www.site.co.uk » : même site. */
+    private static String root(String host) {
+        if (host == null) return "";
+        String[] p = host.split("\\.");
+        int n = p.length > 2 && p[p.length - 1].length() == 2 && p[p.length - 2].matches("co|com|org|net|gov|ac") ? 3 : 2;
+        StringBuilder b = new StringBuilder();
+        for (int i = Math.max(0, p.length - n); i < p.length; i++) b.append('.').append(p[i]);
+        return b.toString();
+    }
+
+    /** Fenêtres de connexion proposées par beaucoup de sites. */
+    private static boolean login(String host) {
+        return host != null && (host.equals("accounts.google.com") || host.equals("appleid.apple.com") || host.equals("www.facebook.com") || host.equals("m.facebook.com"));
     }
 
     static String home(String net) {
@@ -107,49 +133,153 @@ final class SocialPane {
             ? "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + SpotifyActivity.chrome(s.getUserAgentString()) + " Safari/537.36"
             : s.getUserAgentString().replace("; wv", "").replaceAll("Version/[\\d.]+ ", ""));
         // Un site sans mode sombre est assombri par le navigateur.
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, dark);
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) WebSettingsCompat.setAlgorithmicDarkeningAllowed(s, dark && !own(net));
         CookieManager cm = WebProfiles.cookies();
         if (cm != null) cm.setAcceptThirdPartyCookies(w, true);
-        w.setWebChromeClient(new WebChromeClient() {
-            /** Sans image, Android met une grosse flèche grise sur chaque vidéo qui charge. */
-            @Override
-            public android.graphics.Bitmap getDefaultVideoPoster() {
-                return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
-            }
+        w.setWebChromeClient(own(net) ? new Player(a, net, host) : new Chrome(a, net, host));
+    }
 
-            @Override
-            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
-                host.choose(cb, p);
-                return true;
-            }
+    private static class Chrome extends WebChromeClient {
+        final Activity a;
+        final String net;
+        final Host host;
 
-            /** « Continuer avec Google » s'ouvre par-dessus, puis se referme. */
-            @Override
-            public boolean onCreateWindow(WebView v, boolean dialog, boolean user, Message msg) {
-                if (!user || popup != null) return false;
-                popupWeb = new WebView(themed(a));
-                prepare(a, popupWeb, net, host);
-                popupWeb.setWebViewClient(new WebViewClient() {
-                    @Override
-                    public boolean shouldOverrideUrlLoading(WebView v2, WebResourceRequest r) {
-                        String p = r.getUrl().getScheme();
-                        return !("https".equals(p) || "about".equals(p));
+        Chrome(Activity a, String net, Host host) {
+            this.a = a;
+            this.net = net;
+            this.host = host;
+        }
+
+        /** Sans image, Android met une grosse flèche grise sur chaque vidéo qui charge. */
+        @Override
+        public android.graphics.Bitmap getDefaultVideoPoster() {
+            return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888);
+        }
+
+        @Override
+        public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+            host.choose(cb, p);
+            return true;
+        }
+
+        /** « Continuer avec Google » s'ouvre par-dessus, puis se referme. */
+        @Override
+        public boolean onCreateWindow(WebView v, boolean dialog, boolean user, Message msg) {
+            if (!user || popup != null) return false;
+            popupWeb = new WebView(themed(a));
+            prepare(a, popupWeb, net, host);
+            popupWeb.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v2, WebResourceRequest r) {
+                    String p = r.getUrl().getScheme();
+                    return !("https".equals(p) || "about".equals(p));
+                }
+            });
+            popup = new Dialog(a, android.R.style.Theme_Black_NoTitleBar);
+            popup.setContentView(popupWeb);
+            popup.setOnDismissListener(d -> dropPopup());
+            popup.show();
+            ((WebView.WebViewTransport) msg.obj).setWebView(popupWeb);
+            msg.sendToTarget();
+            return true;
+        }
+
+        @Override
+        public void onCloseWindow(WebView w2) {
+            if (popup != null) popup.dismiss();
+        }
+    }
+
+    private static View full;
+    private static WebChromeClient.CustomViewCallback fullEnd;
+
+    /** Site ajouté : vidéo en plein écran, vidéos protégées, et fenêtres de pub bloquées. */
+    private static final class Player extends Chrome {
+        Player(Activity a, String net, Host host) {
+            super(a, net, host);
+        }
+
+        @Override
+        public void onShowCustomView(View v, CustomViewCallback cb) {
+            if (full != null) {
+                cb.onCustomViewHidden();
+                return;
+            }
+            full = v;
+            fullEnd = cb;
+            v.setBackgroundColor(Color.BLACK);
+            v.setKeepScreenOn(true);
+            ((ViewGroup) a.getWindow().getDecorView()).addView(v, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            bars(a, false);
+            a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        }
+
+        @Override
+        public void onHideCustomView() {
+            leaveFull(a);
+        }
+
+        /** Films protégés (France TV, TF1…). Micro et caméra restent refusés. */
+        @Override
+        public void onPermissionRequest(PermissionRequest r) {
+            for (String k : r.getResources()) if (PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(k)) {
+                r.grant(new String[] { k });
+                return;
+            }
+            r.deny();
+        }
+
+        /** La fenêtre demandée n'est montrée que pour se connecter ; un lien du même site s'ouvre dans la page. */
+        @Override
+        public boolean onCreateWindow(WebView v, boolean dialog, boolean user, Message msg) {
+            if (!user || popup != null) return false;
+            dropPopup();
+            WebView p = popupWeb = new WebView(themed(a));
+            prepare(a, p, net, host);
+            p.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView x, WebResourceRequest r) {
+                    Uri u = r.getUrl();
+                    if (popup != null) return !"https".equals(u.getScheme());
+                    if (p != popupWeb) return true;
+                    if (login(u.getHost()) && "https".equals(u.getScheme())) {
+                        popup = new Dialog(a, android.R.style.Theme_Black_NoTitleBar);
+                        popup.setContentView(p);
+                        popup.setOnDismissListener(d -> dropPopup());
+                        popup.show();
+                        return false;
                     }
-                });
-                popup = new Dialog(a, android.R.style.Theme_Black_NoTitleBar);
-                popup.setContentView(popupWeb);
-                popup.setOnDismissListener(d -> dropPopup());
-                popup.show();
-                ((WebView.WebViewTransport) msg.obj).setWebView(popupWeb);
-                msg.sendToTarget();
-                return true;
-            }
+                    if ("about".equals(u.getScheme())) return false;
+                    WebView main = web(net);
+                    if (main != null && known(net, u.toString()) && root(u.getHost()).equals(root(Uri.parse(String.valueOf(main.getUrl())).getHost()))) main.loadUrl(u.toString());
+                    dropPopup();
+                    return true;
+                }
+            });
+            ((WebView.WebViewTransport) msg.obj).setWebView(p);
+            msg.sendToTarget();
+            return true;
+        }
+    }
 
-            @Override
-            public void onCloseWindow(WebView w2) {
-                if (popup != null) popup.dismiss();
-            }
-        });
+    private static void bars(Activity a, boolean on) {
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(a.getWindow(), a.getWindow().getDecorView());
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if (on) c.show(WindowInsetsCompat.Type.systemBars());
+        else c.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    private static boolean leaveFull(Activity a) {
+        if (full == null) return false;
+        View v = full;
+        WebChromeClient.CustomViewCallback cb = fullEnd;
+        full = null;
+        fullEnd = null;
+        if (v.getParent() != null) ((ViewGroup) v.getParent()).removeView(v);
+        bars(a, true);
+        a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        cb.onCustomViewHidden();
+        return true;
     }
 
     private static void dropPopup() {
@@ -233,6 +363,8 @@ final class SocialPane {
                 public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                     // « intent: », « market: »… : jamais d'autre appli ouverte à la place de celle-ci.
                     String p = r.getUrl().getScheme();
+                    // Vieux lien non sécurisé d'un site ajouté : essayé en version sécurisée.
+                    if ("http".equals(p) && own(net) && r.isForMainFrame()) v.loadUrl(r.getUrl().buildUpon().scheme("https").build().toString());
                     return !("https".equals(p) || "about".equals(p));
                 }
 
@@ -276,7 +408,7 @@ final class SocialPane {
     /** Boutons masqués : appliqués tout de suite, et à chaque page suivante. */
     static void config(String net, String js, String conf) {
         Site s = sites.get(net);
-        if (s == null) return;
+        if (s == null || own(net)) return;
         s.conf = conf;
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             if (s.script != null) s.script.remove();
@@ -306,12 +438,13 @@ final class SocialPane {
         // Connexion et vérifications déjà faites : enregistrées, pour ne pas être redemandées si l'appli est fermée.
         CookieManager cm = WebProfiles.cookies();
         if (cm != null) cm.flush();
-        w.evaluateJavascript("window.__ecrinQuiet&&window.__ecrinQuiet()", null);
+        w.evaluateJavascript("window.__ecrinQuiet?window.__ecrinQuiet():document.querySelectorAll('video,audio').forEach(function(m){m.pause()})", null);
         w.onPause();
     }
 
     static void hide() {
         if (box == null) return;
+        leaveFull((Activity) box.getContext());
         box.setVisibility(View.GONE);
         for (Site s : sites.values()) quiet(s.web);
     }
@@ -362,6 +495,7 @@ final class SocialPane {
     }
 
     static boolean back(String net) {
+        if (box != null && leaveFull((Activity) box.getContext())) return true;
         WebView w = web(net);
         if (w == null || !w.canGoBack()) return false;
         w.goBack();
@@ -371,6 +505,7 @@ final class SocialPane {
     static void drop(String net) {
         Site s = sites.remove(net);
         if (s == null) return;
+        if (own(net) && net.equals(current) && box != null) leaveFull((Activity) box.getContext());
         if (box != null) box.removeView(s.web);
         // Appelé parfois depuis la page elle-même : détruite juste après.
         new android.os.Handler(android.os.Looper.getMainLooper()).post(s.web::destroy);
@@ -387,6 +522,7 @@ final class SocialPane {
 
     static void logout(String net) {
         drop(net);
+        if (own(net)) return;
         if ("facebook".equals(net)) WebProfiles.forget("https://m.facebook.com/", "https://www.facebook.com/");
         else WebProfiles.forget(home(net));
     }

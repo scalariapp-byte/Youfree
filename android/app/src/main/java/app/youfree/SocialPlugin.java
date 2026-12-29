@@ -209,13 +209,13 @@ public class SocialPlugin extends Plugin implements SocialPane.Host {
     @PluginMethod
     public void logout(PluginCall call) {
         String net = call.getString("net", "");
-        if (!SocialPane.known(net, SocialPane.home(net))) {
+        if (!SocialPane.own(net) && !SocialPane.known(net, SocialPane.home(net))) {
             call.reject("Site inconnu");
             return;
         }
         getActivity().runOnUiThread(() -> {
             SocialPane.logout(net);
-            if (SocialPane.logged(net)) call.reject("Déconnexion impossible d’ici : déconnecte-toi depuis les réglages du site");
+            if (!SocialPane.own(net) && SocialPane.logged(net)) call.reject("Déconnexion impossible d’ici : déconnecte-toi depuis les réglages du site");
             else call.resolve();
         });
     }

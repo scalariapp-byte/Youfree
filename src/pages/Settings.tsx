@@ -224,7 +224,7 @@ const KEYWORDS: Record<string, string> = {
   look: 'infos sous les vidéos nombre de vues date de sortie photo de la chaîne theme sombre clair noir pur oled amoled pixels couleur accent fond texte taille coins animations apparence',
   play: 'plein ecran rotation paysage portrait tourner bouton orientation video qualite vitesse sous-titres traduction lecture automatique arriere-plan doublage langue audio vf mrbeast ia sponsorblock sponsor sauter intro gestes sous-titres',
   music: 'musique audio qualite robot verification jeton telechargement bloque',
-  google: 'comptes connexions connecter deconnecter google gmail youtube tiktok instagram facebook spotify reseaux sociaux ajouter retirer j aime commentaires',
+  google: 'comptes connexions connecter deconnecter google gmail youtube tiktok instagram facebook spotify reseaux sociaux ajouter retirer j aime commentaires site lien adresse url film serie arte france tv tf1 m6 pluto',
   data: 'donnees sauvegarde exporter importer takeout abonnements dossier',
   quick: 'essentiel raccourcis rapide interrupteurs mode sombre',
   reset: 'reinitialiser remettre a zero effacer tout premiere ouverture recommencer',
