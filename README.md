@@ -115,6 +115,8 @@ Chaque modification est compilée et publiée par GitHub Actions. La version Mac
 
 Usage personnel gratuit, redistribution et usage commercial interdits sans autorisation : voir [LICENSE](LICENSE).
 
+Les visuels montrent des données d'exemple : voir les [crédits des photos](docs/readme/CREDITS.md).
+
 ---
 
 <p align="center">
