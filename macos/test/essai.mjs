@@ -53,6 +53,16 @@ try {
   check('erreur transmise telle quelle', (await js('return Capacitor.Plugins.Social.show({net:"x",url:"y"}).then(()=>"",e=>e.message)')) === 'Adresse refusée')
   check('site ajouté : adresse non sécurisée refusée', (await js('return Capacitor.Plugins.Social.show({net:"site_a1",url:"http://example.com/"}).then(()=>"",e=>e.message)')) === 'Adresse refusée')
   check('fichier hors de l’appli refusé', (await js('return (await fetch("ecrin://app/..%2f..%2fpackage.json")).status')) === 404)
+  // Lien reçu d'une autre appli : la deuxième ouverture le donne à la première, qui affiche la page.
+  await js('localStorage.setItem("youfree:settings",JSON.stringify({...JSON.parse(localStorage.getItem("youfree:settings")||"{}"),onboarded:true}))')
+  const given = async (url) => {
+    spawn(exe, [...(process.argv[2] ? [] : [root]), ...(process.env.ECRIN_OPTIONS ?? '').split(' ').filter(Boolean), `--user-data-dir=${data}`, url], { stdio: 'ignore' })
+    for (let i = 0, was = await js('return location.hash'); i < 40; i++, await wait(250)) if ((await js('return location.hash')) !== was) break
+    return js('return location.hash')
+  }
+  check('lien YouTube reçu', (await given('https://youtu.be/dQw4w9WgXcQ?si=x&t=5')) === '#/watch/dQw4w9WgXcQ?t=5')
+  check('lien Instagram reçu', /^#\/social\/instagram\?p=reel%2FCabc%2F&o=\d+$/.test(await given('https://www.instagram.com/reel/Cabc/?igsh=x')))
+  await js('location.hash="#/"')
   await tele({ js, check, wait, tv })
   if (process.env.ECRIN_RESEAU) await (await import('./reseau.mjs')).default({ js, cdp, check, wait, port })
 } catch (e) {

@@ -9,6 +9,7 @@ import { GooglePane } from './GoogleAccount'
 import { Icon } from './Icon'
 import { ImportSheet } from './ImportSheet'
 import { Avatar } from './Layout'
+import { LinksPane } from './LinksPane'
 import { SitesPane } from './Sites'
 import { ZoneEditor } from './ZoneEditor'
 
@@ -54,6 +55,7 @@ export function AccountsPane() {
           <NetRow key={n} net={n} open={open} />
         ))}
       </section>
+      <LinksPane />
       <SitesPane open={open} />
       <section>
         <h3>Spotify</h3>

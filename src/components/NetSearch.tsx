@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useZone } from '../lib/layout'
 import { NETS, searchPath, type Net } from '../lib/social'
+import { linkRoute, openLink } from '../lib/links'
 import { Icon } from './Icon'
 import { Sheet } from './Sheet'
 
@@ -16,7 +17,8 @@ export function NetSearch({ open, at, logged, onClose, onPick }: { open: boolean
     const t = q.trim()
     if (!t) return
     onClose()
-    if (to === 'youtube') nav(`/search?q=${encodeURIComponent(t)}`)
+    if (linkRoute(t)) void openLink(t, (p) => nav(p, { replace: p.startsWith('/social/') }))
+    else if (to === 'youtube') nav(`/search?q=${encodeURIComponent(t)}`)
     else if (to === at) onPick(searchPath(at, t, logged))
     else nav(`/social/${to}?q=${encodeURIComponent(t)}`, { replace: true })
   }

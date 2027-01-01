@@ -79,6 +79,7 @@ export interface Resume {
  * l'ancienne (`__vidzikState`), qui s'arrête, puis elle reprend au même endroit.
  */
 export async function resumeFromClosed() {
+  const { openedByLink } = await import('./device')
   const { getMusicState, resumeMusic } = await import('./music')
   const w = window as unknown as { __vidzikState?: () => Resume | null; __vidzikVideo?: () => { id: string; time: number } | null }
   w.__vidzikState = () => {
@@ -95,7 +96,8 @@ export async function resumeFromClosed() {
   } catch {
     /* état illisible : ouverture normale */
   }
-  applyResume(r, resumeMusic)
+  // Ouverte par un lien reçu : c'est lui qu'on veut voir, pas la lecture d'avant.
+  if (!openedByLink()) applyResume(r, resumeMusic)
 }
 
 export function applyResume(r: Resume | null, resumeMusic: (m: NonNullable<Resume['music']>) => void) {

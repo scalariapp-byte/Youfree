@@ -15,6 +15,7 @@ import { canTele } from '../lib/tele'
 import { ShareSheet } from './ShareSheet'
 import { isAvailable, suggest } from '../lib/youtube'
 import { useZone } from '../lib/layout'
+import { linkRoute, openLink } from '../lib/links'
 import { NetSwitch } from './NetSwitch'
 import { useDiscreet } from './Discreet'
 import { useScrollMemory } from '../lib/scrollMemory'
@@ -116,14 +117,18 @@ function SearchBar({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: boo
   const go = (v: string) => {
     v = v.trim()
     if (!v) return
-    prefetchSearch(v)
-    const short = v.match(/shorts\/([\w-]{11})/)
-    const m = v.match(/(?:youtu\.be\/|v=|embed\/|live\/)([\w-]{11})/)
-    if (!short && !m) addRecent(v)
-    setQ(v)
     setOpen(false)
-    // Toujours dans tout YouTube, même tapée depuis la page d'une série.
-    nav(short ? `/shorts?v=${short[1]}` : m ? `/watch/${m[1]}` : `/search?q=${encodeURIComponent(v)}`)
+    // Lien collé : YouTube, TikTok, Instagram, Facebook.
+    if (linkRoute(v)) {
+      setQ('')
+      void openLink(v, nav)
+    } else {
+      prefetchSearch(v)
+      addRecent(v)
+      setQ(v)
+      // Toujours dans tout YouTube, même tapée depuis la page d'une série.
+      nav(`/search?q=${encodeURIComponent(v)}`)
+    }
     ref.current?.blur()
     onDone?.()
   }

@@ -248,6 +248,12 @@ function createWindow() {
   void win.loadURL(PAGE)
 }
 
+/** Lien copié dans WhatsApp, Messages… : l'appli l'ouvre si c'est un réseau connu, sinon elle le dit. */
+const pasteLink = () => {
+  const t = clipboard.readText().match(/https?:\/\/[^\s<>"]+/)?.[0]
+  show()
+  emit('App', 'appUrlOpen', { url: t ?? 'https://aucun.lien/' })
+}
 const back = () => emit('App', 'backButton', { canGoBack: true })
 const go = (hash) => (show(), win?.webContents.executeJavaScript(`location.hash=${JSON.stringify(hash)}`))
 const play = (action) => () => emit('BackgroundPlayback', 'action', { action })
@@ -291,6 +297,7 @@ function menus() {
         label: 'Aller',
         submenu: [
           { label: 'Retour', accelerator: 'CmdOrCtrl+[', click: back },
+          { label: 'Ouvrir le lien copié', accelerator: 'CmdOrCtrl+O', click: pasteLink },
           { type: 'separator' },
           { label: 'Accueil', accelerator: 'CmdOrCtrl+1', click: () => go('#/') },
           { label: 'Shorts', accelerator: 'CmdOrCtrl+2', click: () => go('#/shorts') },
@@ -329,7 +336,7 @@ function menus() {
 
 // ---------- Vie de l'appli
 const openLink = (url) => {
-  if (!/^youtmusic:\/\//.test(url ?? '')) return
+  if (!/^(youtmusic|https?):\/\//.test(url ?? '')) return
   launchUrl = url
   if (win) {
     show()
@@ -338,7 +345,7 @@ const openLink = (url) => {
 }
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', (e, argv) => (show(), openLink(argv.find((a) => a.startsWith('youtmusic://')))))
+  app.on('second-instance', (e, argv) => (show(), openLink(argv.find((a) => /^(youtmusic|https?):\/\//.test(a)))))
   app.on('open-url', (e, url) => (e.preventDefault(), openLink(url)))
   app.on('before-quit', () => ((quitting = true), tele.stop()))
   app.on('window-all-closed', () => app.quit())

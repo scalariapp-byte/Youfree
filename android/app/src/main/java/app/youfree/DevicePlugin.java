@@ -14,11 +14,15 @@ import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.verify.domain.DomainVerificationManager;
+import android.content.pm.verify.domain.DomainVerificationUserState;
 import android.view.Window;
 import android.view.WindowManager;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -196,6 +200,65 @@ public class DevicePlugin extends Plugin {
             }
         }
         call.reject("Diffusion d'écran indisponible sur ce téléphone");
+    }
+
+    private static final String[][] OFFICIAL = {
+        { "com.google.android.youtube", "YouTube" },
+        { "com.zhiliaoapp.musically", "TikTok" },
+        { "com.ss.android.ugc.trill", "TikTok" },
+        { "com.instagram.android", "Instagram" },
+        { "com.instagram.lite", "Instagram Lite" },
+        { "com.facebook.katana", "Facebook" },
+        { "com.facebook.lite", "Facebook Lite" },
+    };
+
+    /** Liens ouverts dans l'appli : depuis Android 12, c'est l'utilisateur qui l'autorise, adresse par adresse. */
+    @PluginMethod
+    public void linksState(PluginCall call) {
+        int on = 0;
+        int total = 0;
+        if (Build.VERSION.SDK_INT >= 31) {
+            try {
+                DomainVerificationUserState s = getContext().getSystemService(DomainVerificationManager.class).getDomainVerificationUserState(getContext().getPackageName());
+                if (s != null) for (Integer v : s.getHostToStateMap().values()) {
+                    total++;
+                    if (s.isLinkHandlingAllowed() && v != DomainVerificationUserState.DOMAIN_STATE_NONE) on++;
+                }
+            } catch (Exception ignored) {
+                /* état inconnu : affiché comme pas activé */
+            }
+        }
+        JSArray apps = new JSArray();
+        for (String[] a : OFFICIAL) {
+            try {
+                if (getContext().getPackageManager().getApplicationInfo(a[0], 0).enabled) apps.put(new JSObject().put("pkg", a[0]).put("name", a[1]));
+            } catch (PackageManager.NameNotFoundException ignored) {
+                /* pas installée */
+            }
+        }
+        JSObject r = new JSObject();
+        r.put("choose", Build.VERSION.SDK_INT >= 31);
+        r.put("on", on);
+        r.put("total", total);
+        r.put("apps", apps);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void openLinks(PluginCall call) {
+        String pkg = getContext().getPackageName();
+        for (String[] a : OFFICIAL) if (a[0].equals(call.getString("pkg"))) pkg = a[0];
+        String[] actions = Build.VERSION.SDK_INT >= 31 ? new String[] { Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, Settings.ACTION_APPLICATION_DETAILS_SETTINGS } : new String[] { Settings.ACTION_APPLICATION_DETAILS_SETTINGS };
+        for (String a : actions) {
+            try {
+                getActivity().startActivity(new Intent(a, Uri.fromParts("package", pkg, null)));
+                call.resolve();
+                return;
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                /* essaie le suivant */
+            }
+        }
+        call.reject("Réglage introuvable : Paramètres › Applications › Youfree › Ouvrir par défaut");
     }
 
     /** Reconnaissance de musique de Google (« Quel est ce titre ? »), le son continue de jouer. */

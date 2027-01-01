@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -52,6 +52,107 @@
                 <data android:scheme="youtmusic" />
             </intent-filter>
 
+            <!-- Liens touchés dans WhatsApp, SMS… Jamais les pages de connexion de ces sites :
+                 « Continuer avec Facebook » dans une autre appli doit rester dans cette appli. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="www.youtube.com" />
+                <data android:host="m.youtube.com" />
+                <data android:host="youtube.com" />
+                <data android:host="music.youtube.com" />
+                <data android:pathPrefix="/watch" />
+                <data android:pathPrefix="/shorts" />
+                <data android:pathPrefix="/live/" />
+                <data android:pathPrefix="/playlist" />
+                <data android:pathPrefix="/channel/" />
+                <data android:pathPrefix="/c/" />
+                <data android:pathPrefix="/user/" />
+                <data android:pathPrefix="/hashtag/" />
+                <data android:pathPrefix="/results" />
+                <data android:pathPrefix="/@" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="youtu.be" />
+                <data android:host="vm.tiktok.com" />
+                <data android:host="vt.tiktok.com" />
+                <data android:host="fb.watch" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="www.tiktok.com" />
+                <data android:host="m.tiktok.com" />
+                <data android:host="tiktok.com" />
+                <data android:pathPrefix="/@" />
+                <data android:pathPrefix="/t/" />
+                <data android:pathPrefix="/v/" />
+                <data android:pathPrefix="/tag/" />
+                <data android:pathPrefix="/music/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="www.instagram.com" />
+                <data android:host="instagram.com" />
+                <data android:pathPrefix="/p/" />
+                <data android:pathPrefix="/reel/" />
+                <data android:pathPrefix="/reels/" />
+                <data android:pathPrefix="/tv/" />
+                <data android:pathPrefix="/stories/" />
+                <data android:pathPrefix="/share/" />
+                <data android:pathPrefix="/explore/" />
+                <data android:pathPattern="/.*/p/.*" />
+                <data android:pathPattern="/.*/reel/.*" />
+                <data android:pathAdvancedPattern="/[A-Za-z0-9._]+" tools:targetApi="31" />
+                <data android:pathAdvancedPattern="/[A-Za-z0-9._]+/" tools:targetApi="31" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="www.facebook.com" />
+                <data android:host="m.facebook.com" />
+                <data android:host="web.facebook.com" />
+                <data android:host="facebook.com" />
+                <data android:pathPrefix="/share/" />
+                <data android:pathPrefix="/reel/" />
+                <data android:pathPrefix="/watch" />
+                <data android:pathPrefix="/story.php" />
+                <data android:pathPrefix="/permalink.php" />
+                <data android:pathPrefix="/photo" />
+                <data android:pathPrefix="/video" />
+                <data android:pathPrefix="/groups/" />
+                <data android:pathPrefix="/events/" />
+                <data android:pathPrefix="/marketplace/" />
+                <data android:pathPrefix="/profile.php" />
+                <data android:pathPattern="/.*/posts/.*" />
+                <data android:pathPattern="/.*/videos/.*" />
+                <data android:pathPattern="/.*/photos/.*" />
+            </intent-filter>
+            <!-- « Partager » › Youfree : marche toujours, même sans régler le téléphone. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -76,6 +177,14 @@
     <!-- Permissions -->
 
     <queries>
+        <!-- Applis officielles : elles gardent leurs liens tant qu'on ne leur retire pas. -->
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
+        <package android:name="com.instagram.android" />
+        <package android:name="com.instagram.lite" />
+        <package android:name="com.facebook.katana" />
+        <package android:name="com.facebook.lite" />
         <intent>
             <action android:name="android.intent.action.SEND" />
             <data android:mimeType="text/plain" />

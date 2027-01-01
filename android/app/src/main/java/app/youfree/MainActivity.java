@@ -1,12 +1,15 @@
 package app.youfree;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.WebView;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeActivity;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends BridgeActivity {
     /**
@@ -49,8 +52,27 @@ public class MainActivity extends BridgeActivity {
         new Handler(Looper.getMainLooper()).postDelayed(() -> once.state(""), 1500);
     }
 
+    private static final Pattern LINK = Pattern.compile("https?://[^\\s<>\"]+");
+
+    /** Texte partagé vers l'appli : traité comme un lien touché. */
+    private static Intent asLink(Intent i) {
+        if (i == null || !Intent.ACTION_SEND.equals(i.getAction())) return i;
+        CharSequence t = i.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        Matcher m = LINK.matcher(t == null ? "" : t);
+        // Sans lien : la page dit qu'elle n'en a pas trouvé.
+        return i.setAction(Intent.ACTION_VIEW).setData(Uri.parse(m.find() ? m.group() : "https://aucun.lien/"));
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(asLink(intent));
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        Intent from = asLink(getIntent());
+        // Rouverte depuis les applis récentes : le lien de la dernière fois a déjà été vu.
+        if (from != null && (from.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) setIntent(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(this, MainActivity.class));
         registerPlugin(YoutmusicDownloaderPlugin.class);
         registerPlugin(BackgroundPlaybackPlugin.class);
         registerPlugin(ShareTargetsPlugin.class);

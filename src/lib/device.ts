@@ -3,6 +3,13 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { exportAll, getSettings, saveSettings } from './storage'
 
+/** `on` / `total` : adresses que le téléphone ouvre dans l'appli ; `apps` : applis officielles installées, qui les gardent pour elles. */
+export interface LinksState {
+  choose: boolean
+  on: number
+  total: number
+  apps: { pkg: string; name: string }[]
+}
 const Device = registerPlugin<{
   updateWidget(o: { title: string; subtitle: string; route: string }): Promise<void>
   openCast(): Promise<void>
@@ -10,6 +17,8 @@ const Device = registerPlugin<{
   filesInfo(): Promise<{ count: number; bytes: number }>
   deleteFiles(): Promise<{ deleted: number; failed: number }>
   uninstall(): Promise<void>
+  linksState(): Promise<LinksState>
+  openLinks(o: { pkg?: string }): Promise<void>
   setImmersive(o: { on: boolean }): Promise<void>
   setOrientation(o: { mode: 'landscape' | 'portrait' | 'auto' }): Promise<void>
 }>('Device')
@@ -22,6 +31,10 @@ export async function setOrientation(mode: 'landscape' | 'portrait' | 'auto') {
   if (mode === 'auto') o.unlock?.()
   else await o.lock?.(mode).catch(() => {})
 }
+
+/** Réglage Android « Ouvrir par défaut » : le nôtre, ou celui d'une appli officielle. */
+export const linksState = () => Device.linksState()
+export const openLinksSettings = (pkg?: string) => Device.openLinks({ pkg })
 
 /** Supprime les vidéos, musiques et exports enregistrés par l'appli. */
 export const deleteDownloads = () => Device.deleteFiles()
@@ -79,12 +92,26 @@ export function routeFromUrl(url: string): string | null {
   return '/'
 }
 
+let byLink = false
+/** Un lien reçu (WhatsApp, SMS…) vient d'être ouvert. */
+export const openedByLink = () => byLink
+
 export function listenDeepLinks() {
   if (!native()) return
   import('@capacitor/app')
     .then(({ App }) => {
+      let last = { url: '', at: 0 }
       const go = (url?: string) => {
-        const r = url && routeFromUrl(url)
+        // Au démarrage, Android donne le même lien par les deux chemins.
+        if (!url || (url === last.url && Date.now() - last.at < 4000)) return
+        last = { url, at: Date.now() }
+        if (/^https?:/i.test(url)) {
+          byLink = true
+          document.querySelector<HTMLElement>('.np-close')?.click()
+          // « o » change à chaque fois : le même lien touché deux fois ouvre bien deux fois la page.
+          return void import('./links').then((l) => l.openLink(url, (to) => (location.hash = '#' + (to.startsWith('/social/') ? `${to}${to.includes('?') ? '&' : '?'}o=${Date.now() % 1e7}` : to))))
+        }
+        const r = routeFromUrl(url)
         if (!r) return
         if (r === '/?voice=1') {
           location.hash = '#/'
@@ -92,6 +119,8 @@ export function listenDeepLinks() {
         } else location.hash = '#' + r
       }
       App.addListener('appUrlOpen', (e) => go(e.url))
+      // Page rechargée (changement de compte) : le lien du démarrage ne se rouvre pas.
+      if ((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload') return
       App.getLaunchUrl().then((r) => go(r?.url))
     })
     .catch(() => {})
